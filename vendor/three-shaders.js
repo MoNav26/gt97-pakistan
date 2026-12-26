@@ -301,7 +301,7 @@
       '  }',
       '',
       '  // Night starfield (two-tier stars + faint Milky Way band) drawn behind clouds',
-      '  float starVis = smoothstep(0.06, 0.42, d.y) * smoothstep(0.10, 0.70, uNight) * (1.0 - overcast * 0.88);',
+      '  float starVis = smoothstep(0.08, 0.45, d.y) * smoothstep(0.46, 0.88, uNight) * (1.0 - overcast * 0.88);',
       '  if (starVis > 0.005) {',
       '    float az = atan(d.z, d.x);',
       '    float el = asin(clamp(d.y, -1.0, 1.0));',

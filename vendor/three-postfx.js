@@ -87,21 +87,52 @@
       uniforms: {
         tScene: { value: null },
         tBloom: { value: null },
-        uBloomStrength: { value: 0.42 },
+        uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+        uBloomStrength: { value: 0.44 },
         uMotionBlur: { value: 0.0 },
         uChroma: { value: 0.0 },
         uNight: { value: 0.0 }
       },
       vertexShader: vtx,
       fragmentShader: [
+        '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+        'precision highp float;',
+        '#else',
         'precision mediump float;',
+        '#endif',
         'varying vec2 vUv;',
         'uniform sampler2D tScene;',
         'uniform sampler2D tBloom;',
+        'uniform vec2 uTexel;',
         'uniform float uBloomStrength;',
         'uniform float uMotionBlur;',
         'uniform float uChroma;',
         'uniform float uNight;',
+        'float lumaOf(vec3 c) { return dot(sqrt(clamp(c, 0.0, 1.0)), vec3(0.299, 0.587, 0.114)); }',
+        '// Lightweight single-pass FXAA to remove shimmering jaggies on poles/curbs/windows',
+        'vec3 sampleFXAA(sampler2D tex, vec2 uv, vec2 px) {',
+        '  vec3 rgbM  = texture2D(tex, uv).rgb;',
+        '  vec3 rgbNW = texture2D(tex, uv + vec2(-1.0, -1.0) * px).rgb;',
+        '  vec3 rgbNE = texture2D(tex, uv + vec2( 1.0, -1.0) * px).rgb;',
+        '  vec3 rgbSW = texture2D(tex, uv + vec2(-1.0,  1.0) * px).rgb;',
+        '  vec3 rgbSE = texture2D(tex, uv + vec2( 1.0,  1.0) * px).rgb;',
+        '  float lM  = lumaOf(rgbM);',
+        '  float lNW = lumaOf(rgbNW); float lNE = lumaOf(rgbNE);',
+        '  float lSW = lumaOf(rgbSW); float lSE = lumaOf(rgbSE);',
+        '  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));',
+        '  float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));',
+        '  if ((lMax - lMin) < max(0.04, lMax * 0.11)) return rgbM;',
+        '  vec2 dir;',
+        '  dir.x = -((lNW + lNE) - (lSW + lSE));',
+        '  dir.y =  ((lNW + lSW) - (lNE + lSE));',
+        '  float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);',
+        '  float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);',
+        '  dir = clamp(dir * rcpDirMin, vec2(-6.0), vec2(6.0)) * px;',
+        '  vec3 rgbA = 0.5 * (texture2D(tex, uv + dir * (1.0/3.0 - 0.5)).rgb + texture2D(tex, uv + dir * (2.0/3.0 - 0.5)).rgb);',
+        '  vec3 rgbB = rgbA * 0.5 + 0.25 * (texture2D(tex, uv + dir * -0.5).rgb + texture2D(tex, uv + dir * 0.5).rgb);',
+        '  float lB = lumaOf(rgbB);',
+        '  return (lB < lMin || lB > lMax) ? rgbA : rgbB;',
+        '}',
         'vec3 acesApprox(vec3 x) {',
         '  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);',
         '}',
@@ -112,17 +143,17 @@
         '',
         '  vec3 col;',
         '  if (uMotionBlur > 0.002) {',
-        '    vec2 stepV = dir * uMotionBlur * 0.032;',
-        '    col = texture2D(tScene, vUv).rgb * 0.40;',
-        '    col += texture2D(tScene, vUv - stepV * 0.5).rgb * 0.25;',
-        '    col += texture2D(tScene, vUv - stepV * 1.0).rgb * 0.20;',
+        '    vec2 stepV = dir * uMotionBlur * 0.028;',
+        '    col = sampleFXAA(tScene, vUv, uTexel) * 0.42;',
+        '    col += texture2D(tScene, vUv - stepV * 0.5).rgb * 0.24;',
+        '    col += texture2D(tScene, vUv - stepV * 1.0).rgb * 0.19;',
         '    col += texture2D(tScene, vUv - stepV * 1.6).rgb * 0.15;',
         '  } else {',
-        '    col = texture2D(tScene, vUv).rgb;',
+        '    col = sampleFXAA(tScene, vUv, uTexel);',
         '  }',
         '',
         '  if (uChroma > 0.0005) {',
-        '    vec2 ca = dir * uChroma * 0.009;',
+        '    vec2 ca = dir * uChroma * 0.008;',
         '    col.r = mix(col.r, texture2D(tScene, vUv + ca).r, 0.72);',
         '    col.b = mix(col.b, texture2D(tScene, vUv - ca).b, 0.72);',
         '  }',
@@ -130,15 +161,19 @@
         '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
         '  col += bloom * uBloomStrength;',
         '',
-        '  // Slight warm-1997 contrast & saturation grading',
-        '  col = acesApprox(col * 1.06);',
+        '  // Filmic ACES calibrated for sRGB output + cool-twilight shadow / warm-sodium highlight split tone',
+        '  col = acesApprox(col * mix(0.68, 0.38, uNight));',
         '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
-        '  col = mix(vec3(luma), col, mix(1.12, 1.04, uNight));',
+        '  col = mix(col, col * vec3(0.88, 0.94, 1.12), (1.0 - smoothstep(0.04, 0.38, luma)) * (0.18 + uNight * 0.56));',
+        '  col = mix(col, col * vec3(1.08, 1.00, 0.90), smoothstep(0.50, 0.96, luma) * (0.22 + uNight * 0.36));',
+        '  col = mix(vec3(luma), col, mix(1.18, 1.24, uNight));',
         '',
-        '  // Soft arcade vignette',
-        '  float vig = smoothstep(0.95, 0.36, dist * 1.12);',
-        '  col *= mix(0.80, 1.0, vig);',
-        '  gl_FragColor = vec4(col, 1.0);',
+        '  // Clean cinematic edge vignette',
+        '  float vig = smoothstep(1.02, 0.32, dist * 1.12);',
+        '  col *= mix(0.68, 1.0, vig);',
+        '  // Encode linear HDR/ACES output to sRGB (Three.js skips outputEncoding on custom ShaderMaterials)',
+        '  col = mix(col * 12.92, 1.055 * pow(max(col, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col));',
+        '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
         '}'
       ].join('\n'),
       depthTest: false,
@@ -149,12 +184,43 @@
     const quadMesh = new THREE.Mesh(quadGeo, compMat);
     quadScene.add(quadMesh);
 
+    // Prefer HalfFloatType HDR render targets ONLY when GPU supports rendering to float/half-float buffers
+    let rtType = THREE.UnsignedByteType;
+    let rtChecked = false;
+    try {
+      const caps = renderer.capabilities;
+      const ext = renderer.extensions;
+      const canRenderHalf = caps && caps.isWebGL2
+        ? !!(ext && (ext.get('EXT_color_buffer_float') || ext.get('EXT_color_buffer_half_float')))
+        : !!(ext && ext.get('OES_texture_half_float') && ext.get('OES_texture_half_float_linear') && ext.get('EXT_color_buffer_half_float'));
+      if (THREE.HalfFloatType && canRenderHalf) rtType = THREE.HalfFloatType;
+    } catch (_) { rtType = THREE.UnsignedByteType; }
     function allocRT(width, height) {
       return new THREE.WebGLRenderTarget(width, height, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
-        format: THREE.RGBAFormat
+        format: THREE.RGBAFormat,
+        type: rtType
       });
+    }
+    function verifyHalfFloatFBO(rt) {
+      if (rtChecked || rtType !== THREE.HalfFloatType) return true;
+      rtChecked = true;
+      try {
+        const gl = renderer.getContext();
+        const prev = renderer.getRenderTarget();
+        renderer.setRenderTarget(rt);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        renderer.setRenderTarget(prev);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+          rtType = THREE.UnsignedByteType;
+          return false;
+        }
+        return true;
+      } catch (_) {
+        rtType = THREE.UnsignedByteType;
+        return false;
+      }
     }
 
     function disposeRTs() {
@@ -172,6 +238,10 @@
       try {
         disposeRTs();
         sceneRT = allocRT(w, h);
+        if (!verifyHalfFloatFBO(sceneRT)) {
+          disposeRTs();
+          sceneRT = allocRT(w, h);
+        }
         const bw = Math.max(2, Math.floor(w * 0.25));
         const bh = Math.max(2, Math.floor(h * 0.25));
         bloomRT1 = allocRT(bw, bh);
@@ -184,7 +254,12 @@
 
     function render(r, scene, camera, opts) {
       opts = opts || {};
-      if (!ok || opts.tier === 'low' || !sceneRT || !bloomRT1 || !bloomRT2) {
+      if (opts.tier === 'low') {
+        if (sceneRT) disposeRTs();
+        r.render(scene, camera);
+        return;
+      }
+      if (!ok || !sceneRT || !bloomRT1 || !bloomRT2) {
         r.render(scene, camera);
         return;
       }
@@ -192,15 +267,16 @@
         const speed = Number(opts.speed) || 0;
         const nitro = !!opts.nitro;
         const night = Math.max(0, Math.min(1, Number(opts.nightFactor) || 0));
+        const isHDR = rtType === THREE.HalfFloatType;
 
         // Pass 1: main scene -> sceneRT
         r.setRenderTarget(sceneRT);
         r.clear();
         r.render(scene, camera);
 
-        // Pass 2a: bright extract -> bloomRT1
+        // Pass 2a: bright extract -> bloomRT1 (higher threshold in HDR so sky/stucco don't bloom!)
         brightMat.uniforms.tInput.value = sceneRT.texture;
-        brightMat.uniforms.uThreshold.value = 0.80 - night * 0.16;
+        brightMat.uniforms.uThreshold.value = isHDR ? (0.90 - night * 0.20) : (0.76 - night * 0.20);
         quadMesh.material = brightMat;
         r.setRenderTarget(bloomRT1);
         r.clear();
@@ -227,7 +303,8 @@
         const spdFrac = speed / topSpd;
         compMat.uniforms.tScene.value = sceneRT.texture;
         compMat.uniforms.tBloom.value = bloomRT1.texture;
-        compMat.uniforms.uBloomStrength.value = 0.34 + night * 0.28 + (nitro ? 0.18 : 0.0);
+        compMat.uniforms.uTexel.value.set(1.0 / Math.max(2, w), 1.0 / Math.max(2, h));
+        compMat.uniforms.uBloomStrength.value = (isHDR ? 0.34 : 0.38) + night * 0.36 + (nitro ? 0.22 : 0.0);
         const blurAmt = Math.max(0, Math.min(1, (spdFrac - 0.66) / 0.42)) + (nitro ? 0.36 : 0.0);
         compMat.uniforms.uMotionBlur.value = Math.min(1.0, blurAmt);
         compMat.uniforms.uChroma.value = nitro ? 0.78 : Math.max(0, (spdFrac - 0.88) / 0.30) * 0.32;

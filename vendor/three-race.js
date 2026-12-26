@@ -474,18 +474,49 @@
   function makeStageEnv(renderer, stage) {
     const THREE = window.THREE;
     const p = (stage && stage.palette) || {};
-    const sky = p.sky || ['#0c1530', '#5e3c72', '#e89d5a'];
+    const sky = p.sky || ['#0c1730', '#3f355c', '#e68c52'];
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(sky[1] || sky[0]);
-    const addBand = (y, w, h, z, col, rx) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col }));
-      m.position.set(0, y, z); m.rotation.x = rx || 0; envScene.add(m);
-    };
-    addBand(9, 28, 12, 0, p.sun || '#ffd08c', Math.PI / 2);
-    addBand(3, 28, 6, 12, sky[2] || '#e8a268', Math.PI);
-    addBand(3, 28, 6, -12, sky[0] || '#121b38', 0);
-    const rt = pmrem.fromScene(envScene, 0.04);
+    // Spherical sky dome gradient so clearcoat cars & glass reflect true zenith -> horizon -> ground!
+    const domeGeo = new THREE.SphereGeometry(24, 32, 16);
+    const domeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        cTop: { value: new THREE.Color(sky[0] || '#0c1730') },
+        cMid: { value: new THREE.Color(sky[1] || '#3f355c') },
+        cHor: { value: new THREE.Color(sky[2] || '#e68c52') },
+        cGnd: { value: new THREE.Color('#0c101a') },
+        cSun: { value: new THREE.Color(p.sun || '#ffc984') }
+      },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: [
+        'precision mediump float;',
+        'varying vec3 vDir;',
+        'uniform vec3 cTop, cMid, cHor, cGnd, cSun;',
+        'void main(){',
+        '  float y = vDir.y;',
+        '  vec3 col = y > 0.0',
+        '    ? mix(cHor, mix(cMid, cTop, smoothstep(0.18, 0.78, y)), smoothstep(0.0, 0.32, y))',
+        '    : mix(cHor * 0.45, cGnd, smoothstep(0.0, -0.35, y));',
+        '  float sunDot = max(1e-4, dot(vDir, normalize(vec3(-0.35, 0.22, 0.90))));',
+        '  col += cSun * (pow(sunDot, 12.0) * 0.9 + pow(sunDot, 140.0) * 3.2);',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    envScene.add(new THREE.Mesh(domeGeo, domeMat));
+    // Soft sodium streetlamp accent strips along horizon for racing-car shoulder highlights
+    const lampMat = new THREE.MeshBasicMaterial({ color: p.accent || '#ffb860' });
+    const stripGeo = new THREE.PlaneGeometry(3.5, 0.75);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const strip = new THREE.Mesh(stripGeo, lampMat);
+      strip.position.set(Math.cos(a) * 14, 2.2, Math.sin(a) * 14);
+      strip.lookAt(0, 0, 0);
+      envScene.add(strip);
+    }
+    const rt = pmrem.fromScene(envScene, 0.025);
+    domeGeo.dispose(); domeMat.dispose(); stripGeo.dispose(); lampMat.dispose();
     pmrem.dispose();
     return rt.texture;
   }
@@ -1124,7 +1155,7 @@
     // Desktop high tier targets crisp 1080p even on 720p/900p screens, while strictly capping 1440p/4K at 1080p.
     const want = (!S.isMob && PERF.tier === 'high') ? max1080 : Math.min(dev, mobCap);
     const base = Math.min(want, max1080, mobCap);
-    const scaled = Math.min(max1080, Math.max(0.5, base * PERF.resScale));
+    const scaled = Math.min(max1080, Math.max(0.33, base * PERF.resScale));
     return Math.floor(scaled * 1000) / 1000;
   }
   // Rolling frame-time average with hysteresis; never changes faster than every 2.5s.
@@ -1465,7 +1496,7 @@
       S.potholeRimGeo.userData._nfsShared = true;
       S.potholeDryMat = new THREE.MeshLambertMaterial({ color: 0x090a0d, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       S.potholeMudMat = new THREE.MeshStandardMaterial({ color: 0x1d1711, roughness: 0.12, metalness: 0.45, emissive: 0x1c2836, emissiveIntensity: 0.18, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      S.potholeRimMat = new THREE.MeshLambertMaterial({ color: 0xa4967d, emissive: 0x262119, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      S.potholeRimMat = new THREE.MeshLambertMaterial({ color: 0xbfb298, emissive: 0x3b3326, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       S.potholeDryMat.userData._nfsShared = true; S.potholeMudMat.userData._nfsShared = true; S.potholeRimMat.userData._nfsShared = true;
 
       // Pooled 3D outside-corner reflective chevron signboards
@@ -1558,7 +1589,7 @@
       bc.fillStyle = fadeY;
       bc.fillRect(0, 0, 256, 256);
       const beamTex = new THREE.CanvasTexture(beamCv); beamTex._nfsOwned = true;
-      const beamGeo = new THREE.PlaneGeometry(6.8, 22); beamGeo.rotateX(-Math.PI / 2);
+      const beamGeo = new THREE.PlaneGeometry(9.2, 36); beamGeo.rotateX(-Math.PI / 2);
       S.playerHeadGlow = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
       S.playerHeadGlow.visible = false;
       scene.add(S.playerHeadGlow);
@@ -1842,15 +1873,16 @@
     S.sun.color.set(p.sun || '#ffe0ad');
     S.sun.intensity = isRain ? 1.05 : 2.15;
     S.hemi.intensity = isRain ? 0.50 : 0.52;
+    const isKarachiShowcase = stage && stage.id === 'karachi';
     if (window.NFSThreeShaders && window.NFSThreeShaders.makeRoadPBR) {
       const pbr = window.NFSThreeShaders.makeRoadPBR(window.THREE, stage);
       S.roadMat.map = pbr.map;
       S.roadMat.normalMap = pbr.normalMap;
-      S.roadMat.normalScale.setScalar(isRain ? 0.05 : 0.07);
+      S.roadMat.normalScale.setScalar(isRain ? 0.05 : isKarachiShowcase ? 0.055 : 0.07);
       S.roadMat.roughnessMap = pbr.roughnessMap;
-      S.roadMat.roughness = isRain ? 0.62 : 0.88;
-      S.roadMat.metalness = isRain ? 0.38 : 0.12;
-      S.baseRoadNormalScale = isRain ? 0.05 : 0.07;
+      S.roadMat.roughness = isRain ? 0.62 : isKarachiShowcase ? 0.46 : 0.88;
+      S.roadMat.metalness = isRain ? 0.38 : isKarachiShowcase ? 0.12 : 0.12;
+      S.baseRoadNormalScale = isRain ? 0.05 : isKarachiShowcase ? 0.055 : 0.07;
     } else {
       S.roadMat.map = makeRoadTexture(isRain);
       S.roadMat.roughnessMap = isRain ? makeWetRoughnessMap() : null;
@@ -1891,7 +1923,7 @@
     // Cache stage day-to-night cycle colors (zero per-frame Color allocs)
     const dn = (mod && mod.dayNight) || {};
     S.dayNightCfg = {
-      startPhase: ({ karachi: .6, lahore: .68 })[stage.id] ?? dn.startPhase ?? .15,
+      startPhase: ({ karachi: .72, lahore: .68 })[stage.id] ?? dn.startPhase ?? .15,
       endPhase: typeof dn.endPhase === 'number' ? dn.endPhase : 0.92,
       baseSunInt: isRain ? 1.05 : 2.15,
       baseHemiInt: isRain ? 0.50 : 0.52
@@ -2410,7 +2442,7 @@
       S.camera.updateProjectionMatrix();
       S.overlayCanvas.width = w; S.overlayCanvas.height = h;
       S.overlayCtx._cssW = w; S.overlayCtx._cssH = h;
-      if (S.postFx) S.postFx.resize(w, h, dpr);
+      if (S.postFx && PERF.tier !== 'low') S.postFx.resize(w, h, dpr);
     }
 
     applyStage(race.stage);
@@ -2458,7 +2490,7 @@
     S.playerGroup.rotation.z = -(p.lean || 0) * 0.52;
     S.playerGroup.rotation.x = -(p.squat || 0) * 1.4;
     const bm = S.playerGroup.userData.brakeMats;
-    if (bm && bm[0]) bm[0].emissiveIntensity = braking ? 2.4 : 0.48;
+    if (bm && bm[0]) bm[0].emissiveIntensity = braking ? 3.4 : 0.80;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
     S.playerGroup.visible = camMode !== 'hood' && !pBlink;
 
@@ -2971,7 +3003,7 @@
       entry.mesh.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf - (r.squat || 0) * 1.1;
       entry.mesh.rotation.z = -(r.lean || 0) * 0.45;
       const rbm = entry.mesh.userData.brakeMats;
-      if (rbm && rbm[0]) rbm[0].emissiveIntensity = r.braking ? 2.4 : 0.42;
+      if (rbm && rbm[0]) rbm[0].emissiveIntensity = r.braking ? 3.2 : 0.78;
       if (entry.mesh.userData.wheels) {
         for (const wg of entry.mesh.userData.wheels) wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / 0.33;
       }
@@ -3256,10 +3288,10 @@
       // Sun & Hemisphere light color/intensity
       tc.tmp1.copy(tc.sunDay).lerp(tc.sunDusk, duskFac).lerp(tc.sunNight, nightFac);
       S.sun.color.copy(tc.tmp1);
-      S.sun.intensity = dn.baseSunInt * (1 - nightFac * 0.68);
+      S.sun.intensity = dn.baseSunInt * (1 - nightFac * 0.64);
       tc.tmp1.copy(tc.hemiDay).lerp(tc.hemiNight, nightFac);
       S.hemi.color.copy(tc.tmp1);
-      S.hemi.intensity = dn.baseHemiInt * (1 - nightFac * 0.52);
+      S.hemi.intensity = dn.baseHemiInt * (1 - nightFac * 0.46);
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
       S.groundMesh.material.color.setRGB(gBright, gBright, gBright + nightFac * 0.08);
@@ -3291,6 +3323,7 @@
         for (const mat of S.nightEmissiveMats) {
           if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emInt;
         }
+        if (S.potholeRimMat) S.potholeRimMat.emissiveIntensity = 0.25 + nightFac * 0.42;
         const hm = S.playerGroup && S.playerGroup.userData.headMats;
         if (hm) {
           for (let i = 0; i < hm.length; i++) {
@@ -3308,8 +3341,8 @@
       if (S.playerHeadGlow) {
         S.playerHeadGlow.visible = nightFac > 0.12;
         if (S.playerHeadGlow.visible) {
-          S.playerHeadGlow.material.opacity = nightFac * 0.30;
-          S.playerHeadGlow.position.set(targetPx, 0.06, 12.2);
+          S.playerHeadGlow.material.opacity = nightFac * 0.40;
+          S.playerHeadGlow.position.set(targetPx, 0.06, 19.5);
           S.playerHeadGlow.rotation.y = -(p.bodyYaw || 0) * 0.35;
         }
       }
@@ -3556,7 +3589,7 @@
       if (nf <= 0.14) {
         for (let i = 0; i < S.lampHaloPool.length; i++) S.lampHaloPool[i].visible = false;
       } else {
-        S.lampHaloMat.opacity = Math.min(0.36, (nf - 0.14) * 0.48);
+        S.lampHaloMat.opacity = Math.min(0.54, (nf - 0.14) * 0.68);
         const lampSrc = S.stageMod ? S.visibleLamps : S.lampPool;
         let hi = 0;
         for (let i = 0; i < lampSrc.length && hi < S.lampHaloPool.length; i++) {

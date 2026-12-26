@@ -1303,7 +1303,7 @@
     return MODEL_VERSIONS.get(String(carId || '')) || 0;
   }
 
-  const MAX_CACHED_CARS = 36;
+  const MAX_CACHED_CARS = 10;
   const PROTECTED_CACHE_IDS = new Set();
   function disposeModelResources(obj3d) {
     if (!obj3d) return;

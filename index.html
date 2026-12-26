@@ -6151,6 +6151,58 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
 }
 .options-grid .opt-group-audio { padding: 6px 10px !important; }
 .options-grid .opt-group-audio .range-row { margin-top: 2px; }
+/* v58 HUD zero-overlap polish (desktop + touch laptops) */
+@media (min-width: 761px) {
+  .hud-pause {
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + clamp(138px, 13.5vw, 192px) + 28px) !important;
+    width: 44px !important;
+    height: 44px !important;
+    z-index: 65 !important;
+  }
+  .hud-cam {
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + clamp(138px, 13.5vw, 192px) + 80px) !important;
+    width: 44px !important;
+    height: 44px !important;
+    z-index: 65 !important;
+  }
+  .hud-style {
+    bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 236px) !important;
+    left: max(16px, env(safe-area-inset-left, 0px)) !important;
+    z-index: 42 !important;
+  }
+  body.touch-device .touch-cluster.touch-pedals {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    gap: 10px !important;
+  }
+  body.touch-device .touch-cluster.touch-pedals .tbtn,
+  body.touch-device .touch-cluster.touch-pedals .tbtn-small {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+  body.touch-device .hud-nitro-wrap {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 132px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 16px) !important;
+  }
+  body.touch-device .hud-assist {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 182px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 16px) !important;
+  }
+  body.touch-device .hud-live-badge {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 238px) !important;
+  }
+  body.touch-device .hud-style {
+    bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 310px) !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -8176,18 +8228,18 @@ window.NFS_STAGES = [
     city: 'Karachi',
     name: 'Clifton Seafront',
     province: 'Sindh',
-    timeLabel: 'SUNSET',
+    timeLabel: 'TWILIGHT',
     difficulty: 1,
     lengthKm: 7.2,
     weather: 'clear',
     radio: 'karachi',
     landmark: 'mazar',
     palette: {
-      sky: ['#182a45', '#4c6582', '#e8aa72'],
-      haze: '#d89f72', sun: '#ffd89c',
-      ground: '#7e7356', verge: '#c8aa7a', road: '#3b3b42',
-      rumbleA: '#e9e2cf', rumbleB: '#b3262e', lane: '#e8dfc4',
-      accent: '#ff9d3c', glow: '#ffd166', fog: '#b58d78'
+      sky: ['#0c1730', '#3f355c', '#e68c52'],
+      haze: '#c47c58', sun: '#ffc984',
+      ground: '#5d5342', verge: '#9e8462', road: '#232630',
+      rumbleA: '#e4dac4', rumbleB: '#c42e36', lane: '#e8dfc4',
+      accent: '#ff9d3c', glow: '#ffd166', fog: '#3d3452'
     },
     landmarks: ['mazar', 'frere'],
     props: ['palm', 'billboard', 'dhaba', 'flag', 'lamp', 'busStop', 'neon'],
@@ -12849,11 +12901,11 @@ window.NFS_CAR_PHOTOS = {};
   <script src="./vendor/three.min.js"></script>
 <script src="./vendor/meshopt_decoder.js"></script>
 <script src="./vendor/GLTFLoader.js"></script>
-<script src="./vendor/three-shaders.js?v=42"></script>
-<script src="./vendor/three-postfx.js?v=15"></script>
-<script src="./vendor/car-models.js?v=55"></script>
+<script src="./vendor/three-shaders.js?v=58"></script>
+<script src="./vendor/three-postfx.js?v=58"></script>
+<script src="./vendor/car-models.js?v=58"></script>
 <script src="./vendor/three-showroom.js?v=54"></script>
-<script src="./vendor/tracks/karachi.js?v=57"></script>
+<script src="./vendor/tracks/karachi.js?v=58"></script>
 <script src="./vendor/tracks/lahore.js?v=43"></script>
 <script src="./vendor/tracks/islamabad.js?v=21"></script>
 <script src="./vendor/tracks/peshawar.js?v=21"></script>
@@ -12867,7 +12919,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/people-models.js?v=31"></script>
 <script src="./vendor/street-life.js?v=31"></script>
 <script src="./vendor/env-models.js?v=52"></script>
-<script src="./vendor/three-race.js?v=53"></script>
+<script src="./vendor/three-race.js?v=58"></script>
   <script>
 
 /* ============================================================

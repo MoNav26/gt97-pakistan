@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v57`;
+const CACHE_NAME = `${CACHE_PREFIX}v58`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -103,7 +103,7 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME).catch(() => null);
-    const cached = cache && await cache.match(request);
+    const cached = cache && (await cache.match(request) || await cache.match(request, { ignoreSearch: true }));
     const refresh = fetch(request).then(response => cacheResponse(request, response));
 
     if (cached) {

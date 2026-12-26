@@ -79,9 +79,12 @@
   }
 
   function lambert(T, hex, extra) {
-    const key = 'L|' + hex + '|' + (extra ? JSON.stringify(extra) : '');
+    // Showcase PBR upgrade: route Karachi architectural walls/curbs/roofs through MeshStandardMaterial
+    // so every surface catches twilight sky IBL, sodium rim light, and shadow gradients.
+    const opts = Object.assign({ color: hex, roughness: 0.82, metalness: 0.06, envMapIntensity: 0.72 }, extra || {});
+    const key = 'PBR|' + hex + '|' + (extra ? JSON.stringify(extra) : '');
     return cachedMat(T, key, function () {
-      return new T.MeshLambertMaterial(Object.assign({ color: hex }, extra || {}));
+      return new T.MeshStandardMaterial(opts);
     });
   }
 
@@ -624,8 +627,8 @@
     sunColor: 0xff9a52,
     duskColor: 0xff5a3d,
     nightColor: 0x162447,
-    skyNight: ['#070b18', '#0f1c38', '#1e2c4a'],
-    fogNight: 0x10182b
+    skyNight: ['#091228', '#222346', '#4a3048'],
+    fogNight: 0x26213c
   };
 
   // --------------------------------------------------------------------------
@@ -761,7 +764,7 @@
     const g = new T.Group();
     const barkTex = getPalmBarkTex(T);
     const trunkMat = cachedMat(T, 'palmTrunkMat', function () {
-      return new T.MeshLambertMaterial({ color: 0xffffff, map: barkTex || null });
+      return new T.MeshStandardMaterial({ color: 0xffffff, map: barkTex || null, roughness: 0.90, metalness: 0.02, envMapIntensity: 0.55 });
     });
     const ringMat = lambert(T, 0x4f3825);
     const dryMat = lambert(T, 0x7c623d, { side: T.DoubleSide });
@@ -835,18 +838,24 @@
     const fTexA = getPalmFrondTex(T, 0);
     const fTexB = getPalmFrondTex(T, 1);
     const frondMatA = cachedMat(T, 'palmFrondMatA', function () {
-      return new T.MeshLambertMaterial({
+      return new T.MeshStandardMaterial({
         map: fTexA || null,
         color: fTexA ? 0xffffff : 0x3a7a38,
         alphaTest: fTexA ? 0.36 : 0,
+        roughness: 0.78,
+        metalness: 0.04,
+        envMapIntensity: 0.65,
         side: T.DoubleSide
       });
     });
     const frondMatB = cachedMat(T, 'palmFrondMatB', function () {
-      return new T.MeshLambertMaterial({
+      return new T.MeshStandardMaterial({
         map: fTexB || null,
         color: fTexB ? 0xffffff : 0x2c6430,
         alphaTest: fTexB ? 0.36 : 0,
+        roughness: 0.78,
+        metalness: 0.04,
+        envMapIntensity: 0.65,
         side: T.DoubleSide
       });
     });
@@ -944,7 +953,7 @@
     const g = new T.Group();
     const stoneTex = getSandstoneTex(T, '#d9cbb4', '#b4a186');
     const stoneMat = cachedMat(T, 'cwStone', function () {
-      return new T.MeshLambertMaterial({ color: 0xffffff, map: stoneTex || null });
+      return new T.MeshStandardMaterial({ color: 0xffffff, map: stoneTex || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.62 });
     });
     const capMat = lambert(T, seed % 2 ? 0xe0895c : 0x3b8ea5);
     const railMat = standard(T, 0x3a434e, 0.45, 0.65);
@@ -1180,9 +1189,9 @@
     const w = 6.2 + hash(seed + 3) * 2.2;
     const d = 5.8 + hash(seed + 5) * 1.8;
     const baseHex = pick(['#cfc6b6', '#bcc3cc', '#d4c3aa', '#a4b0bd'], seed);
-    const tex = makeWindowFacadeTex(T, baseHex, '#b88e52', 4, floors);
+    const tex = makeWindowFacadeTex(T, baseHex, '#e2a452', 4, floors);
     const bodyMat = cachedMat(T, 'twBody|' + baseHex + '|' + floors, function () {
-      return new T.MeshLambertMaterial({ color: tex ? 0xffffff : baseHex, map: tex || null });
+      return new T.MeshStandardMaterial({ color: tex ? 0xffffff : baseHex, map: tex || null, roughness: 0.80, metalness: 0.05, envMapIntensity: 0.65 });
     });
     const trimMat = lambert(T, 0x5c6470);
     const plinthMat = lambert(T, 0x8e9299);
@@ -1241,7 +1250,7 @@
 
     const tex = makeFlagTex(T);
     const flagMat = cachedMat(T, 'pkFlagMat', function () {
-      return new T.MeshLambertMaterial({ color: tex ? 0xffffff : 0x01411c, map: tex || null, side: T.DoubleSide });
+      return new T.MeshStandardMaterial({ color: tex ? 0xffffff : 0x01411c, map: tex || null, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.60, side: T.DoubleSide });
     });
     const cloth = new T.Mesh(cachedGeo(T, 'flagCloth', function () { return new T.PlaneGeometry(2.2, 1.35); }), flagMat);
     cloth.position.set(1.12, 6.85, 0);
@@ -1257,7 +1266,7 @@
     const roofMat = lambert(T, seed % 2 ? 0xc93a3c : 0xe8b92a);
     const padMat = lambert(T, 0xb6b2aa);
     const glassMat = cachedMat(T, 'busGlass', function () {
-      return new T.MeshLambertMaterial({ color: 0x89c4d7, transparent: true, opacity: 0.48 });
+      return new T.MeshStandardMaterial({ color: 0x89c4d7, transparent: true, opacity: 0.48, roughness: 0.18, metalness: 0.65, envMapIntensity: 1.0 });
     });
 
     addBox(T, g, 4.8, 0.22, 2.2, padMat, 0, 0.11, 0);
@@ -1552,11 +1561,13 @@
     const g = new T.Group();
     const sandTex = getSandstoneTex(T, '#d8b47c', '#b68f56');
     const stoneMat = cachedMat(T, 'frereStone', function () {
-      return new T.MeshLambertMaterial({ color: sandTex ? 0xffffff : 0xd8b47c, map: sandTex || null });
+      return new T.MeshStandardMaterial({ color: sandTex ? 0xffffff : 0xd8b47c, map: sandTex || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.62 });
     });
     const trimMat = lambert(T, 0xf1e1c4);
     const roofMat = lambert(T, 0x9c4a35);
-    const winMat = lambert(T, 0x26384c);
+    const winMat = cachedMat(T, 'frereWin', function () {
+      return new T.MeshStandardMaterial({ color: 0x162436, roughness: 0.16, metalness: 0.72, envMapIntensity: 1.1 });
+    });
     const lawnMat = lambert(T, 0x3b7a45);
 
     addBox(T, g, 24, 0.45, 16, lawnMat, 0, 0.225, 0);
@@ -1673,12 +1684,12 @@
         }, true);
       });
       const sandMat = cachedMat(T, 'cliftonSandMat', function () {
-        return new T.MeshLambertMaterial({ color: sandTex ? 0xffffff : 0xc8aa7a, map: sandTex || null });
+        return new T.MeshStandardMaterial({ color: sandTex ? 0xffffff : 0xc8aa7a, map: sandTex || null, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.48 });
       });
       const wetSandMat = lambert(T, 0x8f7550);
       const wallTex = getSandstoneTex(T, '#d8cab2', '#b3a086');
       const wallMat = cachedMat(T, 'bdSeaWall', function () {
-        return new T.MeshLambertMaterial({ color: wallTex ? 0xffffff : 0xd8cab2, map: wallTex || null });
+        return new T.MeshStandardMaterial({ color: wallTex ? 0xffffff : 0xd8cab2, map: wallTex || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.62 });
       });
       const deckMat = lambert(T, 0xcfbda2);
       const railMat = standard(T, 0x38424d, 0.45, 0.65);
@@ -1805,7 +1816,7 @@
 
       const tex = makeWindowFacadeTex(T, baseHex, litHex, 4, floors);
       const wallMat = cachedMat(T, 'bdW|' + baseHex + '|' + litHex + '|' + floors, function () {
-        return new T.MeshLambertMaterial({ color: tex ? 0xffffff : baseHex, map: tex || null });
+        return new T.MeshStandardMaterial({ color: tex ? 0xffffff : baseHex, map: tex || null, roughness: 0.80, metalness: 0.05, envMapIntensity: 0.65 });
       });
 
       // Grounded plinth + commercial 3.8m ground floor with inward awning
