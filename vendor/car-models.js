@@ -1285,7 +1285,7 @@
 
   // Optional external .glb sculpted car model registry (assets/models/<carId>.glb)
   const GLB_MANIFEST = new Set([
-    'e30', 'civic95', 'civic96', 'city95', 'corolla', 'hilux',
+    'e30', 'civic95', 'civic96', 'corolla', 'hilux',
     'sunny', 'lancer', 'pajero', 'swift', 'w123', 'merc70', 'audi100',
     'fx', 'mehran', 'khyber', 'starlet', 'margalla', 'accord', 'bolan', 'potohar',
     'alto2000', 'cultus2000', 'cuore2000', 'santro2000',
@@ -1719,7 +1719,7 @@
     const bakedDetailIDs = new Set([
       'mehran', 'fx', 'khyber', 'starlet', 'margalla', 'accord', 'bolan', 'potohar',
       'merc70', 'w123', 'e30', 'civic95', 'civic96', 'corolla', 'pajero', 'hilux',
-      'lancer', 'swift', 'city95', 'audi100', 'sunny',
+      'lancer', 'swift', 'audi100', 'sunny',
       'alto2000', 'cultus2000', 'cuore2000', 'santro2000',
       'civic01', 'corolla02', 'city03', 'lancer03', 'baleno99',
       'accord03', 'e46', 'w210'
@@ -1835,7 +1835,7 @@
   }
 
   const PAINTABLE_IDS = new Set([
-    'bolan', 'city95', 'civic95', 'civic96', 'e30', 'fx',
+    'bolan', 'civic95', 'civic96', 'e30', 'fx',
     'hilux', 'khyber', 'lancer', 'merc70', 'potohar', 'sunny', 'w123',
     'corolla', 'audi100', 'cuore2000', 'santro2000', 'civic01',
     'corolla02', 'city03', 'lancer03', 'accord03', 'e46', 'w210'
