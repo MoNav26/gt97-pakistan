@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Route lighting review</title>
+<style>
+body { margin:0;background:#14171e;color:white;font:13px system-ui }
+iframe { width:100%;height:calc(100vh - 76px);border:0 }
+nav { display:flex; gap:6px;align-items:center; padding:4px; flex-wrap:wrap }
+button,select { padding:4px; background:#383d47; border:none; color:white;cursor:pointer }
+output{padding:5px;color:#f7be5c}
+</style>
+<iframe title="Race" src="../index.html?visual-test"></iframe>
+<nav>
+<select aria-label="City" id="city"></select>
+<select aria-label="Quality" id="quality"><option>high</option><option>med</option><option>low</option></select>
+<button data-at=".04">Start</button><button data-at=".25">Gate 1</button>
+<button data-at=".5">Gate 2</button><button data-at=".75">Gate 3</button>
+<button data-at=".94">Evening</button><button data-at="1">Finish</button>
+</nav><output id="stats">Visual checks use a separate test save.</output>
+<script>
+// Integration fixture for checking real race cameras and timing structures.
+// Test-only page. It is never loaded in the game or cached in its offline shell.
+const frame=document.querySelector('iframe'), city=document.querySelector('#city');
+const quality=document.querySelector('#quality'), stats=document.querySelector('#stats');
+frame.onload=()=>{
+  const app=frame.contentWindow, game=app.NFS_GAME;
+  if(!game) return;
+  game.stages.forEach(s=>city.add(new Option(s.city,s.id)));
+  let since=0, frames=0;
+  const tick=ms=>{
+    if(++frames>=30 && game.screen==='race') {
+      const perf=app.NFSThreeRace.getPerf();
+      stats.textContent=[game.screen,city.value,perf.tier,(frames*1000/(ms-since)).toFixed(1)+' fps',perf.drawCalls+' draws',perf.triangles.toLocaleString()+' triangles',game.race.state].join('   ·   ');
+    }
+    if(frames>=30) {frames=0;since=ms;}
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  for (const b of document.querySelectorAll('button')) b.onclick=()=>{
+    Object.assign(game.save.settings,{quality:quality.value,laps:1,music:false,sfx:false,traffic:true});
+    const at=Number(b.dataset.at);
+    game.startRace(at===1?'time':'checkpoint',game.cars.findIndex(c=>c.id==='civic96'),city.selectedIndex);
+    const r=game.race, p=r.player;
+    r.countdown=.05;
+    r.time=at*156;
+    p.z=r.track.length*at-3800;
+    p.speed=at===1?133:0;
+    for(let i=1;i<at*4;i++)r.sectorTimes.push(i*38);
+    r.checkpoint.passed=r.sectorTimes.length;
+    r.checkpoint.nextSector=r.sectorTimes.length+1;
+    frames=0;since=performance.now();
+  };
+};
+</script></html>

@@ -6224,6 +6224,28 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
     bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 310px) !important;
   }
 }
+#stageGoal { font: 700 12px/1.3 var(--ui); padding: 8px 0; border-top: 1px solid #ffffff1f; }
+#stageGoal small { display:block; font-size:10px; color:#b6c6db; margin-top:3px; }
+.medal-rack { display:flex; gap:4px; margin-bottom:7px; }
+.medal-rack span { font:700 clamp(8px,.63vw,11px)/1.5 var(--ui); text-transform:uppercase; color:#8895ab; border-bottom:2px solid #445; flex:1; padding-bottom:2px; white-space:nowrap; }
+.medal-rack .won,.stage-stars { color:#ffd075; }
+.stage-stars { font-size:10px; letter-spacing:1px; }
+.medal-rack .target { border-color:#ffa538; color:#ffeabc; }
+.sector-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(74px,1fr)); font:700 10px/1.7 var(--ui); font-variant-numeric:tabular-nums; }
+.fastest { color:#67e8c0; }
+.timeout-note { padding:14px; }
+.lap-chart { margin:12px 6px 0; font:600 11px/1.4 var(--ui); color:#b2c2d7; font-variant-numeric:tabular-nums; }
+.lap-chart figcaption { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; margin-bottom:6px; }
+.lap-chart b { color:var(--gold); }
+.lap-chart svg { width:100%; height:clamp(52px,11vh,125px); display:block; }
+.lap-chart footer { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; padding-top:4px; }
+.lap-chart footer span { border-left:1px solid #ffffff26; }
+@media(max-width:600px) { .lap-chart { font-size:9px; margin-inline:0; } }
+#hudModePill { top:calc(env(safe-area-inset-top,0px) + 106px); left:max(18px,env(safe-area-inset-left,0px)); }
+@media(max-width:760px) { #hudModePill { top:calc(env(safe-area-inset-top,0px) + 122px); left:10px; padding:4px 7px; } }
+@media(max-height:520px) and (min-width:900px) { .stage-detail #stageFeatures { display:none; } }
+.stage-detail { overflow-y:auto; scrollbar-width:thin; }
+.stage-detail .detail-actions { position:sticky; bottom:0; background:#0b1120; box-shadow:0 8px 0 5px #0b1120; }
 </style>
 </head>
 <body>
@@ -6378,7 +6400,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
           <p class="logo-tag">Grand Trunk · Street Racing</p>
         </div>
 
-        <p class="splash-strap">Six cities. Twenty-one rides. One long, loud night.</p>
+        <p class="splash-strap">Six cities. Thirty-two rides. One long, loud night.</p>
 
         <div class="splash-cta">
           <button id="splashStart" class="btn btn-hero" type="button">
@@ -6870,6 +6892,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
 
             <p id="stageBlurb" class="detail-blurb">Salt air, palm shadows and a long seaward straight. The seafront is where Karachi shows off — and where a small car can embarrass a big one.</p>
 
+            <div id="stageGoal"></div>
             <ul id="stageFeatures" class="feature-list">
               <li>Sea breeze straight with a blind kink at the Mazar</li>
               <li>Late-evening traffic: rickshaws, buses, the odd camel</li>
@@ -6914,6 +6937,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
               <h3>Laps</h3>
               <p class="opt-note">Short nights or long ones.</p>
               <div class="opt-row" role="group" aria-label="Laps">
+                <button type="button" class="opt-btn" data-opt="laps" data-value="1" value="1">1</button>
                 <button type="button" class="opt-btn" data-opt="laps" data-value="2" value="2">2</button>
                 <button type="button" class="opt-btn on" data-opt="laps" data-value="3" value="3">3</button>
                 <button type="button" class="opt-btn" data-opt="laps" data-value="5" value="5">5</button>
@@ -7174,7 +7198,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
               <h3>Sound &amp; Content</h3>
               <ul>
                 <li>Audio — synthesised engines and radio</li>
-                <li>Content — twenty-one cars, six cities</li>
+                <li>Content — thirty-two cars, six cities</li>
               </ul>
             </section>
             <section>
@@ -12441,7 +12465,7 @@ window.NFS_TIPS = [
 
 </script>
   <script>
-/* Reference photographs removed; all 21 cars render live in 3D. */
+/* Reference photographs removed; all 32 cars render live in 3D. */
 window.NFS_CAR_PHOTOS = {};
 
 </script>
@@ -12910,36 +12934,38 @@ window.NFS_CAR_PHOTOS = {};
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch (_) {}
     const files=modern ? ['gt-engine.js'] : ['three.min.js','meshopt_decoder.js','GLTFLoader.js'];
-    for (const file of files) document.write('<script src="./vendor/'+file+'?v=68"><\/script>');
+    for (const file of files) document.write('<script src="./vendor/'+file+'?v=70"><\/script>');
   })();
 </script>
-<script src="./vendor/three-shaders.js?v=68"></script>
-<script src="./vendor/three-postfx.js?v=68"></script>
-<script src="./vendor/car-models.js?v=68"></script>
-<script src="./vendor/three-showroom.js?v=68"></script>
-<script src="./vendor/tracks/karachi.js?v=68"></script>
-<script src="./vendor/tracks/karachi-skyline.js?v=68"></script>
-<script src="./vendor/tracks/lahore.js?v=68"></script>
-<script src="./vendor/tracks/islamabad.js?v=68"></script>
-<script src="./vendor/tracks/peshawar.js?v=68"></script>
-<script src="./vendor/tracks/quetta.js?v=68"></script>
-<script src="./vendor/tracks/murree.js?v=68"></script>
-<script src="./vendor/nfs-platform.js?v=68"></script>
+<script src="./vendor/light-transport.js?v=70"></script>
+<script src="./vendor/three-shaders.js?v=70"></script>
+<script src="./vendor/three-postfx.js?v=70"></script>
+<script src="./vendor/car-models.js?v=70"></script>
+<script src="./vendor/three-showroom.js?v=70"></script>
+<script src="./vendor/tracks/karachi.js?v=70"></script>
+<script src="./vendor/tracks/karachi-skyline.js?v=70"></script>
+<script src="./vendor/tracks/lahore.js?v=70"></script>
+<script src="./vendor/tracks/islamabad.js?v=70"></script>
+<script src="./vendor/tracks/peshawar.js?v=70"></script>
+<script src="./vendor/tracks/quetta.js?v=70"></script>
+<script src="./vendor/tracks/murree.js?v=70"></script>
+<script src="./vendor/nfs-platform.js?v=70"></script>
 <script src="./vendor/nfs-audio-ext.js"></script>
-<script src="./vendor/peerjs.min.js?v=68"></script>
-<script src="./vendor/multiplayer.js?v=68"></script>
-<script src="./vendor/districts.js?v=68"></script>
-<script src="./vendor/people-models.js?v=68"></script>
-<script src="./vendor/street-life.js?v=68"></script>
-<script src="./vendor/env-models.js?v=68"></script>
-<script src="./vendor/route-data.js?v=68"></script>
-<script src="./vendor/street-data.js?v=68"></script>
-<script src="./vendor/route-geometry.js?v=68"></script>
-<script src="./assets/terrain-pipeline/blocks.js?v=68"></script>
-<script src="./vendor/terrain.js?v=68"></script>
-<script src="./vendor/city-blocks.js?v=68"></script>
-<script src="./vendor/intersections.js?v=68"></script>
-<script src="./vendor/three-race.js?v=68"></script>
+<script src="./vendor/peerjs.min.js?v=70"></script>
+<script src="./vendor/multiplayer.js?v=70"></script>
+<script src="./vendor/districts.js?v=70"></script>
+<script src="./vendor/people-models.js?v=70"></script>
+<script src="./vendor/street-life.js?v=70"></script>
+<script src="./vendor/env-models.js?v=70"></script>
+<script src="./vendor/route-data.js?v=70"></script>
+<script src="./vendor/street-data.js?v=70"></script>
+<script src="./vendor/route-geometry.js?v=70"></script>
+<script src="./assets/terrain-pipeline/blocks.js?v=70"></script>
+<script src="./vendor/terrain.js?v=70"></script>
+<script src="./vendor/city-blocks.js?v=70"></script>
+<script src="./vendor/intersections.js?v=70"></script>
+<script src="./vendor/race-markers.js?v=70"></script>
+<script src="./vendor/three-race.js?v=70"></script>
   <script>
 
 /* ============================================================
@@ -13027,7 +13053,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- storage / settings ---------------- */
-  const SAVE_KEY = 'nfs2pk_save_v1';
+  const SAVE_KEY = window.location?.search === '?visual-test' ? 'gt97_visual_test' : 'nfs2pk_save_v1';
   const DEFAULT_KEYBINDS = {
     up: 'ArrowUp',
     down: 'ArrowDown',
@@ -13057,6 +13083,7 @@ window.NFS_CAR_PHOTOS = {};
     cash: 350000,
     upgrades: {},
     ghosts: {},
+    medals: {},
     career: { races: 0, wins: 0, nearMisses: 0 },
     best: {},
     champ: { active: false, round: 0, points: {}, carId: 'mehran', color: 2, winner: null }
@@ -13080,6 +13107,7 @@ window.NFS_CAR_PHOTOS = {};
       save.best = parsed.best || {};
       save.upgrades = parsed.upgrades || {};
       save.ghosts = parsed.ghosts || {};
+      save.medals = parsed.medals || {};
       if (typeof save.cash !== 'number' || !isFinite(save.cash)) save.cash = 350000;
     }
   } catch (e) { /* private mode: play unsaved */ }
@@ -13489,6 +13517,39 @@ window.NFS_CAR_PHOTOS = {};
   };
 
   /* ---------------- race creation ---------------- */
+  // Four permanent city medals. The solo qualifying time scales with the stock car.
+  const cityGoals = [
+    ['podium', 'Podium', 'Finish in the top three'],
+    ['pace', 'Pace', 'Beat the qualifying lap'],
+    ['blitz', 'Blitz', 'Clear all 12 gates'],
+    ['knockout', 'Knockout', 'Be the last driver standing']
+  ];
+  function qualifyingTime(stage,car) {
+    const pace=stage.weather==='rain' ? .81 : .86;
+    return Math.ceil(stage.lengthKm*3600/(car.topSpeed*pace)+car.accel*.45);
+  }
+  function medalIndex(mode) {
+    return mode==='time'?1:mode==='checkpoint'?2:mode==='knockout'?3:0;
+  }
+  function medalCount(stage) {
+    return cityGoals.filter(([k])=>save.medals[stage.id]?.[k]).length;
+  }
+  function awardMedal(pos) {
+    if (race.mode==='multiplayer') return 0;
+    const i=medalIndex(race.mode), p=race.player;
+    const success = !p.eliminated && p.lap>=race.laps && [
+      pos<=3, p.bestLap!=null && p.bestLap<=qualifyingTime(race.stage,p.car),
+      race.checkpoint.passed===race.laps*4, pos===1
+    ][i];
+    if (!success) return 0;
+    const earned=save.medals[race.stage.id] ||= {};
+    const [key,title]=cityGoals[i];
+    if (earned[key]) return 0;
+    earned[key]=true;
+    race.medal=title;
+    return medalCount(race.stage)===4 ? 20000 : 5000;
+  }
+
   function startRace(mode, carIdx, stageIdx, mpOpts) {
     // Release Garage WebGL context before racing so Android only ever holds 1 active WebGL context!
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.release) window.NFSThreeShowroom.release();
@@ -13500,10 +13561,10 @@ window.NFS_CAR_PHOTOS = {};
     save.carId = car.id; save.color = selectedColor; persist();
 
     const track = buildTrack(stage);
-    if (mode === 'time') track.traffic = [];
-    const laps = (mpOpts && mpOpts.laps) ? clamp(+mpOpts.laps || 2, 1, 5) : (mode === 'champ' ? 2 : mode === 'knockout' ? 5 : mode === 'checkpoint' ? 3 : clamp(+save.settings.laps || 2, 2, 5));
+    if (mode === 'time') { track.traffic = []; track.potholes = []; }
+    const laps = (mpOpts && mpOpts.laps) ? clamp(+mpOpts.laps || 2, 1, 5) : (mode === 'champ' ? 2 : mode === 'knockout' ? 5 : mode === 'checkpoint' ? 3 : clamp(+save.settings.laps || 2, 1, 5));
     const difficulty = save.settings.difficulty;
-    const aiScale = difficulty === 'rookie' ? 0.85 : difficulty === 'elite' ? 1.03 : 0.96;
+    const aiScale = difficulty === 'rookie' ? 0.75 : difficulty === 'elite' ? 1.03 : 0.91;
 
     // True rival leveling: match rival cars to player class/upgrades, scale gently
     // with career wins, and escalate across Championship rounds.
@@ -13575,7 +13636,7 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     // Ghost lap playback in Time Trial (or Quick Race if saved)
-    let ghostData = save.ghosts[track.recordKey] || null;
+    const ghostData = save.ghosts[track.recordKey] || null;
     let ghostCar = null;
     if (ghostData && ghostData.pts && ghostData.pts.length >= 2 && (mode === 'time' || mode === 'quick')) {
       const gc = findCar(ghostData.carId || car.id);
@@ -13601,22 +13662,21 @@ window.NFS_CAR_PHOTOS = {};
       finished: false, finishTime: null, eliminated: false,
       steer: 0, drift: 0, offroad: false, bounce: 0,
       squat: 0, lean: 0, bodyYaw: 0,
-      gear: 1, rpm: 0.15, collisionCd: 0, hitCount: 0, damage: 0, wreckTimer: 0, respawnGhost: 0, potholeCd: 0, potholeBounce: 0, potholeMsgCd: 0, smoke: [], skid: 0,
+      gear: 1, rpm: 0.15, collisionCd: 0, hitCount: 0, damage: 0, wreckTimer: 0, respawnGhost: 0, potholeCd: 0, potholeBounce: 0, potholeMsgCd: 0, skid: 0,
       nitro: eff.nitroCap, nitroMax: eff.nitroCap, nitroActive: false,
       driftCharge: 0, driftBoostTimer: 0, driftBoostPower: 0, driftBoosts: 0,
       draftCharge: 0, slingshotTimer: 0, draftSlingshots: 0,
       nearMissCount: 0, potholeDodges: 0, takedowns: 0, driftScore: 0, cleanLap: true, cleanLaps: 0,
       stylePoints: 0, combo: 0, comboTimer: 0, comboMult: 1, bestCombo: 1,
-      ghostRec: [], ghostSampleT: 0
+      ghostRec: [[0,0,0]], ghostSampleT: 0
     };
 
-    // Scale Checkpoint Blitz timers to track length & car top speed (tightened for urgency!)
+    // One timed gate per sector. Keep a two-sector reserve proportional to route length.
     const cpSectors = 4;
-    const cpDiffMul = difficulty === 'rookie' ? 1.28 : difficulty === 'elite' ? 1.02 : 1.12;
-    const cpSectorLen = track.length / cpSectors;
-    const cpParSec = cpSectorLen / Math.max(20, (eff.topSpeed * 0.86 / 3.6) * SEG_LEN / track.metresPerSegment);
-    const cpBaseTime = Math.max(22, Math.round(cpParSec * cpDiffMul + 3));
-    const cpBonus = Math.max(15, Math.round(cpParSec * cpDiffMul));
+    const speed = eff.topSpeed / 3.6;
+    const targetPace = difficulty === 'rookie' ? .66 : difficulty === 'elite' ? .865 : .77;
+    const cpBonus = Math.ceil(track.N * track.metresPerSegment / (cpSectors * speed * targetPace));
+    const cpBaseTime = cpBonus + Math.ceil(eff.accel * .45 + 3);
     try { window.NFSThreeRace?.resetDestructibles?.(); } catch (e) {}
     race = {
       mode, stage, track, car, player, rivals, ghost: ghostCar, laps,
@@ -13629,7 +13689,9 @@ window.NFS_CAR_PHOTOS = {};
       hazards: [],
       potholes: track.potholes || [],
       event: { active: null, label: '', cls: '', timer: 7 + Math.random() * 6, dur: 0, dir: 1 },
-      checkpoint: { timer: cpBaseTime, nextSector: 1, sectors: cpSectors, passed: 0, bonus: cpBonus },
+      checkpoint: { timer: cpBaseTime, nextSector: 1, sectors: cpSectors, passed: 0, bonus: cpBonus, cap: cpBaseTime + cpBonus },
+      cutLap: 1, sectorTimes: [], lapSplits: [],
+      speedTrace: mode === 'time' || mode === 'checkpoint' ? new Float32Array(128).fill(-1) : null,
       lastZoneId: null, zonePopupTimer: 0,
       cashEarned: 0, finishReason: '', assist: { label: 'CLEAR AHEAD', caution: false, timer: 0, arrow: '', spd: 0 },
       tipsShown: { drift: false, draft: false }
@@ -13649,6 +13711,7 @@ window.NFS_CAR_PHOTOS = {};
     $('hud').classList.add('show');
     const activeRacers = rivals.filter(r => !r.ghost).length + 1;
     $('hudPosOf').textContent = String(activeRacers);
+    $('pauseRestart').disabled=mode==='multiplayer';
     $('hudLap').textContent = '1';
     $('hudLaps').textContent = String(laps);
     $('hudTime').textContent = '00:00.00';
@@ -13817,6 +13880,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function updateZonePopup(dt) {
+    if (race.startBanner > 0) return;
     let zone = null;
     try {
       if (window.NFSThreeRace?.getCurrentZone) {
@@ -13864,40 +13928,72 @@ window.NFS_CAR_PHOTOS = {};
       const g = race.ghost;
       const lapT = race.time - p.lapStart;
       const pts = g.pts;
-      let idx = 0;
+      let idx = g.playbackLap===p.lap ? g.cursor : 0;
       while (idx < pts.length - 2 && pts[idx + 1][0] <= lapT) idx++;
+      g.playbackLap=p.lap;
+      g.cursor=idx;
       const a = pts[idx], b = pts[idx + 1] || a;
       const span = Math.max(0.01, b[0] - a[0]);
       const t = clamp((lapT - a[0]) / span, 0, 1);
-      g.z = lerp(a[1], b[1], t) % race.track.length;
+      g.z = Math.min(race.track.length-.01,lerp(a[1], b[1], t));
       g.x = lerp(a[2], b[2], t);
       g.lap = p.lap;
-      g.speed = p.speed;
+      g.speed = (b[1]-a[1])/span*race.track.metresPerSegment/SEG_LEN*3.6;
+      g.finished = lapT >= g.lapTime;
     }
-    // Checkpoint Blitz mode
-    if (race.mode === 'checkpoint') {
-      const cp = race.checkpoint;
-      cp.timer -= dt;
-      const sectorLen = race.track.length / cp.sectors;
-      const totalDist = p.lap * race.track.length + p.z;
-      if (totalDist >= cp.nextSector * sectorLen) {
-        cp.nextSector++;
-        cp.passed++;
-        cp.timer = Math.min(90, cp.timer + cp.bonus);
-        p.nitro = Math.min(p.nitroMax, p.nitro + 25);
-        race.cashEarned += 250;
-        showMsg(`CHECKPOINT! +${cp.bonus}s`, 1.4);
-        sfx('positionUp');
-        try { window.NFSAudioExt?.event?.('checkpoint', 0.9); } catch (e) {}
-        try { window.NFSPlatform?.haptic?.('bump', 0.45); } catch (e) {}
-      }
-      if (cp.timer <= 0) {
-        cp.timer = 0;
-        race.finishReason = 'TIME UP';
-        showMsg('TIME UP!', 1.5);
+  }
+
+  // The cut happens when the penultimate surviving driver crosses the line.
+  // Waiting for the player to cross lets slow players survive and cuts too early for leaders.
+  function resolveKnockout() {
+    const p = race.player;
+    const drivers = [...race.rivals.filter(r => !r.ghost && !r.eliminated), p];
+    const distance = r => r.lap * race.track.length + r.z;
+    drivers.sort((a,b) => distance(b) - distance(a));
+    while (drivers.length > 1 && drivers[drivers.length-2].lap >= race.cutLap) {
+      const out = drivers.pop();
+      out.eliminated = true;
+      out.finished = true;
+      out.cutLap = race.cutLap++;
+      if (out === p) {
+        race.finishReason = 'KNOCKED OUT';
+        showMsg('KNOCKED OUT', 1.5);
         finishRace();
+        return;
+      }
+      showMsg(out.name.toUpperCase() + ' OUT · ' + drivers.length + ' LEFT', 1.5);
+      if (drivers.length === 1) {
+        race.finishReason = 'LAST ONE STANDING';
+        finishRace();
+        return;
       }
     }
+  }
+
+  function splitAtGate(p, index, crossedAt) {
+    const key = race.track.recordKey;
+    const elapsed = crossedAt - p.lapStart;
+    const previous = race.sectorTimes.at(-1) || 0;
+    race.sectorTimes.push(elapsed);
+    const delta = elapsed - (save.best[key]?.splits?.[index-1] ?? NaN);
+    if (index === 4) {
+      race.lapSplits.push(race.sectorTimes.map((t,i,a)=>t-(a[i-1]||0)));
+    } else if (race.mode === 'time') {
+      showSubMsg('S' + index + ' · ' + fmtTime(elapsed - previous) +
+        (Number.isFinite(delta) ? '  ' + (delta>0?'+':'') + delta.toFixed(2) + 's' : ''), 2.5);
+    }
+    if (race.mode !== 'checkpoint') return;
+    const cp=race.checkpoint;
+    cp.nextSector++;
+    cp.passed++;
+    race.cashEarned+=250;
+    if (cp.passed >= race.laps * cp.sectors) return;
+    const award=Math.min(cp.bonus, cp.cap-cp.timer);
+    cp.timer+=award;
+    p.nitro=Math.min(p.nitroMax, p.nitro+25);
+    showMsg('GATE ' + cp.passed + '  +' + award.toFixed(1) + 's', 1.4);
+    sfx('positionUp');
+    try { window.NFSAudioExt?.event?.('checkpoint',.9); window.NFSPlatform?.haptic?.('bump',.45); } catch(e) {}
   }
 
   function addStreetCred(label, points) {
@@ -13929,6 +14025,13 @@ window.NFS_CAR_PHOTOS = {};
     p.comboMult = 1;
   }
 
+  // Steering and the HUD use the same tyre limit. A fast car still needs to
+  // shed speed before tight bends, especially on wet mountain roads.
+  function apexSpeed(severity, car) {
+    const weather=1-.088*race.fx.rain-.04*race.fx.dust;
+    const handling=clamp((car.handling-65)*.002,-.065,.065);
+    return Math.max(58,car.topSpeed*(1.03+handling-.077*Math.max(0,severity-.65))*weather);
+  }
   function updateDrivingAssist(dt) {
     if (!race || !save.settings.assist) return;
     const a = race.assist;
@@ -13983,10 +14086,8 @@ window.NFS_CAR_PHOTOS = {};
       return;
     }
     const direction = (strongest || weighted) > 0 ? 'RIGHT' : 'LEFT';
-    const wetPenalty = race.fx.rain > 0.35 ? 16 : race.fx.dust > 0.5 ? 10 : 0;
-    const grip = (p.eff?.handling || p.car.handling || 65) - 65;
-    const advised = clamp(158 - severity*19 - wetPenalty + grip*.28, 55, 138);
-    const decel = (50 + (p.eff?.braking || 60) * 1.18) * (1 - wetPenalty / 60);
+    const advised = apexSpeed(severity,p.eff||p.car);
+    const decel = (50 + (p.eff?.braking || 60) * 1.18) * (1 - race.fx.rain*.20);
     const brakingTime = Math.max(0,p.speed-advised) / decel;
     const brake = p.speed > advised + 7 && strongestOffset * track.metresPerSegment <= p.speed/3.6*(.75+brakingTime);
     a.label = brake ? `BRAKE · ${direction} ${Math.round(advised)}` : `APEX ${direction} · ${Math.round(advised)}`;
@@ -14042,10 +14143,22 @@ window.NFS_CAR_PHOTOS = {};
     const motionScale = save.settings.reducedMotion ? 0.25 : 1;
     race.roll = damp(race.roll, (-race.player.steer * 0.022 - curSeg.curve * 0.0015) * motionScale, 5, dt);
 
-    updateCityEvents(dt);
+    if (race.mode !== 'time') updateCityEvents(dt);
+    if (race.mode === 'checkpoint') race.checkpoint.timer -= dt;
     updatePlayer(dt, padAxes);
+    if (race.mode === 'checkpoint' && race.checkpoint.timer <= 0 && race.player.lap < race.laps) {
+      race.checkpoint.timer = 0;
+      race.finishReason = 'TIME UP';
+      showMsg('TIME UP',1.5);
+      finishRace();
+    }
     if (race.state === 'finished') return;
     updateRivals(dt);
+    if (race.mode === 'knockout') {
+      resolveKnockout();
+      if (race.state === 'finished') return;
+    }
+    if (race.player.lap >= race.laps) { finishRace(); return; }
     if (race.mode === 'multiplayer' && window.NFSMultiplayer) {
       window.NFSMultiplayer.sendRaceState(race.player);
     }
@@ -14133,6 +14246,7 @@ window.NFS_CAR_PHOTOS = {};
       if (padAxes.handbrake) hand = true;
       if (padAxes.nitro) wantNitro = true;
     }
+    p.braking = brake > .08;
     const turn = clamp(rawSteer * sens * inv, -1.25, 1.25);
 
     // Class-specific physics tuning (Street, Sport, GT) — smoother keyboard tap feel
@@ -14283,7 +14397,7 @@ window.NFS_CAR_PHOTOS = {};
       const b = (50 + eff.braking * 1.18) * brake * brakeGrip * dt;
       p.speed = Math.max(0, p.speed - b);
     }
-    p.speed = Math.max(0, p.speed + hillForce * dt);
+    p.speed = Math.max(0, p.speed + (p.speed > 0 || throttle > .02 ? hillForce * dt : 0));
     if (throttle <= 0.02 && brake <= 0.02) p.speed = Math.max(0, p.speed - (8 + p.speed * 0.16) * dt);
     if (hand) p.speed = Math.max(0, p.speed - 6 * dt);
     // Gentle off-road drag that keeps a crawl floor so players never stall stuck
@@ -14296,15 +14410,28 @@ window.NFS_CAR_PHOTOS = {};
     // Steering / lateral with class understeer, weight transfer, crosswind & off-road wiggle floor
     const grip = clamp(eff.handling / 76, 0.56, 1.42) * surfaceGrip;
     const weightTransfer = brake > 0.2 ? 1.12 : throttle > 0.5 ? (1 - understeer * speedPct) : 1.0;
-    const steerSpeedFac = Math.max(p.offroad ? 0.62 : 0.14, clamp(p.speed / 18, 0, 1));
-    const steerRate = (0.58 + 1.02 * speedPct) * grip * weightTransfer * (hand ? 1.55 * driftSlip : 1) * steerSpeedFac;
-    p.x += p.steer * steerRate * dt;
-    const cent = seg.curve * 0.080 * Math.pow(clamp(p.speed / 90, 0, 2.6), 1.22) / Math.max(0.80, surfaceGrip);
-    p.x -= cent * dt;
-    if (hand) p.x += p.steer * 0.17 * driftSlip * dt;
-    if (race.fx.gust) p.x += race.fx.gust * 0.36 * clamp(p.speed / 80, 0.2, 1.2) * dt;
+    const steerSpeedFac=clamp(p.speed/18,0,1);
+    const severity=Math.abs(seg.curve);
+    const limit=apexSpeed(severity,eff);
+    const over=clamp((p.speed-limit)/Math.max(28,limit*.29),0,1.35);
+    const committed=clamp(Math.sign(seg.curve)*p.steer,0,1);
+    const load=over*clamp((severity-.9)/2.6,0,1);
+    const slide=hand ? .48 : brake > .15 ? .64 : 1;
+    const steerRate=(.76+1.05*speedPct)*grip*weightTransfer*steerSpeedFac*
+      (hand ? 1.35*driftSlip : 1)*(1-load*.18*slide);
+    p.x+=p.steer*steerRate*dt;
+    const push=(race.difficulty==='rookie' ? .80:1)*(1+.58*load*slide);
+    const cent=seg.curve*.132*Math.pow(clamp(p.speed/110,0,2.5),1.52)*push/Math.max(.83,surfaceGrip);
+    p.x-=cent*dt;
+    if(load>0 && !p.offroad) {
+      p.speed-=Math.min(p.speed-limit,load*(21-committed*9)*slide*dt);
+      p.skid=Math.max(p.skid,Math.min(.74,load*.64));
+    }
+    if(Math.abs(p.x)>1.14) p.cleanLap=false;
+    if (hand) p.x += p.steer * 0.17 * driftSlip * dt * clamp(p.speed / 20,0,1);
+    if (race.fx.gust) p.x += race.fx.gust * 0.36 * clamp(p.speed / 80, 0, 1.2) * dt;
     if (wet > 0.55 && p.speed > 110) p.x += Math.sin(race.time * 9 + p.z * 0.01) * 0.05 * wet * dt;
-    if (p.offroad) p.x += Math.sin(race.time * 18 + p.z * 0.02) * dt * 0.05;
+    if (p.offroad && p.speed > 4) p.x += Math.sin(race.time * 18 + p.z * 0.02) * dt * 0.05;
 
     // Building / outer wall collision — reset back to road center (preserve damage so it's never a free heal!)
     if (Math.abs(p.x) > 2.20) {
@@ -14335,25 +14462,49 @@ window.NFS_CAR_PHOTOS = {};
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
-    p.z += (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment * dt;
+    const advance = (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment * dt;
+    const startZ = p.z;
+    if (race.speedTrace) {
+      const i=Math.floor(startZ / race.track.length * race.speedTrace.length);
+      race.speedTrace[i]=Math.max(race.speedTrace[i],p.speed);
+    }
+    p.z += advance;
+    const sector = race.sectorTimes.length + 1;
+    const gate = sector * race.track.length / 4;
+    if (p.z >= gate && startZ < gate) {
+      const after = dt * (p.z - gate) / Math.max(advance, .00001);
+      if (race.mode === 'checkpoint' && race.checkpoint.timer + after < 0) {
+        p.z = startZ + advance * clamp(1 + race.checkpoint.timer/dt, 0, 1);
+        return;
+      }
+      splitAtGate(p, sector, race.time-after);
+    }
     let wrapped = false;
     while (p.z >= race.track.length) {
       p.z -= race.track.length;
       p.lap++;
       wrapped = true;
-      const lapTime = race.time - p.lapStart;
-      p.lapStart = race.time;
+      const crossing = race.time - dt * p.z / Math.max(.00001, advance);
+      const lapTime = crossing - p.lapStart;
+      p.lapStart = crossing;
+      if (p.lap >= race.laps) p.lineTime = crossing;
       p.lastLap = lapTime;
       const isNewBest = p.bestLap == null || lapTime < p.bestLap;
-      if (isNewBest) p.bestLap = lapTime;
+      if (isNewBest) {
+        p.bestLap = lapTime;
+        if (race.speedTrace) race.bestTrace=race.speedTrace.slice();
+      }
+      race.speedTrace?.fill(-1);
 
       // Save best lap & ghost trajectory
       const st = save.best[race.track.recordKey] || {};
       if (!st.lap || lapTime < st.lap) {
         st.lap = lapTime;
+        st.splits = race.sectorTimes.slice();
+        st.carId = car.id;
         save.best[race.track.recordKey] = st;
         if (p.ghostRec.length >= 4) {
-          save.ghosts[race.track.recordKey] = { lapTime, carId: car.id, pts: p.ghostRec.slice(0, 2400) };
+          save.ghosts[race.track.recordKey] = { lapTime, carId: car.id, pts: [...p.ghostRec.slice(0, 2399), [lapTime, race.track.length, p.x]] };
         }
         persist();
       }
@@ -14364,57 +14515,26 @@ window.NFS_CAR_PHOTOS = {};
         p.hitCount = Math.ceil(p.damage);
       }
       p.cleanLap = true;
-      p.ghostRec = [];
+      race.sectorTimes = [];
+      p.ghostRec = [[0,0,p.x]];
       p.ghostSampleT = 0;
 
-      // Knockout mode elimination at end of each lap
-      if (race.mode === 'knockout' && p.lap < race.laps) {
-        const alive = [...race.rivals.filter(r => !r.ghost && !r.eliminated), p];
-        alive.sort((a, b) => (b.lap * race.track.length + b.z) - (a.lap * race.track.length + a.z));
-        const last = alive[alive.length - 1];
-        if (last === p) {
-          p.eliminated = true;
-          race.finishReason = 'KNOCKED OUT';
-          showMsg('KNOCKED OUT!', 1.8);
-          finishRace();
-          break;
-        } else if (last) {
-          last.eliminated = true;
-          last.finished = true;
-          showMsg(`KNOCKED OUT: ${last.name.toUpperCase()}`, 1.8);
-          const remainingRivals = race.rivals.filter(r => !r.ghost && !r.eliminated);
-          if (remainingRivals.length === 0) {
-            race.finishReason = 'LAST ONE STANDING';
-            finishRace();
-            break;
-          }
-        }
-      }
-
-      if (p.lap >= race.laps) { finishRace(); break; }
+      if (p.lap >= race.laps) break;
       const remain = race.laps - p.lap;
       if (race.mode !== 'knockout') showMsg(remain === 1 ? 'FINAL LAP' : `LAP ${p.lap + 1} / ${race.laps}`, 1.6);
       sfx('positionUp');
       try { window.NFSAudioExt?.event?.('lap', 0.9); } catch (e) {}
-      $('hudBest').textContent = fmtTime(p.bestLap);
+      $('hudBest').textContent = fmtTime(st.lap);
     }
     if (wrapped) p.x = clamp(p.x, -0.9, 0.9);
 
-    // Bounce & skid smoke
+    // Suspension travel. Wheel spray and smoke come from the 3D wheel positions.
     p.potholeCd = Math.max(0, (p.potholeCd || 0) - dt);
     p.potholeMsgCd = Math.max(0, (p.potholeMsgCd || 0) - dt);
     p.potholeBounce = damp(p.potholeBounce || 0, 0, 11, dt);
     const bScale = save.settings.reducedMotion ? 0.2 : 1;
     p.bounce = ((p.offroad ? Math.sin(race.time * 35) * 2.2 : 0) + Math.sin(race.time * 8 + p.z * 0.005) * Math.min(1.5, p.speed / 120) + (p.potholeBounce || 0)) * bScale;
-    if (p.skid > 0.2 && p.speed > 30) {
-      p.smoke.push({ x: W / 2 + (Math.random() - 0.5) * 80, y: H * 0.84, r: 8 + Math.random() * 16, life: 1, vx: (Math.random() - 0.5) * 50, vy: -20 - Math.random() * 40 });
-    }
-    // Engine/hood damage smoke when heavily battered (3+ damage) or wrecking
-    if (((p.damage || 0) >= 3 || (p.wreckTimer || 0) > 0) && Math.random() < ((p.wreckTimer || 0) > 0 ? 0.72 : 0.30)) {
-      p.smoke.push({ x: W / 2 + (Math.random() - 0.5) * 38, y: H * 0.74, r: 10 + Math.random() * 18, life: 1, vx: (Math.random() - 0.5) * 36, vy: -55 - Math.random() * 45 });
-    }
-    for (const s of p.smoke) { s.life -= dt * 1.2; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 28; }
-    p.smoke = p.smoke.filter(s => s.life > 0);
+
   }
 
   function calcGear(p) {
@@ -14432,21 +14552,155 @@ window.NFS_CAR_PHOTOS = {};
     return clamp(0.2 + 0.78 * ((p.speed - lo) / Math.max(8, hi - lo)), 0.18, 1);
   }
 
+  // Forecast the next bend in metres. Each sample is a speed limit at the apex.
+  // Back-propagate those limits using v² = v_apex² + 2as, which also handles
+  // compound corners where a tighter second bend requires braking early.
+  function planRival(r, pTop, idx) {
+    const { track, player } = race;
+    const m = track.metresPerSegment, scale = m / SEG_LEN;
+    const style = r.personality;
+    const push = style === 'aggressive' || style === 'lateBraker';
+    const wet = clamp(race.fx.rain || 0, 0, 1), dust = clamp(race.fx.dust || 0, 0, 1);
+    const skill = r.skill || .9;
+    const cap = Math.min(r.car.topSpeed * 1.08 * (r.tuneMul || 1), pTop * (1 + (skill-.90)*.42));
+    // Spread small pace corrections over ~150 m. A single pass should not
+    // immediately give the car just overtaken a top speed advantage.
+    const lead = (aiProgress(r)-playerProgress()) * scale;
+    const pressure = clamp(-lead / 155,-1,1);
+    const speedLimit = cap * (0.94 + (skill-.90)*.30 + (style==='aggressive' ? .016:0))
+      * r.aiScale * (1+pressure*(race.difficulty==='elite' ? .042:.057)) * (1-.047*wet);
+    const brake = (14 + (r.car.braking || 60)*.105 + (style==='lateBraker'?4:0)) * (1-.24*wet-.09*dust);
+    const speed = r.speed / 3.6;
+    const horizon = Math.ceil((24 + speed*.47 + speed*speed/(2*brake)) / m);
+    let limit = speedLimit, apex = 0, distance = Infinity;
+    for (let k=0;k<=horizon;k+=2) {
+      const curve = track.segments[(idx+k)%track.N].curve;
+      const severity = Math.abs(curve);
+      if (severity < .68) continue;
+      // Arcade tyre limits scale with the car class so GTs can still use
+      // their extra power on winding tracks. Tight hairpins demand a lift.
+      const loss = Math.max(0,severity-.76) * ((race.difficulty==='elite' ? .052 : .063) + wet*.016 + dust*.008);
+      const apexKmh = cap * (1-loss + (skill-.90)*.25 + (push ? .01 : 0))
+        + ((r.car.handling||65)-65)*.24 - wet*8 - dust*4;
+      const run = Math.max(0,k*m - speed*.28);
+      limit = Math.min(limit, Math.sqrt(apexKmh*apexKmh + 2*brake*run*12.96));
+      if (Math.abs(apex) < severity && k*m < Math.max(18,speed*1.38) &&
+          (!apex || (apex*curve>0 && k*m < distance+16))) {
+        apex = curve;
+        distance = k*m;
+      }
+    }
+    let ideal = r.cruiseLine;
+    if (ideal == null) ideal = r.cruiseLine = clamp(r.x*1.35,-.65,.65);
+    if (apex) {
+      // Wide entry, clip the apex and let the car unwind at corner exit.
+      const entry = clamp((distance/Math.max(12,speed)-.35)/.79,0,1);
+      ideal = Math.sign(apex)*Math.min(.64,Math.abs(apex)*.26)*(1-1.77*entry);
+    } else if (style==='blocker' && lead>14 && lead<38) {
+      ideal = clamp(player.x,-.64,.64);
+    }
+    const following = push ? .28 : style==='smooth' ? .48 : .39;
+    const options = r.paths || (r.paths = Array.from({length:5},()=>({})));
+    // Keep the intended line as a candidate so small changes don't cause a
+    // flicker between two lanes. Crossing traffic must be clear as well.
+    for (let i=0;i<options.length;i++) {
+      const path = options[i];
+      path.x = i<3 ? LANES[i] : i===3 ? ideal : r.targetX;
+      const shift = Math.abs(path.x-r.x);
+      path.cost = shift*4 + Math.abs(path.x-ideal)*(style==='smooth'?11:8)
+        + Math.abs(path.x-r.targetX)*(r.laneLock>0 ? 55 : 3);
+      path.limit = limit;
+    }
+    let immediate = limit;
+    function obstacle(o, width, length, intent) {
+      const gap = relZ(o.z,r.z)*scale;
+      const closing = (r.speed-o.speed)/3.6;
+      if (gap < -Math.max(12,-closing*1.4+7) || gap > Math.max(22,closing*2.35+12)) return;
+      // Travel at the leader's pace once the following gap has closed.
+      const buffer = length + .9 + following * Math.min(speed,o.speed/3.6);
+      const room = gap - buffer;
+      const safe = room < 0 ? Math.max(0,o.speed+room*4.2)
+        : Math.sqrt(o.speed*o.speed + 2*brake*room*12.96);
+      const offset = o.x-r.x;
+      if (gap>0 && Math.abs(offset)<width && gap<length+Math.max(0,closing)*.44+1) {
+        immediate = Math.min(immediate,safe);
+      }
+      for (const path of options) {
+        const shift = path.x-r.x;
+        const eta = clamp(Math.abs(shift)/1.23,.23,1.05);
+        const forecast = gap - closing*eta;
+        const dx = o.x-path.x;
+        const merging = Math.abs(dx)<width+.052 ||
+          (intent && Math.abs(o.targetX-path.x)<width+.04 && Math.abs(dx)<.77);
+        const crossing = offset*shift>0 && Math.abs(offset)<Math.abs(shift);
+        if (!merging && !crossing) continue;
+        if (crossing && Math.abs(gap-closing*eta*Math.abs(offset/shift))<length+1.5) path.cost+=165;
+        if (!merging) continue;
+        if (gap>0) {
+          path.limit=Math.min(path.limit,safe);
+          path.cost+=clamp((buffer+Math.max(1,closing)*1.85-gap)*1.3,0,95);
+        } else if (forecast>-length-2 && Math.abs(dx)<width+.04) {
+          path.cost+=Math.abs(shift)>.12 ? 150 : 18;
+        }
+      }
+    }
+    if (!player.respawnGhost) obstacle(player,.295,4.9,false);
+    for (const o of race.rivals) {
+      if (o===r || o.ghost || o.eliminated || o.finished || o.respawnGhost) continue;
+      obstacle(o,.288,4.65,!o.remote);
+    }
+    for (const t of track.traffic) {
+      obstacle(t,.19+.12*(t.width || .8)+(t.weaveAmp||0)*.45,
+        t.kind==='bus'?6.8:t.kind==='truck'?6:4.4,false);
+    }
+    let best = options[4];
+    for (const path of options) if (path.limit-path.cost>best.limit-best.cost+.1) best=path;
+    if (Math.abs(best.x-r.targetX)>.26) r.laneLock=.66;
+    r.targetX = best.x;
+    r.pace = Math.min(immediate,best.limit);
+    r.cap = cap;
+    r.decel = brake * 3.6;
+  }
+
+  // The network publishes poses at ~18 Hz. Interpolate corrections between
+  // updates. Never run a local bot or award a finish while waiting for a peer.
+  function followPeer(r,dt) {
+    const s = window.NFSMultiplayer?.getRemoteState(r.peerId);
+    // A missing or stale peer cannot become an invisible stationary obstacle.
+    if (!s || !Number.isFinite(s.z) || !Number.isFinite(s.x) ||
+        !Number.isFinite(s.speed) || !Number.isFinite(s.at)) {
+      r.respawnGhost = 1;
+      return;
+    }
+    const length = race.track.length;
+    const fresh = r.netAt == null;
+    r.netAt = s.at;
+    const age = Math.max(0,(performance.now()-s.at)*.001);
+    r.respawnGhost = age>.55 ? 1 : 0;
+    r.wreckTimer = Math.max(0,(r.wreckTimer||0)-dt);
+    r.finished = !!s.finished;
+    r.finishTime = s.finishTime;
+    r.eliminated = !!s.eliminated;
+    r.lap = clamp(s.lap|0,0,race.laps);
+    r.speed = clamp(s.speed,0,420);
+    r.braking = s.braking;
+    const units = r.speed/3.6*SEG_LEN/race.track.metresPerSegment;
+    const z = clamp(s.z + (r.finished ? 0 : Math.min(.12,age)*units),0,length-.001);
+    r.z = fresh || r.finished || age>=.12 || Math.abs(z-r.z)>2400 ? z :
+      damp(Math.min(length-.001,r.z+units*dt),z,18,dt);
+    r.targetX = clamp(s.x,-2.2,2.2);
+    r.x = fresh ? r.targetX : damp(r.x,r.targetX,20,dt);
+    const steer = clamp(s.steer||0,-1,1);
+    r.lean = damp(r.lean||0,steer*.09,7,dt);
+    r.bodyYaw = damp(r.bodyYaw||0,steer*.14+clamp(s.drift||0,-1,1)*.42,9,dt);
+  }
+
   function updateRivals(dt) {
     const track = race.track;
     const pTop = (race.player.eff || race.player.car).topSpeed;
     for (const r of race.rivals) {
       if (r.ghost) continue;
-      if (r.remote && window.NFSMultiplayer) {
-        const rs = window.NFSMultiplayer.getRemoteState(r.peerId);
-        if (rs) {
-          r.finished = !!rs.finished;
-          r.finishTime = rs.finishTime;
-          r.eliminated = !!rs.eliminated;
-          if (typeof rs.lap === 'number') r.lap = rs.lap;
-          if (typeof rs.z === 'number') r.z = rs.z;
-        }
-      }
+      if (r.remote) { followPeer(r,dt); continue; }
       r.collisionCd = Math.max(0, (r.collisionCd || 0) - dt);
       r.respawnGhost = Math.max(0, (r.respawnGhost || 0) - dt);
       r.lastHitByPlayer = Math.max(0, (r.lastHitByPlayer || 0) - dt);
@@ -14467,78 +14721,25 @@ window.NFS_CAR_PHOTOS = {};
       }
       if (r.finished || r.eliminated) { r.speed = damp(r.speed, 0, 1.2, dt); r.braking = true; continue; }
       const idx = Math.floor(r.z / SEG_LEN) % track.N;
-      const look = track.segments[(idx + 14) % track.N];
-      const corner = Math.abs(look.curve);
-      const pers = r.personality || 'steady';
-
-      // Personality modifiers
-      const cornerBrake = pers === 'lateBraker' ? 0.036 : pers === 'smooth' ? 0.042 : pers === 'chaotic' ? 0.055 : 0.048;
-      const paceBonus = pers === 'aggressive' ? 1.03 : pers === 'underdog' ? 0.96 : 1.0;
-      const cap = Math.min(r.car.topSpeed * 1.08 * (r.tuneMul || 1), pTop * (1.0 + (r.skill - 0.9) * 0.45)) * paceBonus;
-      let target = cap * (0.76 + r.skill * 0.16) * r.aiScale;
-      target *= 1 - Math.min(0.30, corner * cornerBrake);
-      if (race.fx.rain > 0.4) target *= 0.93;
-
-      // Smart rubber-band scaled gently by difficulty
-      const gap = playerProgress() - aiProgress(r);
-      const rbMax = race.difficulty === 'rookie' ? 0.07 : race.difficulty === 'elite' ? 0.12 : 0.10;
-      target *= 1 + clamp(gap / 2600, -rbMax, rbMax);
-
-      // Clean overtaking: evaluate left/center/right lanes against traffic AND rivals
-      r.laneLock = Math.max(0, (r.laneLock || 0) - dt);
-      let blocked = false;
-      const laneSafe = (candX) => {
-        // Keep a clear corridor through the grid, including during AI merges.
-        const playerGap = relZ(race.player.z,r.z);
-        if (playerGap > -620 && playerGap < 720 && Math.abs(race.player.x-candX)<.31) return false;
-        for (const t of track.traffic) {
-          const dz = relZ(t.z, r.z);
-          if (dz > -90 && dz < 1150 && Math.abs(t.x - candX) < 0.28 * (t.width || 1) + 0.22) return false;
-        }
-        for (const o of race.rivals) {
-          if (o === r || o.ghost || o.finished || o.eliminated) continue;
-          const dz = relZ(o.z, r.z);
-          if (dz > -100 && dz < 520 && Math.abs(o.x - candX) < 0.34) return false;
-        }
-        return true;
-      };
-      if (!laneSafe(r.targetX)) {
-        blocked = true;
-        const cands = LANES.slice().sort((a, b) => Math.abs(a - r.x) - Math.abs(b - r.x));
-        const open = cands.find(laneSafe);
-        if (open != null) {
-          r.targetX = open;
-          r.laneLock = 1.2;
-        } else {
-          target *= 0.88;
-        }
+      const look = track.segments[(idx + 3) % track.N];
+      r.laneLock = Math.max(0,(r.laneLock||0)-dt);
+      r.planIn = (r.planIn||0)-dt;
+      if (r.planIn<=0 || r.pace==null) {
+        planRival(r,pTop,idx);
+        r.planIn = r.pace<r.speed-6 ? .048 : .085;
       }
-      // Blocker personality subtly defends line when just ahead of player (same lap only!)
-      if (!blocked && pers === 'blocker' && r.laneLock <= 0 && Math.abs(playerProgress() - aiProgress(r)) < track.length * 0.45) {
-        const dzP = relZ(r.z, race.player.z);
-        if (dzP > 140 && dzP < 650) r.targetX = clamp(race.player.x, -0.72, 0.72);
-      }
-      // Smooth apex hugging on corners
-      if (!blocked && r.laneLock <= 0 && corner > 1.2 && (pers === 'smooth' || pers === 'lateBraker')) {
-        r.targetX = clamp(Math.sign(look.curve) * 0.58, -0.75, 0.75);
-      }
-      r.wobble += dt * (pers === 'chaotic' ? 0.9 : 0.45 + r.skill * 0.3);
-      if (!blocked && r.laneLock <= 0 && r.wobble > 3.2) {
-        r.wobble = 0;
-        r.targetX = clamp(LANES[(Math.random() * 3) | 0] + (Math.random() - 0.5) * 0.16, -0.76, 0.76);
-      }
-      if (race.time < 4.5 && Math.abs(r.targetX)<.3) r.targetX = r.x < 0 ? -.42 : .42;
-      if (Math.abs(relZ(r.z,race.player.z)) < 490 && Math.abs(r.targetX-race.player.x)<.28)
-        r.targetX = clamp(race.player.x + (r.x<race.player.x ? -.36 : .36),-.81,.81);
+      const target = r.pace;
       const prevRx = r.x;
-      r.x = damp(r.x, r.targetX, 2.6, dt);
-      const latVel = (r.x - prevRx) / Math.max(0.004, dt);
-      // Tapered acceleration curve matching player physics (no rocket AI launches!)
-      const rPct = clamp(r.speed / Math.max(40, cap), 0, 1.25);
+      const laneRate = clamp(r.speed/38,0,1)*(r.personality==='smooth'?1.04:1.25);
+      const wiggle = r.personality==='chaotic' ? .054*Math.sin(race.time*2.7+r.wobble) : 0;
+      const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
+      r.x += clamp(desired-r.x,-laneRate*dt,laneRate*dt);
+      const latVel = (r.x-prevRx)/Math.max(.004,dt);
+      const rPct = clamp(r.speed / Math.max(40, r.cap), 0, 1.25);
       const rAccel = target > r.speed
-        ? (100 / Math.max(4.5, r.car.accel || 14)) * 2.15 * Math.pow(Math.max(0.08, 1 - rPct), 0.62)
-        : 62;
-      r.braking = target < r.speed - 8 || (corner > 1.4 && r.speed > cap * 0.72);
+        ? (100 / Math.max(4.5, r.car.accel || 14)) * 2.3 * Math.pow(Math.max(0.08, 1 - rPct), 0.62)
+        : r.decel;
+      r.braking = target < r.speed - 4;
       r.lean = damp(r.lean || 0, clamp(latVel * 0.08 + look.curve * 0.008, -0.14, 0.14), 6, dt);
       r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * 0.18, -0.35, 0.35), 7, dt);
       r.squat = damp(r.squat || 0, r.braking ? -0.015 : (target > r.speed + 6 ? 0.012 : 0), 6, dt);
@@ -14554,7 +14755,7 @@ window.NFS_CAR_PHOTOS = {};
       if (race.time >= 1.5 && !r.finished && !r.eliminated && r.collisionCd <= 0 && (r.respawnGhost || 0) <= 0) {
         // Rival-vs-rival realistic rubbing & momentum exchange (same lap only!)
         for (const o of race.rivals) {
-          if (o === r || o.ghost || o.finished || o.eliminated || (o.collisionCd || 0) > 0 || (o.respawnGhost || 0) > 0) continue;
+          if (o === r || o.remote || o.ghost || o.finished || o.eliminated || (o.collisionCd || 0) > 0 || (o.respawnGhost || 0) > 0) continue;
           if (Math.abs(aiProgress(o) - aiProgress(r)) > track.length * 0.45) continue;
           const dzR = relZ(o.z, r.z);
           const dxR = r.x - o.x;
@@ -14626,8 +14827,27 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function updateTraffic(dt) {
-    for (const t of race.track.traffic) {
-      t.z += t.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
+    const cars = race.track.traffic;
+    const scale = race.track.metresPerSegment / SEG_LEN;
+    // Hold station behind a slower vehicle instead of driving through it.
+    // Preserve cruise speed separately so a shunt doesn't permanently speed up
+    // a cart. Motorcycles leave space for the rider's gentle lateral motion.
+    for (const t of cars) {
+      if (t.cruise == null) t.cruise = t.speed;
+      let cruise = t.cruise;
+      const radius = t.kind==='bus' ? 5.6 : t.kind==='truck' ? 4.7 : 2.3;
+      for (const o of cars) {
+        if (o===t || Math.abs(o.baseLane-t.baseLane)>.34) continue;
+        const ahead = relZ(o.z,t.z)*scale;
+        if (ahead<=0 || ahead>48) continue;
+        const buffer = radius+(o.kind==='bus'?5.6:o.kind==='truck'?4.7:2.3)+2+o.speed*.22;
+        cruise=Math.min(cruise,Math.max(0,o.speed+(ahead-buffer)*2.4));
+      }
+      t.nextSpeed = t.speed+clamp(cruise-t.speed,-38*dt,6*dt);
+    }
+    for (const t of cars) {
+      t.speed=t.nextSpeed;
+      t.z += t.speed / 3.6 / scale * dt;
       if (t.z >= race.track.length) { t.z -= race.track.length; t.nearMissed = false; }
       if (t.weaveAmp > 0) {
         t.weavePhase += dt * (t.kind === 'motorbike' ? 1.8 : 0.85);
@@ -14674,7 +14894,7 @@ window.NFS_CAR_PHOTOS = {};
     if (p.collisionCd > 0) return;
 
     for (const r of race.rivals) {
-      if (r.ghost || r.eliminated || (r.wreckTimer || 0) > 0 || (r.respawnGhost || 0) > 0) continue;
+      if (r.ghost || r.finished || r.eliminated || (r.wreckTimer || 0) > 0 || (r.respawnGhost || 0) > 0) continue;
       if (Math.abs(playerProgress() - aiProgress(r)) > race.track.length * 0.45) continue;
       const dz = relZ(r.z, p.z);
       const dx = Math.abs(r.x - p.x);
@@ -14873,7 +15093,7 @@ window.NFS_CAR_PHOTOS = {};
     const p = race.player;
     if (race.state === 'finished') return;
     p.finished = true;
-    p.finishTime = race.time;
+    p.finishTime = p.lineTime || race.time;
     race.state = 'finished';
     race.finishTimer = 1.6;
     try { window.NFSAudio.stopEngine(); window.NFSAudio.finishFanfare(); } catch (e) {}
@@ -14897,7 +15117,8 @@ window.NFS_CAR_PHOTOS = {};
     const driftBonus = Math.round(p.driftScore * 8);
     const styleBonus = Math.round((p.stylePoints || 0) * 24);
     race.styleBonus = styleBonus;
-    const totalCash = Math.round((basePrize + race.cashEarned + driftBonus + styleBonus) * diffMul);
+    race.medalBonus = awardMedal(pos);
+    const totalCash = Math.round((basePrize + race.cashEarned + driftBonus + styleBonus) * diffMul) + race.medalBonus;
     race.totalCashAwarded = totalCash;
     save.cash = (save.cash || 0) + totalCash;
     save.career = save.career || { races: 0, wins: 0, nearMisses: 0 };
@@ -14932,11 +15153,11 @@ window.NFS_CAR_PHOTOS = {};
       }
       rows.push({
         name: r.name, car: r.car, me: false,
-        time: r.eliminated ? 1e8 + r.lap : (r.finished ? r.finishTime : estimateFinish(r)),
+        time: r.eliminated ? 1e8 - r.cutLap : (r.finished ? r.finishTime : estimateFinish(r)),
         finished: r.finished, eliminated: !!r.eliminated
       });
     }
-    rows.push({ name: 'You', car: p.car, me: true, time: p.eliminated ? 1e8 + p.lap : p.finishTime, finished: !p.eliminated, eliminated: !!p.eliminated });
+    rows.push({ name: 'You', car: p.car, me: true, time: p.eliminated ? 1e8 - p.cutLap : p.finishTime, finished: !p.eliminated, eliminated: !!p.eliminated });
     rows.sort((a, b) => (a.time || 1e9) - (b.time || 1e9));
     const meIdx = rows.findIndex(r => r.me);
     const pts = POINTS[meIdx] != null ? POINTS[meIdx] : 0;
@@ -15392,7 +15613,7 @@ window.NFS_CAR_PHOTOS = {};
     list.innerHTML = STAGES.map((s, i) => (
       `<button class="stage-card${i === selectedStageIdx ? ' on' : ''}" type="button" data-stage="${i}" role="option" aria-selected="${i === selectedStageIdx}">
         <span class="sc-stamp">${provinceShort(s.province)}</span>
-        <span class="sc-city">${s.city}</span>
+        <span class="sc-city">${s.city} <small class="stage-stars">${"★".repeat(medalCount(s))}</small></span>
         <span class="sc-name">${s.name}</span>
         <span class="sc-meta">${timeWord(s.timeLabel)} · ${s.lengthKm.toFixed(1)} km · ${diffName(s.difficulty)}</span>
       </button>`)).join('');
@@ -15416,6 +15637,13 @@ window.NFS_CAR_PHOTOS = {};
     $('stageLaps').textContent = String(({ champ: 2, knockout: 5, checkpoint: 3 })[gameMode] || save.settings.laps || 2);
     $('stageDiff').textContent = diffName(s.difficulty);
     $('stageBlurb').textContent = s.blurb;
+    const goal=medalIndex(gameMode), car=CARS[selectedCarIdx];
+    const earned=save.medals[s.id] || {};
+    const objective=goal===1 ? 'Lap under ' + fmtTime(qualifyingTime(s,car)) : cityGoals[goal][2];
+    $('stageGoal').innerHTML='<div class="medal-rack">'+cityGoals.map(([key,label],i)=>
+      '<span class="'+(earned[key]?'won ':'')+(i===goal?'target':'')+'">'+(earned[key]?'★ ':'')+label+'</span>').join('')+
+      '</div><strong>'+objective+'</strong><small>'+(earned[cityGoals[goal][0]]?'Medal earned':'New medal  +'+fmtPrice(medalCount(s)===3?20000:5000))+
+      ' · Best '+fmtTime(save.best[s.id+(window.GTRouteGeometry?.get(s)?'-osm1':'')]?.lap)+'</small>';
     $('stageFeatures').innerHTML = (s.features || []).map(f => `<li>${f}</li>`).join('');
     const crumb = document.querySelector('#stageScreen .screen-crumb');
     if (crumb) crumb.textContent = gameMode === 'champ'
@@ -15562,7 +15790,7 @@ window.NFS_CAR_PHOTOS = {};
     $('hudTime').textContent = fmtTime(race.time);
     $('hudSpeed').textContent = String(Math.round(p.speed));
     $('hudGear').textContent = p.speed < 2 ? 'N' : String(calcGear(p));
-    if (p.bestLap != null) $('hudBest').textContent = fmtTime(p.bestLap);
+    if (p.bestLap != null) $('hudBest').textContent = fmtTime(save.best[race.track.recordKey]?.lap ?? p.bestLap);
 
     // Nitro HUD bar
     const nPct = Math.round(clamp((p.nitro / Math.max(1, p.nitroMax)) * 100, 0, 100));
@@ -15642,7 +15870,9 @@ window.NFS_CAR_PHOTOS = {};
       mp.classList.remove('good', 'bad', 'warn');
       if (race.mode === 'checkpoint') {
         mp.classList.add('show');
-        mk.textContent = `Checkpoint ${race.checkpoint.passed}`;
+        const cp=race.checkpoint;
+        const meters=Math.max(0, (cp.nextSector/cp.sectors - p.lap - p.z/race.track.length)*race.track.N*race.track.metresPerSegment);
+        mk.textContent = 'Gate ' + Math.min(cp.nextSector,race.laps*4) + '/' + race.laps*4 + ' · ' + Math.ceil(meters) + ' m';
         mv.textContent = race.checkpoint.timer.toFixed(1) + 's';
         if (race.checkpoint.timer < 8) mp.classList.add('warn', 'bad');
         else if (race.checkpoint.timer > 18) mp.classList.add('good');
@@ -15654,12 +15884,22 @@ window.NFS_CAR_PHOTOS = {};
         mp.classList.add(inDanger ? 'warn' : 'good');
       } else if (race.ghost && race.ghost.pts && race.state === 'racing') {
         mp.classList.add('show');
-        const dz = relZ(p.z, race.ghost.z);
-        const estSec = -dz / Math.max(200, (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment);
-        const clamped = clamp(estSec, -99, 99);
-        mk.textContent = 'Ghost Delta';
-        mv.textContent = (clamped <= 0 ? '' : '+') + clamped.toFixed(2) + 's';
-        mp.classList.add(clamped <= 0 ? 'good' : 'bad');
+        // Compare clocks at equal distance even when the ghost is over half a lap ahead.
+        const pts=race.ghost.pts;
+        let lo=0, hi=pts.length-1;
+        while (hi-lo>1) {
+          const mid=(lo+hi)>>1;
+          if (pts[mid][1]<p.z) lo=mid; else hi=mid;
+        }
+        const [t0,z0]=pts[lo], [t1,z1]=pts[hi];
+        const delta=race.time-p.lapStart-lerp(t0,t1,clamp((p.z-z0)/Math.max(1,z1-z0),0,1));
+        mk.textContent = 'S'+(race.sectorTimes.length+1)+' · Ghost';
+        mv.textContent = (delta <= 0 ? '' : '+') + delta.toFixed(2) + 's';
+        mp.classList.add(delta <= 0 ? 'good' : 'bad');
+      } else if (race.mode==='time') {
+        mp.classList.add('show');
+        mk.textContent='S'+(race.sectorTimes.length+1)+' · Qualify';
+        mv.textContent=fmtTime(qualifyingTime(race.stage,p.car));
       } else {
         mp.classList.remove('show');
       }
@@ -15718,6 +15958,13 @@ window.NFS_CAR_PHOTOS = {};
     const [sx, sy] = XY(pts[0]);
     c.fillStyle = '#f5efe0'; c.fillRect(sx - 3.5, sy - 3.5, 7, 7);
     c.fillStyle = '#141822'; c.fillRect(sx - 3.5, sy - 3.5, 3.5, 3.5); c.fillRect(sx, sy, 3.5, 3.5);
+    if(race.mode==='checkpoint' || race.mode==='time') {
+      for(let i=1;i<=3;i++) {
+        const [x,y]=XY(mapPointAt(i/4));
+        c.fillStyle=race.sectorTimes.length>=i ? '#629682' : i===race.sectorTimes.length+1?'#58ffcf':'#e0ebff';
+        c.fillRect(x-3,y-3,6,6);
+      }
+    }
     // Traffic dim dots
     c.fillStyle = 'rgba(200,210,225,.28)';
     for (const t of race.track.traffic) {
@@ -15906,6 +16153,32 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- results / championship ---------------- */
+  function lapChart() {
+    const {player,track,bestTrace:trace,lapSplits}=race;
+    if (!player.bestLap || !lapSplits.length) return '';
+    const lap=lapSplits.find(a=>Math.abs(a.reduce((sum,v)=>sum+v,0)-player.bestLap)<.0001);
+    if (!lap) return '';
+    const distance=track.N*track.metresPerSegment;
+    const mean=Math.round(3.6*distance/player.bestLap);
+    // Do not draw a continuous trace if the lap was interrupted or skipped.
+    const complete=trace && trace.every(v=>v>=0);
+    const speeds=complete ? Array.from(trace) : lap.map(t=>.9*distance/t);
+    const peak=Math.max(...speeds);
+    const y=v=>(96-92*v/Math.max(1,peak)).toFixed(1);
+    const points=complete ? speeds.map((v,i)=>(400*i/(speeds.length-1)).toFixed(1)+','+y(v)).join(' ') :
+      speeds.map((v,i)=>i*100+','+y(v)+' '+(i+1)*100+','+y(v)).join(' ');
+    return `<figure class="lap-chart">
+      <figcaption><b>Best lap · ${complete?'Speed':'Sector averages'}</b><span>${mean} km/h avg ${complete?' · '+Math.round(peak)+' km/h peak':''}</span></figcaption>
+      <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="speedFill" x2="0" y2="1"><stop stop-color="#48e9cd" stop-opacity=".37"/><stop offset="1" stop-color="#48e9cd" stop-opacity=".02"/></linearGradient></defs>
+        <path d="M0 50H400 M100 0V100 M200 0V100 M300 0V100" stroke="#ffffff35" stroke-dasharray="3 3" fill="none"/>
+        <polygon points="0,100 ${points} 400,100" fill="url(#speedFill)"/>
+        <polyline points="${points}" stroke="#67e8c0" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <footer>${lap.map((t,i)=>'<span>S'+(i+1)+' · '+Math.round(.9*distance/t)+' km/h</span>').join('')}</footer>
+    </figure>`;
+  }
+
   function openResults() {
     if (!race || currentScreen === 'results') return;
     const res = race.results;
@@ -15917,15 +16190,25 @@ window.NFS_CAR_PHOTOS = {};
     let title = final ? (res.playerPos === 1 ? 'Victory' : res.playerPos === 2 ? 'Second' : res.playerPos === 3 ? 'Third' : 'Race Complete') : 'Race Complete';
     if (race.mode === 'time') title = 'Time Trial Complete';
     if (race.mode === 'checkpoint') title = race.finishReason === 'TIME UP' ? 'Time Up' : 'Blitz Cleared';
-    if (race.mode === 'knockout') title = race.player.eliminated ? 'Knocked Out' : 'Knockout Champion';
+    if (race.mode === 'knockout') title = race.player.eliminated || res.playerPos !== 1 ? 'Knocked Out' : 'Knockout Champion';
     if (race.mode === 'champ') title = res.playerPos === 1 ? 'Stage Won' : 'Stage Complete';
     $('resultsTitle').textContent = title;
     const cashAward = race.totalCashAwarded || 0;
-    $('resultsSub').textContent = `${race.stage.name} · ${race.laps} laps · +${fmtPrice(cashAward)}`;
-    $('resultsTable').innerHTML = res.rows.map(r => (
+    $('resultsSub').textContent = `${race.stage.name} · ${race.laps} ${race.laps===1?"lap":"laps"} · +${fmtPrice(cashAward)}`;
+    const solo = race.mode==='time' || race.mode==='checkpoint';
+    const header = document.querySelector('.results-board .board-head');
+    if (header) header.innerHTML = (solo ? ['Lap', 'Sector times', 'Total', 'Best'] : ['Pos','Driver','Time','Pts']).map(s=>'<span>'+s+'</span>').join('');
+    const lapRows = race.lapSplits.map((sectors,i)=>{
+      const total=sectors.reduce((a,b)=>a+b,0);
+      const best=Math.abs(total-race.player.bestLap)<.0001;
+      return '<div class="res-row lap-result'+(best?' me':'')+'"><span class="res-pos">'+(i+1)+'</span><span class="sector-grid">'+
+        sectors.map((v,j)=>'<span class="'+(race.lapSplits.every(l=>l[j]>=v)?'fastest':'')+'">S'+(j+1)+' '+fmtTime(v)+'</span>').join('')+
+        '</span><span class="res-time">'+fmtTime(total)+'</span><span class="res-pts">'+(best?'★':'')+'</span></div>';
+    }).join('');
+    $('resultsTable').innerHTML = solo ? lapRows + lapChart() + (race.finishReason==='TIME UP'?'<p class="timeout-note">'+race.checkpoint.passed+' of '+(race.laps*4)+' gates cleared</p>':'') : res.rows.map(r => (
       `<div class="res-row${r.me ? ' me' : ''}">
         <span class="res-pos">${r.pos}</span>
-        <span class="res-name">${r.me ? 'You' : r.name} <span class="badge">${shortName(r.car)}</span></span>
+        <span class="res-name">${r.me ? 'You' : String(r.name).replaceAll('&','&amp;').replaceAll('<','&lt;')} <span class="badge">${shortName(r.car)}</span></span>
         <span class="res-time">${r.eliminated ? 'OUT' : fmtTime(r.time)}</span>
         <span class="res-pts">${r.pts}</span>
       </div>`)).join('');
@@ -15934,6 +16217,8 @@ window.NFS_CAR_PHOTOS = {};
     if (bestNote) bestNote.textContent = race.mode === 'champ'
       ? `Round ${save.champ.round} of ${STAGES.length} · ${res.points} pts · Bank: ${fmtPrice(save.cash)}`
       : `Earned +${fmtPrice(cashAward)} · ${race.player.nearMissCount} near misses · Bank: ${fmtPrice(save.cash)}`;
+    if (bestNote && race.medal) bestNote.textContent = race.stage.city + ' · ' + race.medal + ' medal  +' + fmtPrice(race.medalBonus) + ' · ' + medalCount(race.stage) + ' / 4 collected';
+    else if (bestNote && race.mode==='time') bestNote.textContent = 'Qualifying ' + fmtTime(qualifyingTime(race.stage,race.car)) + ' · Personal best ' + fmtTime(save.best[race.track.recordKey]?.lap);
     const recap = $('resultsRecap');
     if (recap) {
       const p = race.player;
@@ -16028,7 +16313,7 @@ window.NFS_CAR_PHOTOS = {};
       : `${fmtPrice(save.cash || 0)} · ${save.career?.wins || 0} wins · ${bestCount} records`;
     $('menuTip').textContent = '“' + (TIPS[menuTipIdx % Math.max(1, TIPS.length)] || 'Chai first. Then the quarter mile.') + '”';
     const quickSub = document.querySelector('#btnQuick .nav-sub');
-    if (quickSub) quickSub.textContent = `One city · ${save.settings.laps || 2} laps · no mercy`;
+    if (quickSub) quickSub.textContent = save.settings.laps === 1 ? "One city · 1 lap sprint" : `One city · ${save.settings.laps || 2} laps · no mercy`;
     const spot = document.querySelector('#mainMenu .spot-index');
     if (spot) spot.innerHTML = `${String(selectedCarIdx + 1).padStart(2, '0')} <i>/</i> ${CARS.length}`;
     const strap = document.querySelector('#splash .splash-strap');
@@ -16065,7 +16350,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function restartRace() {
-    if (!race) return;
+    if (!race || race.state === 'finished' || race.mode === 'multiplayer') return;
     const { mode } = race;
     const carIdx = CARS.findIndex(c => c.id === race.car.id);
     const stageIdx = STAGES.findIndex(s => s.id === race.stage.id);
@@ -16094,7 +16379,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function togglePause() {
-    if (!race || currentScreen === 'results') return;
+    if (!race || race.state === 'finished' || currentScreen === 'results') return;
     if (currentScreen === 'pause') {
       paused = false;
       showRaceUI();
@@ -16131,7 +16416,7 @@ window.NFS_CAR_PHOTOS = {};
   function renderRace(now, dt) {
     const p = race.player;
     try {
-      if (!window.NFSThreeRace?.render(race, save.settings.camera, keys.down || p.speed < 5, now, SEG_LEN, dt, paused)) {
+      if (!window.NFSThreeRace?.render(race, save.settings.camera, keys.down || p.braking || p.speed < 5, now, SEG_LEN, dt, paused)) {
         throw new Error(window.NFSThreeRace?.getError?.() || 'WebGL unavailable');
       }
     } catch (error) {

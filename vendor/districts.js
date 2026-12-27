@@ -23,6 +23,17 @@
     ['MEDICAL HALL', 'دوا خانہ   •   PHARMACY',       '#1f5b43']
   ];
 
+  // Painted locally in Urdu with an English footline. Keep district signs
+  // visually separate from the green road directions and race HUD.
+  const STORES = {
+    karachi:   [['سمندر','SAMANDAR  •  GRILL','#105f72'],['صدف','SADAF  •  TEXTILES','#7a2934'],['ساحل','SAHIL  •  BEACH CLUB','#226451']],
+    lahore:    [['شاہی مٹھائی','SHAHI  •  SWEETS','#8c2e22'],['ریشم','RESHAM  •  SILK','#26443b'],['رنگ محل','RANG MAHAL  •  CRAFTS','#6b283f']],
+    islamabad: [['مارگلہ','MARGALLA  •  PLAZA','#254762'],['شاہین','SHAHEEN  •  TRAVEL','#1a5d50'],['وفاق','WIFAQ  •  CENTRE','#303647']],
+    peshawar:  [['قہوہ خانہ','QAHWA KHANA','#285747'],['خیبر','KHYBER  •  CARPETS','#822b22'],['چارسدہ','CHARSADDA  •  CLOTH','#20455f']],
+    quetta:    [['خشک میوہ','BOLAN  •  DRY FRUIT','#802b20'],['زیارت','ZIARAT  •  APPLES','#274f38'],['بلوچستان','BALOCHISTAN  •  CRAFTS','#684325']],
+    murree:    [['کشمیر','KASHMIR  •  LODGE','#793427'],['چنار','CHINAR  •  INN','#254d40'],['بادل','BADAL  •  HOTEL','#234055']]
+  };
+
   // Shared subtle architectural colour palettes (avoid garish/neon walls)
   const KARACHI_COAST_WALLS  = [0xe2d8c5, 0xd8cbb2, 0xcfc4ad, 0xe6dfd0];
   const KARACHI_SADDAR_WALLS = [0xcfb78d, 0xc5a87c, 0xd8c39b, 0xbfa178];
@@ -50,7 +61,11 @@
 
   // Pseudo-random deterministic integer hash in [0, 1008]
   function hashSeed(n, side, salt) {
-    return (Math.imul(n + 49 + side * 31 + salt * 13, 1597334677) >>> 0) % 1009;
+    // Mix the regular plot spacing so consecutive blocks do not all share a
+    // height, colour or roof type (especially when taking seed modulo four).
+    let x = Math.imul(n + 49 + side * 31 + salt * 13, 1597334677);
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+    return ((x ^ (x >>> 16)) >>> 0) % 1009;
   }
 
   function colorTexture(T, canvas) {
@@ -236,6 +251,79 @@
       c.fillRect(0,57,256,4);
       if (!shop) c.fillRect(126,0,4,256);
     });
+  }
+
+  function paintedBoard(T, [urdu, name, ground]) {
+    return finish(T,384,512,(c,random)=>{
+      const cream='#f7deb0', saffron='#e8aa43';
+      c.fillStyle=ground;
+      c.fillRect(0,0,384,512);
+      c.lineWidth=7; c.strokeStyle=cream; c.strokeRect(10,10,364,492);
+      c.lineWidth=2; c.strokeStyle=saffron; c.strokeRect(19,19,346,474);
+      // Painted rosette and paired vines, inspired by hand-lettered truck art.
+      c.save(); c.translate(192,112);
+      for(let i=0;i<12;i++) {
+        c.rotate(Math.PI/6);
+        c.fillStyle=i%2 ? cream:saffron;
+        c.beginPath(); c.moveTo(0,8); c.quadraticCurveTo(-16,32,0,64);
+        c.quadraticCurveTo(16,32,0,8); c.fill();
+      }
+      c.restore();
+      for(const dir of [-1,1]) {
+        c.strokeStyle=saffron; c.lineWidth=4; c.beginPath();
+        c.moveTo(192+dir*60,153);c.bezierCurveTo(192+dir*115,148,192+dir*140,128,192+dir*132,69); c.stroke();
+        for(let i=0;i<6;i++) {
+          c.fillStyle=i%2 ? '#89bca3':'#5b947c';
+          c.beginPath(); c.ellipse(192+dir*(78+i*10),137-i*i*2.6,5,15,-dir*.8,0,Math.PI*2); c.fill();
+        }
+      }
+      c.textAlign='center'; c.font='bold 94px "Noto Nastaliq Urdu","Noto Naskh Arabic",Tahoma,sans-serif';
+      c.fillStyle='#241d19'; c.fillText(urdu,195,294,318);
+      c.fillStyle='#fff2cd'; c.fillText(urdu,192,288,318);
+      c.fillStyle=cream; c.fillRect(19,368,346,76);
+      c.font='900 39px Arial'; c.fillStyle=ground; c.fillText(name,192,419,322);
+      for(let i=0;i<17;i++) {
+        c.fillStyle=i%2 ? cream:saffron;
+        c.beginPath(); c.moveTo(32+i*20,456);c.lineTo(39+i*20,468);c.lineTo(32+i*20,480);c.lineTo(25+i*20,468);c.fill();
+      }
+      for(let i=0;i<3200;i++) {
+        c.fillStyle=i%2?'rgba(250,221,184,.20)':'rgba(51,27,16,.22)';
+        c.fillRect(random()*384,random()*512,.4+random()*2,1+random()*6);
+      }
+      const light=c.createLinearGradient(0,0,0,512);
+      light.addColorStop(0,'rgba(20,14,12,.39)');
+      light.addColorStop(.12,'rgba(255,225,175,.09)');
+      light.addColorStop(1,'rgba(0,0,0,.16)');
+      c.fillStyle=light; c.fillRect(0,0,384,512);
+    });
+  }
+
+  // Stitched cotton canopy. Curved ribs gather at the central ridge and
+  // continue over the eaves as a scalloped valance, all in one draw call.
+  function marketCanopy(T) {
+    const points=[],indices=[],uv=[];
+    for(let j=0;j<=16;j++) {
+      const u=j/16, x=u-.5;
+      for(let i=0;i<=6;i++) {
+        const v=i/6, z=Math.max(-.5,Math.min(.5,(i-3)*.25));
+        const rise=.44-.84*Math.abs(z)-.05*Math.sin(u*3.14);
+        points.push(x,rise-((i===0||i===6) ? .19+.045*Math.cos(u*50.26):0),z);
+        uv.push(u,v);
+        const p=points.length/3-1;
+        if(i&&j)indices.push(p-8,p-1,p,p-8,p,p-7);
+      }
+    }
+    const cloth=finish(T,256,128,(c,random)=>{
+      for(let x=0;x<256;x+=32){
+        c.fillStyle='#fff5e5'; c.fillRect(x,0,32,128);
+        c.fillStyle='#9d9586'; c.fillRect(x+17,0,15,128);
+        c.fillStyle='#7f715d'; c.fillRect(x,0,1,128);
+      }
+      c.fillStyle='rgba(54,30,21,.21)';
+      for(let i=0;i<2200;i++)c.fillRect(random()*256,random()*128,1,random()*5);
+      c.fillStyle='rgba(40,22,17,.38)';c.fillRect(0,19,256,3);c.fillRect(0,105,256,3);
+    });
+    return [surface(T,points,indices,uv),new T.MeshLambertMaterial({map:cloth,side:T.DoubleSide})];
   }
 
   function makeGableGeo(T) {
@@ -448,6 +536,7 @@
     const trimMat = new T.MeshLambertMaterial();
 
     function batch(key, geometry, count, material = trimMat) {
+      if (key==='pine' || key==='leaf' || key==='spray') window.GTLighting?.foliage(material);
       const m = new T.InstancedMesh(geometry, material, count);
       m.name='District / ' + key;
       m.frustumCulled = false;
@@ -458,7 +547,7 @@
       m.receiveShadow = true;
       // Only silhouette batches enter the shadow pass. Hundreds of individual
       // window frames, signs and pavement blocks don't need depth draws.
-      m.castShadow = key === 'stone' || key === 'brick' || key === 'gable' ||
+      m.castShadow = key === 'stone' || key === 'brick' || key === 'gable' || key === 'canopy' ||
         key === 'shelf' || key === 'leaf' || key === 'pine' || key === 'stem' || key === 'trunk' || key === 'spray';
       m.count = 0;
       scene.add(m);
@@ -492,7 +581,29 @@
         batch(preset,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),145,water);
       }
     }
-    batch('flower',new T.IcosahedronGeometry(1), 520, trimMat);
+    batch('flower',new T.IcosahedronGeometry(1), 920, trimMat);
+    const pennant=surface(T,[-.5,0,0, .5,0,0, .05,-.42,.16, -.1,-1,.36],
+      [0,1,2,0,2,3,2,1,3],[0,1,1,1,.52,.6,.42,0]);
+    batch('flag',pennant,128,new T.MeshLambertMaterial({side:T.DoubleSide}));
+    const [clothGeo,clothMat]=marketCanopy(T);
+    batch('canopy',clothGeo,36,clothMat);
+    // Three boards cover a whole city, with a small emissive component
+    // under the canopy lights. Repaint the existing maps on stage change.
+    let boardCity;
+    function localBoards(id) {
+      if(id===boardCity)return;
+      for(let i=0;i<3;i++) {
+        const name='board'+i, map=paintedBoard(T,STORES[id][i]);
+        if(!pools[name]) batch(name,new T.PlaneGeometry(),32,
+          new T.MeshLambertMaterial({map,emissive:0xffffff,emissiveMap:map}));
+        else {
+          const mat=pools[name].material;
+          mat.map.dispose();
+          mat.map=mat.emissiveMap=map;
+        }
+      }
+      boardCity=id;
+    }
 
     // Individual twigs and leaf pairs on crossed, alpha-tested branch planes.
     // The tree silhouette and the shadow use the same cutout.
@@ -624,7 +735,7 @@
     for (let i = 0; i < SHOPS.length; i++) face('shop' + i, SHOPS[i][0], SHOPS[i][1], SHOPS[i][2]);
 
     const seenCities = Object.create(null);
-    return { pools, put, frame, face, seenCities };
+    return { pools, put, frame, face, seenCities, localBoards };
   }
 
   // Reusable local-to-world placement state (zero per-frame allocations)
@@ -650,6 +761,7 @@
   // Double-sided projecting shop boards, visible along the street before
   // the player reaches the main fascia. Tie both brackets into the corner.
   function bladeSign(put, index, width, height) {
+    if (B.board) return;
     const z = -width*.5 + .64, y = height + 1.24;
     for (const s of [-1,1]) {
       bBox(put, -1.4, y + .41*s, z, 2.84, .068, .1, 0x312d28);
@@ -679,6 +791,71 @@
     }
   }
 
+  // A projecting enamel board on a pair of iron stays. Planes face -Z,
+  // towards approaching cars on both sides, with the lettering upright.
+  function cornerBoard(put, width, ground, floors) {
+    const hill=B.city==='murree', office=B.city==='islamabad';
+    const z=-width*.5-.16, w=office ? 2.1:hill ? 1.35:1.68;
+    const h=w*4/3, back=office ? -1.7:-1.32;
+    const y=floors ? ground+(hill ? .91:1.89) : ground*.74;
+    const trim=office ? 0x303b3f:0x4d3626;
+    for(const s of [-1,1]) {
+      bBox(put,back*.62,y+s*h*.39,z+.18,1.15-back,.078,.15,trim);
+      bBox(put,back,y+s*h*.51,z,w+.18,.075,.31,trim);
+    }
+    bBox(put,back,y,z,w+.085,h+.07,.155,trim);
+    part(put,'board'+(B.seed%3),back,y,z-.092,w,h,1,0xffffff,0,0,Math.PI);
+    if(!B.far && !B.low) {
+      bBox(put,back,y+h*.56,z-.16,w*.95,.09,.46,0x454542);
+      if(B.night>.12) bLight(put,back,y+h*.53,z-.34,w*.81,.04,.07,0xffe2a3);
+    }
+  }
+
+  // Kiosks occupy a 2.6m parcel behind the main pedestrian strip. The
+  // counter faces down the road and leaves a gap to the shop doorway.
+  function kiosk(put, centre, along, color, fruit, sideWidth=2.6) {
+    const half=sideWidth*.5-.19;
+    const y=.12; // local base above the plinth
+    part(put,'canopy',centre,2.59,along,sideWidth,1.15,3.72,color);
+    bBox(put,centre,y-.076,along,sideWidth-.14,.28,3.52,0x877662);
+    part(put,'shade',centre,.14,along,sideWidth*1.32,1,4.1,0xffffff);
+    for(const s of [-1,1]){
+      bBox(put,centre+s*half,2.54,along,.072,.1,3.49,0x674230);
+      for(const d of [-1,1]) bBox(put,centre+s*half,1.33,along+1.57*d,.082,2.56,.082,0x4f3929);
+      bBox(put,centre,2.53,along+1.58*s,half*2,.08,.08,0x4b3528);
+    }
+    // Hand cart, goods shelf and a canvas back, all below head height.
+    bBox(put,centre,.56,along-1.02,half*1.88,.84,.72,0x553828);
+    bBox(put,centre,.97,along-1.02,half*1.98,.12,.86,0xb78955);
+    part(put,'sheet',centre,1.24,along+1.54,half*2,2.2,.05,0x8a734f);
+    if (B.night>.12 || B.city==='murree') {
+      bLight(put,centre,2.44,along-1.51,half*1.55,.055,.07,0xffd593);
+      part(put,'spill',centre-.84,.13,along-1.71,3.9,1,4.22,0xef8b38);
+    }
+    if(B.far || B.low)return;
+    for(let i=0;i<3;i++) {
+      const x=centre+(i-1)*half*.59;
+      bBox(put,x,1.069,along-1.03,half*.55,.12,.68,0x89603e);
+      bBox(put,x-.04,.58+i*.55,along+1.22,half*.61,.11,.52,0xb68c5c);
+      for(let j=0;j<4;j++) {
+        const dx=x+(j-1.5)*.12;
+        const tone=[0xb74a31,0xe9b13c,0x81a052,0xb3743d][(i+B.seed)&3];
+        if(fruit) {
+          part(put,'flower',dx,1.19,along-1.26,.08,.086,.082,tone);
+          part(put,'flower',dx,1.24,along-1.02,.11,.13,.115,tone);
+        } else {
+          bBox(put,x,1.14+j*.092,along-1.06,half*.53,.085,.54,j%2 ? tone:0xdfd5b5);
+        }
+        bBox(put,dx,.81+i*.55,along+1.22,.11,.35,.26,(i+j)%2 ? tone:0xd6b481);
+      }
+    }
+    if(!fruit) {
+      // Woven cloth hanging from the side rail.
+      bBox(put,centre+half,1.68,along+.23,.048,1.7,1.62,color);
+      for(const d of [-1,1]) bBox(put,centre+half,1.68+d*.7,along+.23,.062,.095,1.62,0xf3ca85);
+    }
+  }
+
   // The approaching end wall is often the largest visible face on a bend.
   // Carry the floor levels around the corner, with a shaded service entry
   // below and varied occupancy on each floor, even at the distant LOD.
@@ -686,6 +863,20 @@
     const height = ground + storey * floors;
     part(put, finishKey, depth * .5, height * .5, 0, depth, height, width, wall);
     const bays = office ? 3 : 2;
+    const commercial=!B.rural;
+    B.board=commercial && B.seed%5<3 && (floors || B.front<18);
+    if (B.board) cornerBoard(put,width,ground,floors);
+    if(!B.far && !B.low && commercial && B.seed%5>=3) {
+      // Street-facing painted advertisement on a former shutter opening.
+      const end=-width*.5;
+      bBox(put,depth*.23,1.71,end-.08,1.89,2.46,.15,0x4d372b);
+      part(put,'board'+(B.seed%3),depth*.23,1.71,end-.17,1.73,2.3,1,0xf1ddc0,0,0,Math.PI);
+    }
+    const bazaar=B.city==='peshawar'||B.city==='lahore'||(B.city==='quetta'&&B.front<18)||(B.city==='karachi'&&B.front<17);
+    if (bazaar && !B.rural && B.canExtend && (B.seed%7)<4 && Math.abs(B.grade)<.043) {
+      const fabric=B.city==='peshawar' ? PESHAWAR_AWNINGS : ANARKALI_AWNINGS;
+      kiosk(put,13.95-B.front,-width*.5-1.87,fabric[B.seed%fabric.length],B.seed%3!==1);
+    }
     // Contact darkening under the setback and raised entry. Side aprons follow
     // the road grade even though the masonry courses remain level.
     put('shade', B.side*(B.front+.45),B.y-.127,0,depth+3,1,width+3,0xffffff,0,0,B.grade);
@@ -705,7 +896,7 @@
           }
         }
       }
-      if (B.seed%3 && !B.low) {
+      if (B.seed%3 && !B.low && (B.board || !commercial)) {
         // Exposed service cupboards, fuse box and ventilation grille at the
         // end of the wall facing approaching cars.
         const z=-width*.5;
@@ -904,6 +1095,16 @@
       for (let i = -2; i <= 2; i++) {
         bBox(put, 0.04, gfH * 0.5, i * (width * 0.22), 0.52, gfH, 0.52, trim);
       }
+      // Frangipani and flowering creepers spilling past the low garden walls.
+      for (const s of [-1,1]) {
+        for (let j=0;j<(B.low?3:6);j++) {
+          const z=s*width*.3+1.8*Math.sin(seed+j*1.85);
+          const h=1.68+.37*Math.cos(seed+j*2.39);
+          part(put,'spray',-3.3,h*.59,z,1.75,h,1,0xb8ce9c,0,.38,j*2.39);
+          if(!B.low && j%2) for(let t=0;t<4;t++)
+            part(put,'flower',-3.7,1.23+t*.081,z+t*.12,.135,.128,.132,seed%2?0xb53969:0xf2c090);
+        }
+      }
 
       // Upper recessed balconies + AC units + vertical sea-breeze fins
       for (let f = 0; f < floors; f++) {
@@ -919,6 +1120,10 @@
           // Balcony low stucco parapet + top rail
           bBox(put, -1.42, fy + 0.62, bz, 0.20, 0.76, bw, trim);
           bBox(put, -1.42, fy + 1.18, bz, 0.08, 0.08, bw + 0.06, rail);
+          if(!B.low && (seed+f*7+b*3)%5===0) {
+            bBox(put,-1.48,fy+1.26,bz,.31,.24,1.32,0x955134);
+            for(let t=-1;t<=1;t++)part(put,'spray',-1.55,fy+1.45,bz+t*.41,.93,.98,1,0xb6c990,0,.47,t*.63);
+          }
           // Side privacy divider fin
           bBox(put, -0.72, fy + 1.56, bz - bw * 0.52, 1.46, 2.86, 0.20, wall);
           if (!B.low && (seed + f + b) % 2 === 0) {
@@ -993,14 +1198,24 @@
     bBox(put, 0.16, totalH + 0.68, 0, 0.38, 0.80, width + 0.12, wall);
     bBox(put, 0.16, totalH + 1.12, 0, 0.48, 0.15, width + 0.25, trim);
 
-    // Indo-Saracenic corner cupolas / domes visible even at far distance!
-    if (!isModern) {
+    // Reserve domed parapets for the larger civic buildings. Neighbouring
+    // shop houses use a shaded loggia or a pierced rooftop screen.
+    if (!isModern && seed%5===0) {
       for (const s of [-1, 1]) {
         const cz = s * (width * 0.5 - 0.72);
         bBox(put, 0.68, totalH + 1.38, cz, 1.48, 0.48, 1.48, trim);
         part(put, 'cyl', 0.68, totalH + 2.02, cz, 1.18, 0.88, 1.18, wall);
         part(put, 'dome', 0.68, totalH + 2.42, cz, 1.36, 1.35, 1.36, seed % 2 ? trim : 0xdcb985);
       }
+    } else if(!isModern && seed%3===1) {
+      const z=seed%2 ? 2.65:-2.65;
+      part(put,'brick',3.4,totalH+1.33,z,3.04,2.72,5.18,wall);
+      for(let j=-1;j<=1;j++) part(put,'arch',1.26,totalH+2.02,z+j*1.62,.46,1.4,1.66,trim);
+      for(let j=-1.5;j<2;j++) bBox(put,1.26,totalH+1.36,z+j*1.62,.33,2.68,.25,trim);
+      bBox(put,2.8,totalH+2.8,z,4.59,.19,5.72,trim);
+    } else if(!isModern) {
+      bBox(put,.18,totalH+1.8,0,.43,.14,width+.21,trim);
+      for(let j=-9;j<=9;j++)bBox(put,.18,totalH+1.43,j*(width-.5)/18,.34,.65,.24,wall);
     }
     if (B.far) return;
 
@@ -1107,6 +1322,23 @@
     // Foundation plinth + clean marble/concrete block
     bBox(put, depth * 0.5, -0.35, 0, depth + 0.3, 1.25, width + 0.25, STONE_PLINTH_LIGHT);
     shell(put, depth, width, gfH, flH, floors, wall, frame, 'stone', true);
+    // Concrete brise-soleil, recessed stair glazing or a projecting service
+    // core breaks up the office end elevation facing the racing line.
+    const end=-width*.5;
+    if(seed%3===0) {
+      for(let i=0;i<7;i++)
+        bBox(put,.33+i*1.39,gfH+flH*floors*.5,end-.41,.16,flH*floors,.91,wall);
+      bBox(put,depth*.5,totalH+.26,end-.41,depth+.32,.53,1.18,wall);
+    } else if(seed%3===1) {
+      part(put,'stone',depth*.53,totalH*.5+.56,end-.27,3,totalH+1.95,1.05,0x938878);
+      for(let f=0;f<=floors;f++) {
+        part(put,(B.night>.12 && f%2)?'room':'glass',depth*.53,2.05+flH*f,end-.86,1.72,1.66,.14,0x9bb8cc);
+        bBox(put,depth*.53,2.05+flH*f,end-.98,.075,1.64,.12,frame);
+      }
+    } else {
+      for(let f=0;f<floors;f++)
+        bBox(put,depth*.5,gfH+flH*(1+f)-.34,end-.48,depth+.1,.15,1.11,0x747367);
+    }
     // Clean flat modernist cornice
     bBox(put, -0.18, totalH + 0.20, 0, 0.70, 0.42, width + 0.35, frame);
     bBox(put, depth * 0.5, totalH + 0.48, 0, depth - 0.4, 0.52, width - 0.4, wall);
@@ -1226,10 +1458,14 @@
 
     // Low mud-brick compound boundary wall set back from sidewalk
     if (!B.far) {
-      const wallBack = isRural ? -2.8 : -4.2;
       if (isRural) {
-        bBox(put, wallBack, 0.72, 0, 0.48, 1.65, width + 1.8, parapet);
-        bBox(put, wallBack, 1.56, 0, 0.56, 0.14, width + 1.9, 0x7c5a3e);
+        for(const s of [-1,1]) {
+          part(put,'stone',-2.8,.72,s*3.61,.48,1.65,4.78,parapet);
+          bBox(put,-2.8,1.56,s*3.61,.56,.14,4.91,0x7c5a3e);
+          bBox(put,-2.8,1.06,s*1.37,.58,2.37,.48,parapet);
+          part(put,'sheet',-2.8,.85,s*.56,.135,1.93,1.11,0x507c73);
+        }
+        bBox(put,-2.8,2.21,0,.66,.19,3.63,0x704938);
       } else {
         // Jinnah Road modest commercial front with heavy shutters & awnings
         drawGroundShopfront(put, width, gfH, 0x805e42, 0xb85234, 0xe1cfa8, true, seed % 2 === 0, (seed + 2) % SHOPS.length);
@@ -1244,9 +1480,10 @@
           drawWindow(put, 0.06, gfH + 1.56, b * 2.2, 1.24, 1.48, TRIM_DARK_WOOD, TRIM_DARK_WOOD, seed + b * 3, GLASS_DAY[1]);
         }
       } else if (isRural) {
-        for (let b = -1; b <= 1; b++) {
+        for (const b of [-1,1])
           drawWindow(put, 0.06, 2.05, b * 2.9, 1.15, 1.28, TRIM_DARK_WOOD, TRIM_DARK_WOOD, seed + b * 2, 0x222c34);
-        }
+        bBox(put,-.06,1.31,0,.15,2.26,1.47,TRIM_DARK_WOOD);
+        bBox(put,-.26,2.56,0,.62,.24,1.95,0x704938);
       }
       // Prominent angled solar panel arrays (Quetta rooftop signature!)
       drawSolarArray(put, 3.8, totalH + 0.2, -1.8, B.low ? 2 : 3);
@@ -1270,8 +1507,13 @@
     bBox(put, depth * 0.5, -1.0, 0, depth + 0.6, 2.8, width + 0.6, STONE_PLINTH_DARK);
     // Stone retaining terrace wall facing road
     if (!B.far) {
-      bBox(put, -2.6, 0.1, 0, 0.68, 2.0, width + 1.6, STONE_PLINTH_DARK);
-      bBox(put, -2.6, 1.14, 0, 0.78, 0.14, width + 1.8, STONE_PLINTH_LIGHT);
+      for(const s of [-1,1]) {
+        part(put,'stone',-2.6,.1,s*(width*.25+.9),.68,2,width*.5-.12,STONE_PLINTH_DARK);
+        bBox(put,-2.6,1.14,s*(width*.25+.9),.78,.14,width*.5-.02,STONE_PLINTH_LIGHT);
+        if(!B.low) part(put,'spray',-2.52,1.33,s*2,2,.69,1,0x99a868,0,.47,.2);
+      }
+      bBox(put,-2.4,.12,0,.66,.32,1.92,STONE_PLINTH_LIGHT);
+      bBox(put,-2.9,.035,0,.51,.21,2.05,STONE_PLINTH_DARK);
     }
     // Cottage main body
     shell(put, depth, width, 3.2, 2.8, floors, wall, timber);
@@ -1282,6 +1524,19 @@
     const halfD = depth * 0.5 + 0.65;
     const slopeLen = Math.hypot(halfD, ridgeH);
     const pitch = Math.atan2(ridgeH, halfD);
+    // Tie beams and a louvred attic vent in the gable visible on approach.
+    const end=-width*.5-.05;
+    bBox(put,depth*.5,eaveH,end,depth+.28,.24,.25,timber);
+    for(const s of [-1,1]) {
+      bBox(put,depth*.5+s*halfD*.5,eaveH+ridgeH*.5-.09,end-.27,slopeLen,.25,.27,timber,-s*B.side*pitch);
+      if(!B.far) bBox(put,depth*.5+s*1.6,eaveH+ridgeH*.18,end-.05,.14,ridgeH*.38,.17,timber);
+    }
+    bBox(put,depth*.5,eaveH+ridgeH*.42,end-.02,1.72,1.56,.16,timber);
+    part(put,seed%3?'room':'glass',depth*.5,eaveH+ridgeH*.42,end-.13,1.48,1.31,.12,
+      seed%3 ? 0xf5c695:0xa6b7c2);
+    for(let j=-1;j<=1;j++)
+      bBox(put,depth*.5,eaveH+ridgeH*.42+j*.34,end-.22,1.52,.085,.13,timber);
+    bBox(put,depth*.5,eaveH+ridgeH*.42,end-.22,.12,1.42,.13,timber);
     // Front slope (faces road, pitched downward toward road on BOTH sides)
     part(put, 'sheet', depth * 0.5 - halfD * 0.5, eaveH + ridgeH * 0.5, 0, slopeLen, 0.18, width + 0.95, roofCol, B.side * pitch);
     // Rear slope
@@ -1304,20 +1559,22 @@
     // Covered timber veranda on ground floor
     bBox(put, -1.05, 0.22, 0, 2.2, 0.36, width - 0.3, STONE_PLINTH_LIGHT);
     bBox(put, -1.15, 3.02, 0, 2.5, 0.16, width + 0.2, roofCol, B.side * 0.22);
-    const posts = 4;
-    for (let i = 0; i <= posts; i++) {
-      const pz = -width * 0.5 + 0.4 + i * ((width - 0.8) / posts);
-      part(put, 'cyl', -2.02, 1.62, pz, 0.16, 2.66, 0.16, timber);
+    for (const s of [-1,1]) {
+      for (const pos of [width*.5-.36,.98])
+        part(put,'cyl',-2.02,1.62,s*pos,.16,2.66,.16,timber);
+      for (const y of [.58,.96])bBox(put,-2.02,y,s*(width*.25+.31),.12,.1,width*.5-1.33,timber);
     }
-    bBox(put, -2.02, 0.96, 0, 0.12, 0.10, width - 0.6, timber);
-    bBox(put, -2.02, 0.58, 0, 0.10, 0.10, width - 0.6, timber);
 
     // Warm glowing multi-pane cottage windows (so atmospheric in Murree mist/rain!)
     for (let f = 0; f <= floors; f++) {
       const fy = f === 0 ? 1.68 : 3.2 + (f - 1) * 2.8 + 1.48;
       if (fy + 0.8 > eaveH) continue;
       for (let b = -1; b <= 1; b++) {
-        drawWindow(put, 0.04, fy, b * (width * 0.28), 1.48, 1.38, timber, timber, seed + f * 3 + b * 2, 0x243038);
+        if(f===0 && b===0) {
+          bBox(put,-.11,1.53,0,.22,2.45,1.41,timber);
+          part(put,'room',-.23,1.98,0,.07,1.03,1.07,0xf2b45f);
+          bBox(put,-.27,1.97,0,.09,1.08,.078,timber);
+        } else drawWindow(put, 0.04, fy, b * (width * 0.28), 1.48, 1.38, timber, timber, seed + f * 3 + b * 2, 0x445463);
       }
     }
     // Front cross-gable dormer window for classic hill-lodge silhouette
@@ -1349,10 +1606,13 @@
 
   function update(T, scene, race, path, behind, base, tier, night, project, smashed) {
     if (!scenes.has(scene)) scenes.set(scene, build(T, scene));
-    const { pools, put, frame, face, seenCities } = scenes.get(scene);
+    const { pools, put, frame, face, seenCities, localBoards } = scenes.get(scene);
     for (const m of Object.values(pools)) m.count = 0;
 
     const id = race.stage.id;
+    localBoards(id);
+    B.city=id;
+    for(let j=0;j<3;j++) pools['board'+j].material.emissiveIntensity=.12+.84*night;
     const profile = profiles[id];
     const [, , , wall, trim, accent] = profile;
     if (!seenCities[id]) {
@@ -1424,7 +1684,7 @@
       const rural = (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
         zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
       const sea = zone === 'clifton' || zone === 'dodarya' || zone === 'hanna-lake';
-      const vista = mod.landmarkPlacements?.some(l => Math.abs(l.frac * N - n) < 15);
+      const vista = mod.landmarkPlacements?.find(l => Math.abs(l.frac * N - n) < 15);
       const far = k > 52;
       const vx = xs[i+1] - xs[i], vz = zs[i+1] - zs[i];
       const c = Math.cos(yaws[i]), s = Math.sin(yaws[i]);
@@ -1508,6 +1768,7 @@
       for (const side of [-1, 1]) {
         const junction = segments[n].junctionGap & (side>0 ? 1 : 2);
         const water = sea && side === 1;
+        const reserved = vista && (!vista.side || (vista.side==='left' ? -1 : vista.side==='right' ? 1 : vista.side)===side);
         const seed = hashSeed(n, side, 0);
         const at = d => cx + side * d;
         const clearance = (side > 0 ? segments[n].clearanceLeft : segments[n].clearanceRight) ?? Infinity;
@@ -1535,8 +1796,43 @@
 
         // Coastal promenade railing or rural guardrail
         if (water || rural) {
-          strip('box', side * 11.8, .94, .16, .18, water ? 0xe3e2cc : 0xb7b7a8);
+          // At Hanna Lake and Clifton, let the path open onto the deck
+          // between two of the existing railing posts.
+          const deck=water && n%36===3 && !vista && edge>25 && radius>50 &&
+            Math.abs(grade)<.052 && !segments[(n+1)%N].junctionGap && !segments[(n+N-1)%N].junctionGap;
+          if(!deck) strip('box', side * 11.8, .94, .16, .18, water ? 0xe3e2cc : 0xb7b7a8);
           box(at(11.8), y + 0.55, z, 0.17, 1.02, 0.17, 0x3e4445);
+          if(deck) {
+            const top=y+(dry ? .76:.34), centre=1.2;
+            const roof=dry ? (seed%2?0x27898e:0x8b3930) : (seed%2?0xd18133:0x317988);
+            const wood=0x674533;
+            box(15.9,top-.21,centre,6.2,.38,4.78,wood);
+            for(let s=0;s<3;s++) {
+              const h=(top-y-.13)*(s+1)/3;
+              box(11.98+s*.34,y+.09+h*.5,centre,.36,h+.06,2,0xbb9c72);
+            }
+            if(!low&&!far) for(let j=0;j<19;j++)
+              box(15.91,top,centre+(j-9)*.25,6.23,.08,.238,(seed+j)%3?0xa17653:0x986644);
+            for(const s of [-1,1]) {
+              for(const x of [13.13,16.63,18.8]) {
+                box(x,top-.74,centre+s*2.17,.24,1.85,.24,wood);
+                box(x,top+.53,centre+s*2.17,.12,1.12,.12,wood);
+              }
+              box(15.92,top+1.04,centre+s*2.17,6.02,.11,.15,0xb7996d);
+              box(14.99,top+.49,centre+s*1.36,2.43,.12,.49,wood);
+              for(const x of [13.74,16.32]) {
+                box(x,top+1.38,centre+s*1.61,.117,2.78,.117,wood);
+                box(x,top+.25,centre+s*1.36,.15,.48,.45,wood);
+              }
+            }
+            box(18.8,top+1.04,centre,.14,.12,4.36,0xb7996d);
+            box(14.97,top+2.71,centre,3.55,.11,.12,wood);
+            put('canopy',14.97,top+2.75,centre,3.65,1.36,4.43,roof);
+            if(lights>.12){
+              put('light',15,top+2.59,centre,1.56,.095,.15,0xffd88d);
+              put('spill',15,top+.056,centre,4.12,1,3.47,0xe8ae53);
+            }
+          }
         }
 
         // Curve chevrons & road edge cat's-eye studs
@@ -1558,7 +1854,7 @@
         // Stagger the avenue around signposts, corners and shop entrances.
         const offset = n + (side > 0 ? 3 : 0);
         const spacing = !hasTreeModels ? 8 : (coast || hill) ? 11 : 14;
-        const treeSlot = !gallery && !vista && offset % spacing === 2 && n % 14 !== 0 && n % 48 !== 18;
+        const treeSlot = !gallery && !reserved && offset % spacing === 2 && n % 14 !== 0 && n % 48 !== 18;
         const sway = Math.sin(time*1.63+seed)*.025 + .018*Math.sin(time*2.62+seed*.37);
         if (treeSlot) {
           const x = at(9.08), h = 4.25 + (seed % 29) * .106;
@@ -1646,9 +1942,9 @@
         }
 
         // ---- Logically Architected Pakistani Buildings (cleanly interleaved between three-race GLB slots at n % 12 === 0) ----
-        const urbanBldg = !vista && !water && !rural && (n % 12 === 6);
-        const murreeRuralLodge = lodgeSite && rural && !vista && !water;
-        const quettaRuralCompound = compoundSite && rural && !vista && !water;
+        const urbanBldg = !reserved && !water && !rural && (n % 12 === 6);
+        const murreeRuralLodge = lodgeSite && rural && !reserved && !water;
+        const quettaRuralCompound = compoundSite && rural && !reserved && !water;
 
         if ((urbanBldg || murreeRuralLodge || quettaRuralCompound) &&
             clearance >= 32 && radius > 38 &&
@@ -1658,6 +1954,8 @@
           B.far = far;
           B.seed = seed;
           B.grade = grade;
+          B.rural=rural;
+          B.canExtend=!segments[(n+N-4)%N].junctionGap && radius>64;
           const setback = (seed%9)*.15;
 
           if (id === 'karachi') {
@@ -1689,7 +1987,13 @@
           for (let b = -9; b <= 9; b++) {
             const height = y + 6.16 + b * b * 0.02;
             box(cx + b, height, z, 1.05, 0.045, 0.046, 0x372820, 0, b * 0.04);
-            put('light', cx + b, height - 0.24, z, 0.54, 0.44, 0.08, [accent, 0xfde3a1, 0x00805d][(b + 9) % 3]);
+            const flicker=.18*Math.sin(time*2.15+b*.65+n);
+            put('flag',cx+b,height,z,.57,.78,1,b%3 ? (b%2 ? accent:0xfde3a1) : 0x00805d,
+              flicker,b*.04+flicker*.38,flicker+.13);
+            if(lights>.11 && b%2===0) {
+              box(b,height-.26,z,.027,.52,.027,0x382e23);
+              put('light',b,height-.59,z,.125,.19,.125,0xffd789);
+            }
           }
         }
       }

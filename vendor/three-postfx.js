@@ -88,6 +88,11 @@
       defines: depthEffects ? { GT_DEPTH: 1 } : {},
       uniforms: {
         tDepth: { value: null },
+        tSunDepth:{value:null},
+        uShadowFromView:{value:new THREE.Matrix4()},
+        uSunView:{value:new THREE.Vector3()},
+        uBeam:{value:new THREE.Color()},
+        uMist:{value:0},
         uClip: { value: new THREE.Vector2(.2,1000) },
         uLens: { value: new THREE.Vector2() },
         uWet: { value: 0 },
@@ -97,6 +102,7 @@
         uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
         uBloomStrength: { value: 0.44 },
         uMotionBlur: { value: 0.0 },
+        uVanishingPoint: { value: new THREE.Vector2(.5,.55) },
         uChroma: { value: 0.0 },
         uNight: { value: 0.0 }
       },
@@ -112,20 +118,43 @@
         'uniform sampler2D tBloom;',
         '#ifdef GT_DEPTH',
         'uniform sampler2D tDepth;',
+        'uniform highp sampler2DShadow tSunDepth;',
+        'uniform mat4 uShadowFromView;',
+        'uniform vec3 uSunView,uBeam;',
+        'uniform float uMist;',
         'uniform vec2 uClip, uLens;',
         'uniform float uWet, uQuality;',
         '#endif',
         'uniform vec2 uTexel;',
         'uniform float uBloomStrength;',
         'uniform float uMotionBlur;',
+        'uniform vec2 uVanishingPoint;',
         'uniform float uChroma;',
         'uniform float uNight;',
         '#ifdef GT_DEPTH',
         'float viewDistance(vec2 uv) {',
-        '  float depth=texture2D(tDepth,uv).r;',
+        '  float depth=textureLod(tDepth,uv,0.).r;',
         '  return uClip.x*uClip.y / (uClip.y - depth*(uClip.y-uClip.x));',
         '}',
         'vec3 viewPoint(vec2 uv) {return vec3((uv*2.-1.)*uLens,-1.)*viewDistance(uv);}',
+        // Integrate in-scattered sunlight to the first opaque surface. The PCF
+        // depth comparison casts moving foliage and building shadows into haze.
+        'vec3 airLight(vec3 p){',
+        '  if(uMist<=.0) return vec3(0.);',
+        '  float d=min(length(p),38.);',
+        '  vec3 ray=normalize(p);',
+        '  float phase=.18+1.3*pow(max(dot(ray,uSunView),0.),4.);',
+        '  vec3 stepLight=mat3(uShadowFromView)*ray*(d/9.);',
+        '  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));',
+        '  vec3 pos=uShadowFromView[3].xyz+jitter*stepLight;',
+        '  float sum=0.;',
+        '  for(int i=0;i<9;i++){',
+        '    float border=max(abs(pos.x-.5),abs(pos.y-.5));',
+        '    sum+=textureLod(tSunDepth,pos,0.)*(1.-smoothstep(.39,.5,border));',
+        '    pos+=stepLight;',
+        '  }',
+        '  return uBeam*(sum/9.)*phase*(1.-exp(-d*uMist));',
+        '}',
         // Use the smaller slope on each side so foreground edges do not
         // borrow the normal of a different surface behind them.
         'vec3 localNormal(vec3 p) {',
@@ -161,7 +190,7 @@
         '      if(previous<0. && diff>0. && diff<.45+.19*t){',
         '        float edge=1.-smoothstep(.38,.5,max(abs(uv.x-.5),abs(uv.y-.5)));',
         '        vec2 offset=uTexel*vec2(1.,2.)*(1.+t*.12);',
-        '        vec3 reflection=(texture2D(tScene,uv).rgb*2.+texture2D(tScene,uv+offset).rgb+texture2D(tScene,uv-offset).rgb)*.25;',
+        '        vec3 reflection=(textureLod(tScene,uv,0.).rgb*2.+textureLod(tScene,uv+offset,0.).rgb+textureLod(tScene,uv-offset,0.).rgb)*.25;',
         '        rgb=mix(rgb,reflection,uWet*edge*.31*(1.-smoothstep(16.,38.,-p.z)));',
         '        break;',
         '      }',
@@ -202,11 +231,18 @@
         'void main() {',
         '  vec2 center = vUv - 0.5;',
         '  float dist = length(center);',
-        '  vec2 dir = center * (dist + 0.001);',
+        // The road edge moves faster on screen than the skyline. Keep the
+        // player's car and braking markers in the centre of the image sharp.
+        '  vec2 radial = vUv - uVanishingPoint;',
+        '  float peripheral = smoothstep(.145,.47,abs(center.x)+max(0.,-center.y-.34));',
+        '#ifdef GT_DEPTH',
+        '  peripheral *= .22+.78*(1.-smoothstep(10.,68.,viewDistance(vUv)));',
+        '#endif',
+        '  vec2 dir = radial * peripheral;',
         '',
         '  vec3 col;',
         '  if (uMotionBlur > 0.002) {',
-        '    vec2 stepV = dir * uMotionBlur * 0.028;',
+        '    vec2 stepV = dir * uMotionBlur * 0.020;',
         '    col = sampleFXAA(tScene, vUv, uTexel) * 0.42;',
         '    col += texture2D(tScene, vUv - stepV * 0.5).rgb * 0.24;',
         '    col += texture2D(tScene, vUv - stepV * 1.0).rgb * 0.19;',
@@ -222,7 +258,7 @@
         '  }',
         '',
         '#ifdef GT_DEPTH',
-        '  col=shadeContacts(col);',
+        '  col=shadeContacts(col)+airLight(viewPoint(vUv));',
         '#endif',
         '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
         '  col += bloom * uBloomStrength;',
@@ -375,13 +411,27 @@
           compMat.uniforms.uClip.value.set(camera.near,camera.far);
           compMat.uniforms.uWet.value=Math.min(1,opts.wet || 0);
           compMat.uniforms.uQuality.value=opts.tier==='high' ? 1 : 0;
+          const sun=opts.solar, shadow=sun?.shadow, u=compMat.uniforms;
+          u.uMist.value=0;
+          u.tSunDepth.value=shadow?.map?.depthTexture || null;
+          if (opts.tier==='high' && shadow?.map?.depthTexture?.compareFunction!=null) {
+            u.uShadowFromView.value.multiplyMatrices(shadow.matrix,camera.matrixWorld);
+            u.uSunView.value.copy(sun.position).sub(sun.target.position).transformDirection(camera.matrixWorldInverse);
+            u.uBeam.value.copy(sun.color).multiplyScalar(Math.min(1.25,sun.intensity*.36)*(1-night*.92));
+            u.uMist.value=.0025+.010*Math.min(1,opts.haze||0);
+          }
         }
         compMat.uniforms.tBloom.value = bloomRT1.texture;
         compMat.uniforms.uTexel.value.set(1.0 / Math.max(2, w), 1.0 / Math.max(2, h));
         compMat.uniforms.uBloomStrength.value = (isHDR ? 0.34 : 0.38) + night * 0.36 + (nitro ? 0.22 : 0.0);
-        const blurAmt = Math.max(0, Math.min(1, (spdFrac - 0.66) / 0.42)) + (nitro ? 0.36 : 0.0);
-        compMat.uniforms.uMotionBlur.value = Math.min(1.0, blurAmt);
-        compMat.uniforms.uChroma.value = nitro ? 0.78 : Math.max(0, (spdFrac - 0.88) / 0.30) * 0.32;
+        // Project the road tangent to a vanishing point in screen space.
+        const view=camera.matrixWorldInverse.elements;
+        const lens=camera.projectionMatrix.elements;
+        const vz=Math.max(.5,-view[10]);
+        compMat.uniforms.uVanishingPoint.value.set(.5+.5*view[8]*lens[0]/vz,.5+.5*view[9]*lens[5]/vz);
+        const blurAmt = Math.max(0, (speed-62)/205) + Math.max(0,spdFrac-.55)*.44 + (nitro ? .25 : 0);
+        compMat.uniforms.uMotionBlur.value = opts.reduced ? 0 : Math.min(1,blurAmt);
+        compMat.uniforms.uChroma.value = nitro && !opts.reduced ? .24 : 0;
         compMat.uniforms.uNight.value = night;
         quadMesh.material = compMat;
         r.setRenderTarget(null);

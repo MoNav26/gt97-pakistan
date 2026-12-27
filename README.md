@@ -24,6 +24,14 @@ Drag horizontally to rotate and vertically to tilt. Pinch, scroll or use the zoo
 - **Speed and corners** — camera shake, body roll, steering sensitivity and road curvature are wired into the driving model; steering at a standstill no longer slides the car sideways.
 - **Track preview** and the in-race map use the same centreline as the road and opponent positions.
 
+## Racing a season
+
+Quick Race and Time Trial support one to five laps. The championship covers all six stages in order, two laps each. Knockout eliminates the last driver each lap for five laps. Checkpoint Blitz runs for three laps, with four timed gates per lap. The time award depends on distance, car performance and difficulty.
+
+Each city has four permanent medals. Finish in the top three in Quick Race or the championship, meet your car’s qualifying time in Time Trial, clear all 12 Blitz gates, and win Knockout. The first three medals pay Rs 5,000 each. Completing a city pays Rs 20,000 for the fourth medal. Repeating a medal still earns ordinary race rewards.
+
+Time Trial removes traffic and random hazards. Watch for the braking guidance before bends and compare your position with your previous ghost at the same distance. The solo results show sector times and plot peak speed in 128 equal-distance sections of the fastest lap. The four figures below the trace are sector averages.
+
 ## Controls
 
 | Action | Keyboard | Touch |
@@ -64,7 +72,9 @@ Best laps, car/paint choice and championship progress save automatically to the 
 
 The bundled WebGL 2 engine is Three.js r187 with the matching GLTF loader and Meshopt decoder. WebGL 1 devices keep the r149 renderer. The garage, city materials and route geometry work in both engines. The WebGL 2 path adds depth-based contact shading at medium and high detail. High detail adds wet-road reflections. Selecting High on desktop raises the internal race resolution limit to 2560 × 1440. Auto and mobile use up to 1920 × 1080.
 
-Takram Three-Geospatial converts the route coordinates to WGS84 positions. Three-Atmosphere computes solar direction, sunlight transmittance and diffuse sky illumination for a compressed September 1997 race day. The game keeps its own cloud, weather and night shaders. No map service or external light textures are needed at runtime.
+Takram Three-Geospatial converts the route coordinates to WGS84 positions. Three-Atmosphere computes solar direction, sunlight transmittance and diffuse sky illumination for a compressed September 1997 race day. The game keeps its own cloud, weather and night shaders. Three locally stored HDR panoramas provide the sky and reflections, with a procedural fallback during loading. Their colours follow weather and daylight. The panoramas serve as lighting references and were photographed elsewhere.
+
+Procedural noise generates asphalt relief, normal maps and roughness. Soft shadows and depth-based ambient occlusion ground the vehicles. Foliage approximates light passing through thin leaves. Rain spray, dust, haze, motion blur and filmic colour grading respond to conditions. Reduced motion disables speed blur. High detail adds shadowed volumetric sunlight and a mirrored camera near the sea in Karachi and the lake in Quetta. Nearby water reflects the scene about the closest strip of shoreline. This approximation can shift over changes in grade. Low detail skips the post-processing pass.
 
 To rebuild the checked-in engine use Node 22, `npm ci` and `npm run build`. The bundle includes the atmospheric lookup tables. See [engine notices](vendor/ENGINE-LICENSES.txt) and [additional notices](vendor/gt-engine.js.LEGAL.txt).
 
@@ -88,9 +98,13 @@ The generated files load offline. To refresh from the existing route samples, ru
 
 `npm test` checks orbital lighting, terrain at both detail levels, rooftop geometry, district scenery, route continuity, vehicle models and race state. Set the environment variable `GT_WEBGL1=1` to run the model and district checks on the compatibility engine.
 
+Run `node tests/season.cjs` for simulated keyboard driving through all six cities, a championship, a timed Blitz and Knockout results. These tests stub rendering. For a visual check, serve `tests/visual.html` and use its route, gate and quality controls. The fixture advances the car to selected locations and writes synthetic results to its own test save.
+
 Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics recovery. Run `node tests/models.cjs` to decode the roster and verify dimensions, ground contact and wheel pivots. Run `node tests/routes.cjs` for every segment, grid, lap seam and city geometry batch across all six routes.
 
 ## Credits
+
+- [Poly Haven CC0](https://polyhaven.com/license) HDR skies include [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), [Kloofendal 43d Clear](https://polyhaven.com/a/kloofendal_43d_clear_puresky) and [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky).
 
 - [Car model sources and licensing](assets/models/README.txt)
 - Routes, building outlines, cross streets and the Karachi skyline are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM, Overpass and OpenCities. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).

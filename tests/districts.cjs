@@ -53,3 +53,16 @@ for(const id in GTRoutesData) {
 const map=scene.getObjectByName('District / pine').material.map;
 if(process.env.GT_WEBGL1) assert.equal(map.encoding,THREE.sRGBEncoding);
 else assert.equal(map.colorSpace,THREE.SRGBColorSpace);
+
+require('../vendor/car-models.js');
+const bus=NFSCarModels.buildTrafficBox('#b5313d','bus',false);
+const lamps=bus.children.filter(child=>bus.userData.brakeMats.includes(child.material));
+assert.equal(lamps.length,4);
+assert.equal(bus.userData.wheels.length,4);
+for(const lamp of lamps) {
+  const ray=new THREE.Raycaster(new THREE.Vector3(lamp.position.x,lamp.position.y,-6),new THREE.Vector3(0,0,1));
+  bus.updateMatrixWorld(true);
+  const hit=ray.intersectObject(bus,true)[0];
+  assert.ok(hit?.object===lamp,'Bus tail lamp is hidden behind the body');
+}
+console.log('Traffic bus lamp visibility passed');

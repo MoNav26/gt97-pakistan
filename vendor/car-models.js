@@ -570,9 +570,9 @@
     }
 
     const col = new THREE.Color(colorHex || (isBus ? '#c94038' : isTruck ? '#7f242c' : '#1d7d4f'));
-    if (col.convertSRGBToLinear) col.convertSRGBToLinear();
+    if (!THREE.ColorManagement?.enabled && col.convertSRGBToLinear) col.convertSRGBToLinear();
     const accCol = new THREE.Color(isTruck ? '#e6b53c' : isRick ? '#f2c842' : '#f0e7cf');
-    if (accCol.convertSRGBToLinear) accCol.convertSRGBToLinear();
+    if (!THREE.ColorManagement?.enabled && accCol.convertSRGBToLinear) accCol.convertSRGBToLinear();
 
     const mats = {
       body: new THREE.MeshStandardMaterial({ color: col, metalness: isRick ? 0.18 : 0.36, roughness: isRick ? 0.48 : 0.34 }),
@@ -598,6 +598,9 @@
 
     const wheels = [];
     let wr = 0.48;
+    if ((isBus || isTruck) && !TRUCK_ART_MAT) {
+      TRUCK_ART_MAT = markShared(new THREE.MeshStandardMaterial({ map: getTruckArtTexture(), roughness: 0.48, metalness: 0.12 }));
+    }
 
     if (isBus) {
       g.add(makeExtrudedSideShape([[-L / 2, 0.42], [L / 2, 0.42], [L / 2, 2.74], [L / 2 - 0.18, H], [-L / 2 + 0.1, H], [-L / 2, 2.74]], W, 0.06, mats.body, high));
@@ -608,6 +611,21 @@
       for (let i = -2; i <= 2; i++) {
         addBox(g, W + 0.055, 0.92, 0.09, 0, 2.02, i * (L * 0.17), mats.body);
       }
+      // The body bevel projects 51 mm beyond the end of the profile.
+      // Float the trim outside it so tail lamps and plates stay visible.
+      const rear=-L/2-.075;
+      addBox(g,2.23,1.03,.046,0,2.02,rear,mats.trim);
+      addBox(g,2.13,.94,.045,0,2.02,rear-.016,mats.glass);
+      addBox(g,.048,.94,.046,0,2.02,rear-.026,mats.rim);
+      addBox(g,W*.95,.12,.045,0,1.445,rear,mats.accent);
+      addBox(g,1.25,.57,.047,0,1.095,rear,TRUCK_ART_MAT);
+      addBox(g,1.44,.058,.05,0,2.625,rear,mats.chrome);
+      for (const sx of [-1,1]) {
+        addBox(g,.46,.44,.05,sx*.921,1.04,rear,mats.trim);
+        addBox(g,.36,.105,.05,sx*.921,1.164,rear-.038,mats.amber);
+        addBox(g,.13,.087,.05,sx*.99,2.72,rear,mats.brake);
+        addBox(g,.43,.27,.046,sx*1.075,.30,-L*.36,mats.rubberDark);
+      }
       // Front destination board & windshield
       addBox(g, W * 0.88, 0.94, 0.06, 0, 2.02, L / 2 + 0.03, mats.glass);
       addBox(g, W * 0.62, 0.22, 0.07, 0, 2.66, L / 2 + 0.02, mats.trim);
@@ -617,11 +635,11 @@
       // Side mirrors + front/rear lamps + roof markers
       for (const sx of [-1, 1]) {
         addBox(g, 0.12, 0.30, 0.10, sx * (W / 2 + 0.16), 2.05, L / 2 - 0.12, mats.trim);
-        addBox(g, 0.36, 0.20, 0.06, sx * W * 0.35, 0.95, -L / 2 - 0.02, mats.brake);
+        addBox(g, 0.36, 0.20, 0.06, sx * .921, .985, rear-.038, mats.brake);
         addBox(g, 0.36, 0.20, 0.06, sx * W * 0.35, 0.95, L / 2 + 0.03, mats.head);
         addBox(g, 0.14, 0.12, 0.06, sx * W * 0.42, H - 0.12, L / 2 + 0.02, mats.amber);
       }
-      addBox(g, 0.58, 0.18, 0.04, 0, 0.72, -L / 2 - 0.02, mats.plate);
+      addBox(g, 0.58, 0.18, 0.04, 0, 0.72, rear-.038, mats.plate);
       addBox(g, 0.58, 0.18, 0.04, 0, 0.72, L / 2 + 0.05, mats.plate);
       // Illuminated amber destination header + side clearance markers + rear exhaust
       addBox(g, W * 0.54, 0.12, 0.04, 0, 2.66, L / 2 + 0.055, mats.amber);
@@ -648,9 +666,6 @@
       addBox(g, W * 0.90, 0.54, 0.66, 0, 1.88, L * 0.18, mats.glass);
       addBox(g, W * 0.62, 0.46, 0.06, 0, 1.05, L / 2 + 0.03, mats.chrome);
       // Decorative folk-art painted cargo body (cached material!)
-      if (!TRUCK_ART_MAT) {
-        TRUCK_ART_MAT = markShared(new THREE.MeshStandardMaterial({ map: getTruckArtTexture(), roughness: 0.48, metalness: 0.12 }));
-      }
       addBox(g, W, 2.38, L * 0.64, 0, 1.86, -L * 0.18, TRUCK_ART_MAT);
       addBox(g, W + 0.06, 0.22, L * 0.66, 0, 3.00, -L * 0.18, mats.accent);
       // Iconic multi-tier raised painted truck crown (taj) above cab

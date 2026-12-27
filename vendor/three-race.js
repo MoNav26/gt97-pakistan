@@ -1,6 +1,6 @@
 /* ============================================================================
  * NFS II — PAKISTAN : vendor/three-race.js
- * Hardened Three.js WebGL 3D racing renderer (UMD 0.149.0).
+ * Three.js WebGL racing renderer (r187, r149 compatibility path).
  * - ACESFilmic tone mapping + per-stage procedural PMREM environment
  * - Full 360° un-mirrored sky cylinder with no ceiling seam
  * - Un-mirrored START · FINISH gantry anchored at segment 0
@@ -123,6 +123,7 @@
     moonOrb: null,
     starPoints: null,
     playerHeadGlow: null,
+    beamLight: null,
     todColors: null,
     dayNightCfg: null,
     todState: { progress: 0.15, nightFactor: 0, label: 'MORNING' },
@@ -151,12 +152,10 @@
     tmpColor2: null,
     billboardCache: new Map(),
     // Smooth dt-damped state
-    camX: 0,
-    camLookX: 0,
-    camRoll: 0,
     skyYaw: 0,
     wheelSpin: 0,
-    lastFov: 60,
+    rig: null,
+    tyreFX: null,
     lastCamMode: '',
     lastW: 0,
     lastH: 0,
@@ -216,6 +215,14 @@
       if (obj.parent) obj.parent.remove(obj);
       disposeObj(obj);
     };
+    if (S.tyreFX) {
+      rmAndDispose(S.tyreFX.wakes.mesh);
+      rmAndDispose(S.tyreFX.marks.mesh);
+      S.tyreFX = null;
+    }
+    rmAndDispose(S.playerHeadGlow);
+    S.beamLight?.dispose?.();
+    S.beamLight = null;
     rmAndDispose(S.grassMesh);
     rmAndDispose(S.grateMesh);
     rmAndDispose(S.delinPostMesh);
@@ -835,15 +842,35 @@
     return mod.zones[mod.zones.length - 1];
   }
 
+  // Spacing of 6, 7 or 9 segments must not lock variations to the same
+  // index every time a prop builder takes seed modulo its palette length.
+  function roadsideSeed(ws,side) {
+    let n=Math.imul(ws+13,0x9e3779b1) ^ Math.imul(side,0x5bd1e995);
+    n=Math.imul(n^(n>>>16),0x7feb352d);
+    n=Math.imul(n^(n>>>15),0x846ca68b);
+    return (n^(n>>>16))>>>0;
+  }
+
   function pickZonePropKind(zone, sideKey, ws) {
     if (!zone) return 'neem';
     const bias = zone.sideBias && zone.sideBias[sideKey];
     const rawList = (bias && bias.length) ? bias : (zone.props || []);
     const list = rawList.filter(k => !String(k || '').toLowerCase().includes('parked'));
     if (!list.length) return 'neem';
-    const salt = sideKey === 'left' ? 17 : 53;
-    const h = Math.abs(Math.imul(ws + 13, 2654435761) ^ (salt * 97));
-    return list[h % list.length];
+    const side=sideKey==='left' ? -1 : 1;
+    const h=roadsideSeed(ws,side);
+    const choice=list[h%list.length];
+    if (!/^(sign|billboard|overheadbanner)$/i.test(choice)) return choice;
+    // Keep one dominant advertising face per stretch, leaving sight lines open.
+    const step=PERF.propStep||6;
+    for(let d=step;d<=24;d+=step) {
+      const prior=list[roadsideSeed(ws-d,side)%list.length];
+      if (/^(sign|billboard|overheadbanner)$/i.test(prior)) {
+        const other=list.filter(k=>!/^(sign|billboard|overheadbanner)$/i.test(k));
+        return other.length ? other[(h>>>8)%other.length] : choice;
+      }
+    }
+    return choice;
   }
 
   function propOffsetForKind(kind, ws) {
@@ -965,7 +992,10 @@
 
   function buildModProp(mod, kind, seed, zone, side, stage) {
     const THREE = window.THREE;
-    if (window.NFSEnvModels && window.NFSEnvModels.getProp) {
+    // Use the textured, terraced kits close to the road. The simple
+    // cottage and courtyard GLBs work better in the distant rows.
+    const terrace=kind==='cottage'||kind==='mudCompound';
+    if (!terrace && window.NFSEnvModels && window.NFSEnvModels.getProp) {
       const glb = window.NFSEnvModels.getProp(stage && stage.id, kind, seed);
       if (glb) {
         if (!glb.userData._isFoliageGLB) {
@@ -1345,6 +1375,7 @@
   function teardownForRestore() {
     window.StreetLife?.dispose();
     if (S.scene) window.GTTerrain?.dispose(S.scene);
+    if (S.scene) window.GTLighting?.dispose(S.scene);
     disposeEnvDetails();
     try { if (S.postFx) S.postFx.dispose(); } catch (e) { /* ignore */ }
     try { if (S.envTex) S.envTex.dispose(); } catch (e) { /* ignore */ }
@@ -1360,7 +1391,7 @@
     S.visibleProps.length = 0; S.visibleLamps.length = 0; S.visibleBackdrops.length = 0; S.nightEmissiveMats.clear();
     S.landmarkPool = [];
     S.billboardCache.clear(); S.lastTrackN = 0; S.lastW = 0; S.lastH = 0; S.lastDpr = 0;
-    S.rainLines = null; S.lastFov = 0; S.frustum = null; S.projScreenMat = null; S.tmpSphere = null;
+    S.rainLines = null; S.rig = null; S.frustum = null; S.projScreenMat = null; S.tmpSphere = null;
     S.hazardGeo = null; S.hazardMat = null; S.baseFogDensity = 0; S.baseFogFar = 0;
     S.potholeGeo = null; S.potholeRimGeo = null; S.potholeDryMat = null; S.potholeMudMat = null; S.potholeRimMat = null;
     S.chevronGeo = null; S.chevronPoleGeo = null; S.chevronPoleMat = null; S.chevronMat = null;
@@ -1419,6 +1450,7 @@
       const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: glOpts.antialias, powerPreference: glOpts.powerPreference });
       S.isMob = isMob;
       const dpr = effectiveDpr();
+      renderer.info.autoReset = false;
       renderer.setPixelRatio(dpr);
       if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
       else renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1642,10 +1674,17 @@
       bc.fillStyle = fadeY;
       bc.fillRect(0, 0, 256, 256);
       const beamTex = new THREE.CanvasTexture(beamCv); beamTex._nfsOwned = true;
-      const beamGeo = new THREE.PlaneGeometry(9.2, 36); beamGeo.rotateX(-Math.PI / 2);
+      const beamGeo = new THREE.PlaneGeometry(1,1,1,16);
+      beamGeo.getAttribute('position').setUsage(THREE.DynamicDrawUsage);
       S.playerHeadGlow = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
       S.playerHeadGlow.visible = false;
+      S.playerHeadGlow.frustumCulled = false;
+      S.playerHeadGlow.material.side = THREE.DoubleSide;
       scene.add(S.playerHeadGlow);
+      // A single wide source lights traffic, roadside furniture and barriers.
+      // Keep its slot stable through dusk to avoid a whole-scene shader rebuild.
+      S.beamLight = new THREE.SpotLight(0xffe1ad,0,32,.46,.77,2);
+      scene.add(S.beamLight,S.beamLight.target);
 
       S.todColors = {
         skyDay: new THREE.Color(0xffffff),
@@ -1888,7 +1927,7 @@
         if (S.stageKey === key) S.envReady = true;
       }).catch(() => { if (S.stageKey === key) S.envReady = true; });
     }
-    S.camX = 0; S.camLookX = 0; S.camRoll = 0; S.skyYaw = 0;
+    S.rig = null; S.skyYaw = 0;
     S.lastPz = null; S.totalZ = 0;
     const p = stage.palette || {};
     const isRain = stage.weather === 'rain';
@@ -1904,6 +1943,7 @@
 
     S.envTex = makeStageEnv(S.renderer, stage);
     S.scene.environment = S.envTex;
+    window.GTLighting?.loadSky(window.THREE,S.scene,stage,S.skyMesh);
     S.scene.background = new window.THREE.Color((p.sky && p.sky[0]) || '#0b1330');
     if (S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material.uniforms) {
       const u = S.skyMesh.material.uniforms;
@@ -2139,6 +2179,151 @@
     S.trafficMap.clear();
   }
 
+  // Narrow road users need silhouettes matching their actual overtaking gaps.
+  // Bake rigid coloured parts into a single draw per body, wheel or moving leg.
+  function buildLocalTraffic(t) {
+    const bike=t.kind==='motorbike', cart=t.kind==='cart';
+    if(!bike && !cart) {
+      const mini=t.kind==='minibus';
+      const mesh=window.NFSCarModels.buildTrafficBox(t.color,mini?'bus':t.kind||'van',false);
+      if(mini) {
+        mesh.scale.set(.79,.76,.73);
+        mesh.userData.wheelR=.365;
+      }
+      if(t.kind==='rickshaw') mesh.userData.wheelR=.22;
+      return mesh;
+    }
+    const T=window.THREE, group=new T.Group();
+    const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.59,metalness:.11});
+    const cube=new T.BoxGeometry(), sphere=new T.SphereGeometry(1,10,7);
+    const cylinder=new T.CylinderGeometry(1,1,1,8);
+    const part=new T.Object3D(), tint=new T.Color(), v=new T.Vector3(), norm=new T.Matrix3();
+    const up=new T.Vector3(0,1,0), dir=new T.Vector3();
+    const points=[], normals=[], colours=[];
+    const dark=0x221f25, steel=0xb7bfbd, skin=0xaa6d49, cream=0xe0d8c2;
+    const paint=t.color||0xb83822, timber=0x784328;
+    function add(geo,col,x,y,z,w,h,d) {
+      part.position.set(x,y,z); part.scale.set(w,h,d); part.updateMatrix();
+      norm.getNormalMatrix(part.matrix); tint.set(col);
+      const {position,normal}=geo.attributes;
+      for(const i of geo.index.array) {
+        v.fromBufferAttribute(position,i).applyMatrix4(part.matrix);
+        points.push(v.x,v.y,v.z);
+        v.fromBufferAttribute(normal,i).applyNormalMatrix(norm);
+        normals.push(v.x,v.y,v.z);
+        colours.push(tint.r,tint.g,tint.b);
+      }
+      part.quaternion.identity();
+    }
+    function finish() {
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+      points.length=normals.length=colours.length=0;
+      const mesh=new T.Mesh(geo,material);
+      mesh.receiveShadow=true; group.add(mesh);
+      return mesh;
+    }
+    const box=(...args)=>add(cube,...args);
+    const oval=(...args)=>add(sphere,...args);
+    const rod=(col,r,x,y,z,a,b,c)=>{
+      dir.set(a-x,b-y,c-z);
+      const len=dir.length();
+      part.quaternion.setFromUnitVectors(up,dir.normalize());
+      add(cylinder,col,(x+a)/2,(y+b)/2,(z+c)/2,r,len,r);
+    };
+    const tyreR=bike ? .305:.39, tyre=new T.TorusGeometry(tyreR-.053,.053,7,20);
+    const wheels=[], legs=[];
+    for(const side of [-1,1]) {
+      part.rotation.y=Math.PI*.5;
+      add(tyre,dark,0,0,0,1,1,1);
+      rod(steel,.069,-.085,0,0,.085,0,0);
+      for(let j=0;j<7;j++) {
+        const a=Math.PI*j/7, y=(tyreR-.05)*Math.cos(a), z=(tyreR-.05)*Math.sin(a);
+        rod(cart?timber:steel,cart ? .019:.008,0,-y,-z,0,y,z);
+      }
+      const wheel=finish();
+      wheel.position.set(cart?side*.678:0,tyreR,cart?-.75:side*.628);
+      wheels.push(wheel);
+    }
+    if(bike) {
+      oval(paint,0,.704,.18,.158,.14,.311);
+      box(dark,0,.717,-.32,.288,.112,.62);
+      box(0x3d414b,0,.484,.08,.282,.256,.358);
+      for(let j=0;j<5;j++) box(steel,0,.414+j*.038,.092,.292,.017,.36);
+      rod(steel,.052,.186,.334,-.87,.186,.254,.105);
+      box(0xf21b0d,0,.64,-.70,.19,.085,.065);
+      box(cream,0,.531,-.684,.19,.108,.02);
+      oval(0xffe7ab,0,.9,.609,.1,.09,.054);
+      rod(steel,.024,-.328,.974,.425,.328,.974,.425);
+      for(const s of [-1,1]) {
+        rod(steel,.027,s*.085,.304,.628,s*.085,.963,.408);
+        rod(dark,.028,s*.092,.304,-.628,s*.092,.34,.234);
+        rod(steel,.024,s*.099,.304,-.628,s*.132,.66,-.453);
+        oval(0xe58c24,s*.144,.61,-.664,.035,.036,.033);
+        rod(steel,.01,s*.243,.978,.41,s*.31,1.15,.453);
+        oval(dark,s*.31,1.15,.453,.056,.033,.012);
+      }
+    } else {
+      box(timber,0,.49,-.84,1.25,.14,1.97);
+      for(let j=0;j<3;j++) {
+        box(paint,0,.63+j*.12,-1.804,1.26,.104,.061);
+        for(const s of [-1,1]) box(paint,s*.61,.63+j*.12,-.84,.06,.104,1.93);
+      }
+      for(let i=-1;i<=1;i++) {
+        box(0x38665a,.49*i,.73,-1.85,.059,.48,.045);
+        box(0xe4b969,.49*i,.84,-1.875,.072,.077,.018);
+        for(let j=0;j<2;j++) oval(j===1?cream:0x999d78,.351*i,.843+j*.15,-1.11,.244,.22,.549);
+      }
+      const hide=0x806858;
+      oval(hide,0,.831,1.14,.243,.302,.604);
+      rod(hide,.155,0,.878,1.483,0,1.324,1.685);
+      oval(hide,0,1.318,1.799,.14,.154,.232);
+      oval(0xc1ac93,0,1.203,1.993,.104,.096,.142);
+      for(const s of [-1,1]) {
+        rod(timber,.031,s*.346,.47,-.256,s*.282,.804,1.344);
+        rod(dark,.023,s*.255,.805,1.32,s*.153,1.083,1.24);
+        rod(dark,.008,s*.18,1.136,.421,s*.12,1.289,1.899);
+        oval(dark,s*.113,1.351,1.874,.026,.027,.025);
+        oval(hide,s*.076,1.507,1.679,.044,.158,.043);
+      }
+      box(timber,0,.645,-.198,.71,.212,.38);
+      finish();
+      for(const s of [-1,1]) {
+        for(const front of [-1,1]) {
+          rod(hide,.067,0,0,0,0,-.315,.043*front);
+          rod(hide,.036,0,-.315,.043*front,0,-.674,0);
+          oval(dark,0,-.694,.016,.056,.056,.075);
+          const leg=finish();
+          leg.position.set(s*.15,.75,1.114+front*.366);
+          leg.userData.phase=s*front;
+          legs.push(leg);
+        }
+      }
+    }
+    // Seated rider and driver with bent forearms, boots and headgear.
+    const shirt=bike?0x48586a:cream, trousers=bike?0x273346:0xd3c7ac;
+    const seat=bike?-.18:-.225;
+    oval(shirt,0,1.048,seat+.052,.221,.342,.165);
+    rod(skin,.069,0,1.299,seat+.098,0,1.401,seat+.098);
+    oval(skin,0,1.459,seat+.098,.114,.141,.122);
+    oval(bike?dark:0xd8c4a2,0,1.506,seat+.072,.144,.137,.153);
+    if(bike) oval(0x39455b,0,1.458,seat+.189,.135,.071,.056);
+    for(const s of [-1,1]) {
+      rod(trousers,.097,s*.139,.779,seat,s*.194,.619,.175);
+      rod(trousers,.073,s*.194,.619,.175,s*.209,.329,.028);
+      oval(dark,s*.209,.309,.082,.073,.059,.129);
+      rod(shirt,.074,s*.186,1.243,seat+.084,s*.261,1.017,.105);
+      rod(shirt,.057,s*.261,1.017,.105,s*.242,.972,.397);
+      oval(skin,s*.242,.972,.425,.058,.061,.063);
+    }
+    finish();
+    group.userData={wheels,legs,wheelR:tyreR};
+    for(const g of [cube,sphere,cylinder,tyre]) g.dispose();
+    return group;
+  }
+
   function sampleTrackPath(track, baseIdx, basePct) {
     if (track.route) return window.GTRouteGeometry.sample(track.route, baseIdx, basePct, BUF, LOOK_BEHIND);
     const N = track.N;
@@ -2299,16 +2484,16 @@
     const p = race.player, stage = race.stage;
     const topSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
     const spdFrac = (p.speed || 0) / topSpd;
-    const hasSpeedFx = spdFrac >= 0.62 || !!p.nitroActive || (p.slingshotTimer || 0) > 0;
-    const hasDraft = (p.draftCharge || 0) > 0.08 && !p.nitroActive;
-    const hasSmoke = camMode !== 'hood' && p.smoke && p.smoke.length > 0;
+    const reduced = !!window.NFSPlatform?.reducedMotion;
+    const hasSpeedFx = !reduced && (!!p.nitroActive || (p.slingshotTimer || 0) > 0);
+    const hasDraft = !reduced && (p.draftCharge || 0) > 0.08 && !p.nitroActive;
     const hasBackfire = camMode !== 'hood' && p.backfire > 0 && !!exhaustScreen;
     const hasSparks = race.sparks && race.sparks.length > 0;
     const hasPips = S.rivalPips && S.rivalPips.length > 0;
     const hasCritDmg = (p.damage || 0) >= 3.6 && (p.wreckTimer || 0) <= 0;
     const hasRainGlass = camMode === 'hood' && (S.lastRainAmt > 0.08 || (stage && stage.weather === 'rain'));
     const hasSunFlare = !!(S.sunScreen && S.sunScreen.alpha > 0.02);
-    const hasFx = camMode === 'hood' || hasSpeedFx || hasDraft || hasSmoke || hasBackfire || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
+    const hasFx = camMode === 'hood' || hasSpeedFx || hasDraft || hasBackfire || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
 
     if (S.lastCamMode === 'hood' && camMode !== 'hood') {
       if (typeof ctx.reset === 'function') ctx.reset();
@@ -2471,11 +2656,7 @@
       ctx.restore();
     }
 
-    if (window.NFSArt) {
-      const fxPct = Math.min(1, Math.max(spdFrac * 0.92, p.nitroActive ? 0.98 : 0, (p.slingshotTimer || 0) > 0 ? 0.88 : 0));
-      window.NFSArt.drawSpeedFx(ctx, fxPct, now / 1000);
-      if (camMode !== 'hood' && p.smoke && p.smoke.length) window.NFSArt.drawTireSmoke(ctx, p.smoke);
-    }
+    if (window.NFSArt && hasSpeedFx) window.NFSArt.drawSpeedFx(ctx,p.nitroActive ? .77 : .66,now/1000);
     // Slipstream drafting wind ribbons converging toward car nose
     if (hasDraft) {
       const da = Math.min(1, p.draftCharge / 0.8);
@@ -2494,7 +2675,7 @@
     }
     // Critical damage pulsing red edge vignette (4+/5 hits)
     if (hasCritDmg) {
-      const pulse = 0.22 + Math.sin(now * 0.011) * 0.14;
+      const pulse = reduced ? .2 : 0.22 + Math.sin(now * 0.011) * 0.14;
       const vg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
       vg.addColorStop(0, 'rgba(255,30,45,0)');
       vg.addColorStop(1, `rgba(255,30,45,${pulse.toFixed(3)})`);
@@ -2549,6 +2730,256 @@
     }
   }
 
+  function updateHeadlamps(p,lamps,x,grade,pct) {
+    const light=S.beamLight, patch=S.playerHeadGlow;
+    const active=lamps>.025 && !(p.wreckTimer>0);
+    patch.visible=active;
+    light.visible=PERF.tier==='high';
+    light.intensity=active ? lamps*112 : 0;
+    if(!active) return;
+    const nose=(p.car.dims?.[0]||4.2)*.5;
+    const angle=-(p.bodyYaw||0)*.45;
+    const h=.62+Math.max(0,(p.car.dims?.[2]||1.4)-1.4)*.35;
+    light.position.set(x+Math.sin(angle)*nose,h-nose*Math.tan(grade),nose+.14);
+    light.target.position.set(x+Math.sin(angle)*14,-Math.tan(grade)*14+.14,14);
+    patch.material.opacity=lamps*(light.visible ? .32 : .47);
+    const {xs,ys,zs,yaws}=BUF;
+    const pos=patch.geometry.getAttribute('position');
+    // The textured overlap of both dipped beams hugs the road ribbon. Cut
+    // off the light where the projected beam leaves the lane in a hairpin.
+    for(let row=0;row<=16;row++) {
+      const d=nose+(16-row)*2.1;
+      const f=LOOK_BEHIND+pct+d/ROAD_SEG_LEN, k=f|0, t=f-k;
+      const a=yaws[k]+(yaws[k+1]-yaws[k])*t;
+      const cx=xs[k]+(xs[k+1]-xs[k])*t, cy=ys[k]+(ys[k+1]-ys[k])*t;
+      const cz=zs[k]+(zs[k+1]-zs[k])*t;
+      const c=Math.cos(a),s=Math.sin(a);
+      const offset=x+Math.sin(angle)*d-cx;
+      const width=2.15+d*.22;
+      for(let j=0;j<2;j++) {
+        const edge=Math.max(-7.55,Math.min(7.55,offset+(j?width:-width)));
+        pos.setXYZ(row*2+j,cx+c*edge,cy+.033,cz-s*edge);
+      }
+    }
+    pos.needsUpdate=true;
+  }
+
+  // Keep the chase rig in the road's moving frame. Bend preview is the slope
+  // of two chords rather than a world-space heading (no jump across north).
+  function updateCamera(race, mode, dt, now, pct, x, grade, top, reduced) {
+    const p=race.player, camera=S.camera;
+    const hood=mode==='hood', close=mode==='close';
+    const length=p.car.dims?.[0] || 4.1, height=p.car.dims?.[2] || 1.45;
+    const speed=Math.min(1.15, (p.speed || 0) / (.5*top+92));
+    const extra=Math.max(0, height-1.43);
+    const narrow=Math.max(0, 1-Math.min(1,camera.aspect));
+    const reset=!S.rig || S.rig.owner!==p || S.rig.mode!==mode;
+    if(reset) S.rig={owner:p,mode,x,pan:0,pitch:-grade,roll:0,surge:0,boost:0};
+    const rig=S.rig, k=1-Math.exp(-dt*8), slow=1-Math.exp(-dt*4.8);
+    const boosted=p.nitroActive ? 1 : p.driftBoostTimer>0 ? .65 : p.slingshotTimer>0 ? .46 : 0;
+    rig.boost+=((reduced?0:boosted)-rig.boost)*(1-Math.exp(-dt*(boosted?9:4)));
+    rig.surge+=(Math.min(.05, Math.max(-.05,p.squat || 0))-rig.surge)*k;
+
+    // Foreshorten the preview on switchbacks where the far chord folds back.
+    const {xs,ys,zs}=BUF;
+    const near=LOOK_BEHIND+5, far=LOOK_BEHIND+10+speed*4;
+    const at=(a,u)=>{const j=Math.floor(u+pct); return a[j]+(a[j+1]-a[j])*(u+pct-j);};
+    const zn=Math.max(6,at(zs,near)), zf=Math.max(10,at(zs,far));
+    const bend=.64*at(xs,near)/zn+.36*at(xs,far)/zf;
+    const slip=(p.wreckTimer>0 ? 0 : p.bodyYaw||0);
+    const limit=(hood? .29:close? .20:.24)*(1-narrow*.55);
+    const pan=Math.max(-limit,Math.min(limit,bend*(reduced? .39:.67)-slip*(hood? .12:.08)));
+    const pitch=.67*at(ys,near)/zn+.33*at(ys,far)/zf;
+    rig.pan+=(pan-rig.pan)*(reset?1:k);
+    rig.pitch+=(pitch-rig.pitch)*(reset?1:k);
+    rig.roll+=((reduced?0:-(race.roll||0)*.48 - rig.pan*.025)-rig.roll)*k;
+    rig.x+=(x-rig.x)*(1-Math.exp(-dt*(reduced?18:10)));
+
+    const wreck=p.wreckTimer>0 && !reduced ? Math.min(1,Math.max(0,(1.6-p.wreckTimer)*2.5))*2.1 : 0;
+    const travel=reduced?0:Math.min(speed,1);
+    const pull=rig.boost*.5+rig.surge*(reduced?0:4);
+    const gap=(close?4.48:6.95)+(length-4.1)*.55+extra*.88+narrow*2.2;
+    const back=hood ? -.88 : gap+pull+wreck+travel*.44;
+    const elevation=hood ? 1.22+extra*.38 : (close?1.87:2.78)+extra*.89+wreck*.24-travel*.18;
+    const shake=dt>0 && !reduced ? Math.min(.65,race.shake||0)*.052 : 0;
+    const sx=Math.cos(now*.031)*shake, sy=Math.sin(now*.047)*shake;
+    const viewX=hood ? x : rig.x - rig.pan*back*.68;
+    const cy=elevation+back*Math.tan(grade)+sy+(p.bounce||0)*(hood? .012:.004);
+    // Keep camera inside the kerb when drifting around the outside of a bend.
+    const kerb=at(xs,LOOK_BEHIND-back/ROAD_SEG_LEN);
+    const cx=Math.max(kerb-7.6,Math.min(kerb+7.6,viewX))+sx;
+    const focus=hood?26:close?16:20;
+    const eye=hood ? .74 : (close? .62:.88)+extra*.4;
+    camera.position.set(cx,cy,-back);
+    camera.lookAt((hood?x:rig.x)+rig.pan*focus,eye+focus*rig.pitch,focus);
+    camera.rotateZ(rig.roll);
+
+    const target=(hood?69:close?59:57)+travel*(hood?8:7)+rig.boost*4.7+narrow*6;
+    const next=reset?target:camera.fov+(target-camera.fov)*slow;
+    if(Math.abs(next-camera.fov)>.012) {
+      camera.fov=next;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  // Sample the rear axle in road coordinates so wakes stay at the shedding
+  // point through turns, height changes, camera changes and the lap seam.
+  // Smoke and spray share one transparent draw, tyre tracks use one more.
+  function createTyreEffects(T) {
+    function batch(name, count, map) {
+      const geo=new T.BufferGeometry(), index=[];
+      for(let j=0;j<count*4;j+=4) index.push(j,j+1,j+2,j+2,j+1,j+3);
+      geo.setIndex(index);
+      const pos=new T.BufferAttribute(new Float32Array(count*12),3).setUsage(T.DynamicDrawUsage);
+      const colour=new T.BufferAttribute(new Float32Array(count*16),4).setUsage(T.DynamicDrawUsage);
+      geo.setAttribute('position',pos);
+      geo.setAttribute('color',colour);
+      if(map) {
+        const uv=new Float32Array(count*8);
+        for(let i=0;i<count;i++) uv.set([0,0,1,0,0,1,1,1],i*8);
+        geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+      }
+      const material=new T.MeshBasicMaterial({map,vertexColors:true,transparent:true,
+        depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+      const mesh=new T.Mesh(geo,material);
+      mesh.name=name;
+      mesh.frustumCulled=false;
+      S.scene.add(mesh);
+      return {mesh,pos,colour,count:0};
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d');
+    for(let n=0;n<78;n++) {
+      const a=n*2.4, r=seeded01(n,1)*44;
+      const x=64+Math.cos(a)*r, y=64+Math.sin(a)*r;
+      const grad=ctx.createRadialGradient(x,y,0,x,y,Math.min(63-r,10+seeded01(n,9)*30));
+      grad.addColorStop(0,'rgba(255,255,255,.43)');
+      grad.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle=grad; ctx.fillRect(0,0,128,128);
+    }
+    const map=new T.CanvasTexture(canvas);
+    map._nfsOwned=true;
+    const wakes=batch('Wheel spray',256,map), marks=batch('Skid trails',128,null);
+    wakes.mesh.renderOrder=3;
+    marks.mesh.renderOrder=1;
+    return {wakes,marks,next:0,tick:0,links:new WeakMap(),pool:Array.from({length:256},()=>({life:0}))};
+  }
+
+  function updateTyreEffects(race,dt,segLen,pct,rain,braking,reduced) {
+    const p=race.player, fx=S.tyreFX || (S.tyreFX=createTyreEffects(window.THREE));
+    if(fx.owner!==p) {
+      fx.owner=p; fx.tick=0;
+      fx.links=new WeakMap();
+      for(const particle of fx.pool) particle.life=0;
+    }
+    const {wakes,marks,pool,links}=fx;
+    wakes.count=marks.count=0;
+    const dampness=Math.min(1,Math.max(0,(rain-.08)*1.3));
+    const low=PERF.tier==='low', period=low ? .068 : .034;
+    const night=S.todState.nightFactor || 0;
+    const interval=dt>0 && (fx.tick+=dt)>=period;
+    if(interval) fx.tick%=period;
+    const behind=LOOK_BEHIND+pct;
+    const cos=Math.cos(S.rig.pan), sin=Math.sin(S.rig.pan);
+    const wrap=race.track.length;
+    // Store z in the game's longitudinal unit until projection.
+    function emit(v,isPlayer) {
+      if(v.finished||v.eliminated||v.ghost||v.respawnGhost>0) return;
+      const speed=Math.max(0,v.speed||0);
+      const lock=isPlayer?braking:v.braking;
+      const skid=Math.min(1,Math.max(v.skid||0, Math.abs(v.drift||0)*.82,lock && speed>75 ? .27 : 0));
+      const splash=Math.min(1,Math.max(0,(speed-16)/82))*dampness;
+      const dust=v.offroad && speed>25;
+      const spin=v.wreckTimer>0;
+      const smoke=spin || (isPlayer && v.damage>=3);
+      if((speed<12||Math.max(skid,splash)<.04) && !dust && !smoke) {
+        links.delete(v); return;
+      }
+      const separation=((v.z-p.z+wrap*1.5)%wrap-wrap*.5)/segLen;
+      if(separation< -3 || separation>32) { links.delete(v); return; }
+      const width=(v.car?.dims?.[1]||1.68)*.405, len=(v.car?.dims?.[0]||4.1)*.32;
+      const angle=-(v.bodyYaw||0)*(isPlayer ? .45:.35);
+      const cx=-v.x*ROAD_HALF_W*.9;
+      const strength=Math.min(1,Math.max(skid,splash,dust ? .72:0));
+      const previous=links.get(v);
+      const stamp=skid>.14 && !dust && speed>16 && !spin;
+      if(!stamp) links.delete(v);
+      for(let j=0;j<(smoke?3:2);j++) {
+        const engine=j===2, side=engine?0:j?1:-1;
+        if(!engine && speed<12) continue;
+        const offset=engine?len:-len;
+        const n=fx.next++, particle=pool[n%pool.length];
+        particle.x=cx+Math.sin(angle)*offset+side*width*Math.cos(angle);
+        particle.z=v.z+(Math.cos(angle)*offset-side*width*Math.sin(angle))*segLen/ROAD_SEG_LEN;
+        particle.life=1;
+        particle.ttl=engine ? .93:splash>.05 ? .39:.58;
+        particle.wind=side*(.52+seeded01(n,42)*1.34)+(seeded01(n,31)-.5)*1.26;
+        particle.lift=(engine?2.5:splash>.05 ? .63:1.14)*(.62+seeded01(n,3)*.8);
+        particle.base=engine ? .68:.11;
+        particle.size=.26+seeded01(n,4)*.24;
+        particle.r=engine ? .19:dust ? .54:.69;
+        particle.g=engine ? .19:dust ? .34:.75;
+        particle.b=engine ? .20:dust ? .18:.83;
+        particle.opacity=(engine ? .3:strength*(splash>.06 ? .29:.47))*(low?1.3:1)*(reduced ? .55:1);
+        particle.trail=null;
+        if(stamp && !engine) {
+          particle.trail=previous?.[j] || null;
+          particle.dark=skid*(.62-.44*dampness);
+          if(!j) links.set(v,[particle]);
+          else links.get(v).push(particle);
+        }
+      }
+    }
+    if(interval) {
+      emit(p,true);
+      if(!low) for(const v of race.rivals) emit(v,false);
+    }
+    const {xs,ys,zs,yaws}=BUF;
+    for(const a of pool) {
+      if(a.life<=0) continue;
+      a.life-=dt/a.ttl;
+      const d=((a.z-p.z+wrap*1.5)%wrap-wrap*.5)/segLen;
+      const f=behind+d;
+      if(a.life<=0||f<0 || f>=TOTAL_SEGS) { a.life=0; continue; }
+      const i=f|0,t=f-i;
+      const angle=yaws[i]+(yaws[i+1]-yaws[i])*t;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      a.px=xs[i]+(xs[i+1]-xs[i])*t+c*a.x;
+      a.py=ys[i]+(ys[i+1]-ys[i])*t;
+      a.pz=zs[i]+(zs[i+1]-zs[i])*t-s*a.x;
+      const age=1-a.life, radius=a.size+age*1.36;
+      const x=a.px+c*age*a.wind, y=a.py+a.base+age*a.lift, z=a.pz-s*age*a.wind;
+      const delta=z-S.camera.position.z;
+      if(delta<.55) continue;
+      const j=wakes.count++*4;
+      const l=.92-.58*night, alpha=a.opacity*a.life*a.life*Math.min(1,(delta-.55)*.48);
+      for(let h=0;h<4;h++) {
+        const u=(h&1)?radius:-radius;
+        wakes.pos.setXYZ(j+h,x+u*cos,y+(h>=2 ? .8:-.6)*radius,z-u*sin);
+        wakes.colour.setXYZW(j+h,a.r*l,a.g*l,a.b*l,alpha);
+      }
+    }
+    for(const a of pool) {
+      const b=a.trail;
+      if(a.life<=0 || !b || b.life<=0 || marks.count>=128) continue;
+      const dx=a.px-b.px, dz=a.pz-b.pz, len=Math.hypot(dx,dz);
+      if(len<.025 || len>6.5) continue;
+      const j=marks.count++*4;
+      for(let h=0;h<4;h++) {
+        const point=h>=2?a:b, side=(h&1) ? .112:-.112;
+        marks.pos.setXYZ(j+h,point.px+dz*side/len,point.py+.016,point.pz-dx*side/len);
+        marks.colour.setXYZW(j+h,.015,.013,.012,a.dark*Math.min(1,point.life*3));
+      }
+    }
+    for(const group of [wakes,marks]) {
+      group.mesh.visible=group.count>0;
+      if(!group.count) continue;
+      group.mesh.geometry.setDrawRange(0,group.count*6);
+      group.pos.needsUpdate=group.colour.needsUpdate=true;
+    }
+  }
+
   function render(race, camMode, braking, now, segLen, dt, paused) {
     if (!race || !ensureInit()) return false;
     if (document.hidden) { PERF.lastT = 0; return true; } // pause rendering while tab hidden
@@ -2592,9 +3023,10 @@
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
       S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true });
-      if (PERF.tier !== 'low') {
-        S.playerGroup.traverse((o) => { if (o.isMesh && !o.material?.transparent) o.castShadow = true; });
-      }
+      S.playerGroup.rotation.order = 'YXZ';
+      S.playerGroup.traverse((o) => {
+        if (o.isMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
+      });
       S.scene.add(S.playerGroup);
       S.playerKey = pKey;
     }
@@ -2685,6 +3117,7 @@
       return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
     window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet);
+    window.GTRaceMarkers?.update(window.THREE, S.scene, race, BUF, baseIdx, LOOK_BEHIND);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     window.StreetLife?.update(window.THREE, S.scene, {
@@ -2865,7 +3298,7 @@
               ? (ws % 4 ? 'gazebo' : 'tree') : pickRight;
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
-            const leftObj = buildModProp(S.stageMod, leftKind, ws * 2 + 1, z, -1, S.stageObj);
+            const leftObj = buildModProp(S.stageMod, leftKind, roadsideSeed(ws,-1) >>> 16, z, -1, S.stageObj);
             optimizeProp(leftObj);
             leftObj.userData.assignedWs = ws;
             leftObj.userData.side = -1;
@@ -2873,7 +3306,7 @@
             S.scene.add(leftObj);
             let rightObj = null;
             if (!leftSpan) {
-              rightObj = buildModProp(S.stageMod, rightKind, ws * 2 + 2, z, 1, S.stageObj);
+              rightObj = buildModProp(S.stageMod, rightKind, roadsideSeed(ws,1) >>> 16, z, 1, S.stageObj);
               optimizeProp(rightObj);
               rightObj.userData.assignedWs = ws;
               rightObj.userData.side = 1;
@@ -2882,8 +3315,9 @@
             }
             const lk = String(leftKind).toLowerCase(), rk = String(rightKind).toLowerCase();
             const shopFacing = S.stageObj.id==='quetta' ? Math.PI / 2 : -Math.PI / 2;
-            const lYaw = leftSpan ? 0 : (lk.includes('dhaba') ? shopFacing : 0);
-            const rYaw = rightSpan ? 0 : (rk.includes('dhaba') ? -shopFacing : 0);
+            const front=/dhaba|cottage|mudcompound/;
+            const lYaw = leftSpan ? 0 : (front.test(lk) ? shopFacing : 0);
+            const rYaw = rightSpan ? 0 : (front.test(rk) ? -shopFacing : 0);
             const rawLOff = leftSpan ? 0 : -propOffsetForKind(leftKind, ws);
             const rawROff = rightSpan ? 0 : propOffsetForKind(rightKind, ws + 3);
             pe = {
@@ -2929,13 +3363,13 @@
           let be = S.wsBackdropMap.get(ws);
           if (!be) {
             const z = getZoneForFrac(S.stageMod, ws / Math.max(1, track.N));
-            const leftBd = buildModBackdrop(S.stageMod, z, ws * 3 + 1, -1, S.stageObj);
+            const leftBd = buildModBackdrop(S.stageMod, z, roadsideSeed(ws,-2) >>> 16, -1, S.stageObj);
             optimizeProp(leftBd);
             leftBd.userData.assignedWs = ws;
             leftBd.userData.backdrop = true;
             leftBd.visible = false;
             S.scene.add(leftBd);
-            const rightBd = buildModBackdrop(S.stageMod, z, ws * 3 + 2, 1, S.stageObj);
+            const rightBd = buildModBackdrop(S.stageMod, z, roadsideSeed(ws,2) >>> 16, 1, S.stageObj);
             optimizeProp(rightBd);
             rightBd.userData.assignedWs = ws;
             rightBd.userData.backdrop = true;
@@ -3135,7 +3569,7 @@
     for (let i = 0; i < S.rivalPool.length; i++) {
       const entry = S.rivalPool[i];
       const r = race.rivals[i];
-      if (!r || r.finished) { entry.mesh.visible = false; continue; }
+      if (!r || r.finished || r.eliminated) { entry.mesh.visible = false; continue; }
       const rVer = (window.NFSCarModels && window.NFSCarModels.getModelVersion) ? window.NFSCarModels.getModelVersion(r.car.id) : 0;
       const rKey = r.car.id + '|' + (r.color || '') + (r.ghost ? '|G' : '') + '|v' + rVer;
       if (entry.key !== rKey) {
@@ -3153,6 +3587,9 @@
             ch.material = Array.isArray(ch.material) ? cloned : cloned[0];
           });
         }
+        if(!r.ghost) entry.mesh.traverse(ch=>{
+          if(ch.isMesh && !ch.material?.transparent) ch.receiveShadow=true;
+        });
         S.scene.add(entry.mesh); entry.key = rKey;
       }
       const dSeg = relDist(r.z, p.z) / segLen;
@@ -3198,7 +3635,7 @@
       let mesh = S.trafficMap.get(id);
       if (!inRange) { if (mesh) mesh.visible = false; continue; }
       if (!mesh) {
-        mesh = window.NFSCarModels.buildTrafficBox(t.color, t.kind || 'van', false);
+        mesh = buildLocalTraffic(t);
         S.scene.add(mesh); S.trafficMap.set(id, mesh);
       }
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
@@ -3208,6 +3645,18 @@
       mesh.rotation.order = 'YXZ';
       mesh.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf;
       mesh.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf;
+      const data=mesh.userData;
+      const travel=(t.speed || 0)*stepDt/3.6;
+      if(data.wheels) for(const wheel of data.wheels) wheel.rotation.x+=travel/(data.wheelR || .32);
+      if(data.legs?.length) {
+        data.stride=((data.stride||0)+travel*2.35)%(2*Math.PI);
+        for(const leg of data.legs) leg.rotation.x=.38*Math.sin(data.stride)*leg.userData.phase;
+      }
+      if(t.kind==='motorbike') {
+        const turn=track.segments[(baseIdx+pi-LOOK_BEHIND+track.N)%track.N].curve;
+        mesh.rotation.z=Math.max(-.31,Math.min(.31,turn*.063));
+      }
+      if(data.brakeMats) for(const m of data.brakeMats) m.emissiveIntensity=t.braking ? 2.5 : .46;
     }
 
     // Landslide hazards (pooled shared rock geometry/material, zero per-frame allocations)
@@ -3277,13 +3726,18 @@
         const ws = ((baseIdx + k) % track.N + track.N) % track.N;
         if (ws % 5 !== 0) continue;
         const cv = track.segments[ws].curve || 0;
-        if (Math.abs(cv) < 0.72) continue;
+        // Districts supplies tightly spaced boards on sharper turns.
+        if (Math.abs(cv) < .72 || (window.Districts && Math.abs(cv)>1.7)) continue;
         const pi = k + LOOK_BEHIND;
-        const outSide = cv > 0 ? -1 : 1; // outside shoulder of the turn
+        const outSide = cv > 0 ? 1 : -1;
+        if(!space(ws,outSide*(ROAD_HALF_W+1.15),.85)) continue;
         const ch = S.chevronPool[cIdx++];
         ch.visible = true;
-        place(ch, pi, outSide * (ROAD_HALF_W + 2.05), 0, 0);
-        ch.rotation.y = yaws[pi] + (cv > 0 ? Math.PI : 0);
+        place(ch, pi, outSide * (ROAD_HALF_W + 1.15), 0, 0);
+        ch.rotation.y = yaws[pi];
+        // Both faces of a textured BoxGeometry point right. A half-turn
+        // would show the opposite face and leave the arrow pointing right.
+        ch.scale.x = outSide;
       }
       for (; cIdx < S.chevronPool.length; cIdx++) S.chevronPool[cIdx].visible = false;
     }
@@ -3503,28 +3957,16 @@
           if (mat.emissiveIntensity !== undefined) mat.emissiveIntensity = emInt;
         }
         if (S.potholeRimMat) S.potholeRimMat.emissiveIntensity = 0.25 + nightFac * 0.42;
-        const hm = S.playerGroup && S.playerGroup.userData.headMats;
-        if (hm) {
-          for (let i = 0; i < hm.length; i++) {
-            if (hm[i] && hm[i].emissiveIntensity !== undefined) hm[i].emissiveIntensity = 0.6 + nightFac * 2.4;
-          }
-        }
       }
-      if (S.playerGroup && S.playerGroup.userData.headCones) {
-        const cones = S.playerGroup.userData.headCones;
-        for (let i = 0; i < cones.length; i++) {
-          cones[i].visible = nightFac > 0.14 && camMode !== 'hood';
-          if (cones[i].material) cones[i].material.opacity = nightFac * 0.16;
-        }
+      const lamps=Math.min(1,Math.max(nightFac, (race.fx?.rain||0)*.72));
+      const hm=S.playerGroup?.userData.headMats;
+      if(hm) for(const lens of hm) if(lens?.emissiveIntensity!==undefined) lens.emissiveIntensity=.6+lamps*2.4;
+      const cones=S.playerGroup?.userData.headCones;
+      if(cones) for(const cone of cones) {
+        cone.visible=lamps>.14 && camMode!=='hood';
+        if(cone.material) cone.material.opacity=lamps*.10;
       }
-      if (S.playerHeadGlow) {
-        S.playerHeadGlow.visible = nightFac > 0.12;
-        if (S.playerHeadGlow.visible) {
-          S.playerHeadGlow.material.opacity = nightFac * 0.40;
-          S.playerHeadGlow.position.set(targetPx, 0.06, 19.5);
-          S.playerHeadGlow.rotation.y = -(p.bodyYaw || 0) * 0.35;
-        }
-      }
+      updateHeadlamps(p,lamps,targetPx,grade,basePct);
     }
 
     // Dynamic weather/FX modulation from race.fx ({fog, dust, rain, gust})
@@ -3617,12 +4059,15 @@
             sp.rad = 0.45 + Math.random() * 0.65;
           }
         }
-        const fBuf = LOOK_BEHIND + sp.dist / ROAD_SEG_LEN;
+        const fBuf = LOOK_BEHIND + basePct + sp.dist / ROAD_SEG_LEN;
         if (fBuf < 1 || fBuf >= TOTAL_SEGS - 1) { sp.mesh.visible = false; continue; }
         const pi = Math.floor(fBuf), pf = fBuf - pi;
         const sc = sp.rad * (0.28 + sp.life * 1.45);
         sp.mesh.visible = true;
         place(sp.mesh, pi, sp.lat * ROAD_HALF_W * .90, .048, pf);
+        sp.mesh.rotation.order='YXZ';
+        sp.mesh.rotation.y=yaws[pi]+(yaws[pi+1]-yaws[pi])*pf;
+        sp.mesh.rotation.x=pitches[pi]+(pitches[pi+1]-pitches[pi])*pf;
         sp.mesh.scale.set(sc, 1, sc);
         sp.mesh.material.opacity = (1 - sp.life) * Math.min(0.68, rainAmt * 0.72);
       }
@@ -3687,48 +4132,14 @@
       }
     }
 
-    // Frame-rate independent exponential camera damping (car-relative FOV speed rush!)
-    const dampK = 1 - Math.exp(-8.5 * (paused ? 0 : stepDt));
+    const reduced = !!window.NFSPlatform?.reducedMotion;
     const pTopSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
-    const speedPct = Math.min(1.22, (p.speed || 0) / pTopSpd);
-    const targetFov = (camMode === 'hood' ? 68 : camMode === 'close' ? 58 : 62) + speedPct * (camMode === 'close' ? 10 : 6);
-    const fovK = 1 - Math.exp(-3.5 * (paused ? 0 : stepDt));
-    const curFov = Number.isFinite(S.lastFov) ? S.lastFov : targetFov;
-    const nextFov = curFov + (targetFov - curFov) * fovK;
-    if (Math.abs(nextFov - (S.camera.fov || 0)) > 0.04) {
-      S.lastFov = nextFov; S.camera.fov = nextFov; S.camera.updateProjectionMatrix();
-    }
+    updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
+    updateTyreEffects(race, stepDt, segLen, basePct, rainAmt, braking, reduced);
 
-    S.camX += (targetPx * 0.88 - S.camX) * dampK;
-    const lookIdx = LOOK_BEHIND + 14;
-    const rawLookX = xs[lookIdx] + (xs[lookIdx + 1] - xs[lookIdx]) * basePct;
-    const rawLookY = ys[lookIdx] + (ys[lookIdx + 1] - ys[lookIdx]) * basePct;
-    const lookTargetX = targetPx * 0.91 + rawLookX * 0.19;
-    S.camLookX += (lookTargetX - S.camLookX) * dampK;
-    S.camRoll += (-(race.roll || 0) * 0.14 - S.camRoll) * dampK;
-
-    // Smooth damped harmonic suspension thump (no random per-frame white-noise stutter!)
-    const hitShake = !paused && (race.shake || 0) > 0.04 ? Math.min(0.65, race.shake) * 0.075 : 0;
-    const sx = hitShake ? Math.cos(now * 0.031) * hitShake * 0.42 : 0;
-    const sy = hitShake ? Math.sin(now * 0.047) * hitShake * 0.75 : 0;
-    const wreckPull = (p.wreckTimer || 0) > 0 ? Math.min(1, (1.6 - p.wreckTimer) * 2.5) * 2.6 : 0;
-
-    S.camera.rotation.set(0, 0, 0);
-    if (camMode === 'hood') {
-      S.camera.position.set(targetPx + sx, 1.38 + sy, 0.95);
-      S.camera.lookAt(S.camLookX, 1.0 + rawLookY * 0.35, 34);
-    } else if (camMode === 'close') {
-      S.camera.position.set(S.camX + sx, 1.72 + sy + wreckPull * .3 + 4.7 * grade, -4.7 - wreckPull);
-      S.camera.lookAt(S.camLookX, .96 + rawLookY * .54, 20);
-    } else {
-      S.camera.position.set(S.camX + sx, 2.85 + sy + wreckPull * .35 + 8.8 * grade, -8.8 - wreckPull);
-      S.camera.lookAt(S.camLookX, 1.15 + rawLookY * .65, 24);
-    }
-    S.camera.rotateZ(S.camRoll);
-
-    // Frustum culling for landmarks (after camera transform is final; zero per-frame allocs)
+    // Projection also drives the name tags, flare and exhaust when no landmarks are visible.
+    S.camera.updateMatrixWorld();
     if (S.landmarkPool.length && S.frustum && S.projScreenMat && S.tmpSphere) {
-      S.camera.updateMatrixWorld();
       S.projScreenMat.multiplyMatrices(S.camera.projectionMatrix, S.camera.matrixWorldInverse);
       S.frustum.setFromProjectionMatrix(S.projScreenMat);
       for (let i = 0; i < S.landmarkPool.length; i++) {
@@ -3824,12 +4235,17 @@
     }
 
     S.canvas.style.display = 'block';
+    S.renderer.info.reset();
+    S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
+    window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);
     if (S.postFx) {
       S.postFx.render(S.renderer, S.scene, S.camera, {
         speed: p.speed || 0,
         wet: rainAmt,
+        solar:S.sun, haze: Math.max(race.fx.fog||0,race.fx.dust||0,rainAmt*.6),
         topSpeed: pTopSpd,
         nitro: !!(p.nitroOn || p.nitroActive),
+        reduced,
         nightFactor: S.todState ? S.todState.nightFactor : 0,
         tier: PERF.tier
       });

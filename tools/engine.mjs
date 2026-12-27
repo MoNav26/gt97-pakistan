@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {Geodetic,Ellipsoid,radians} from '@takram/three-geospatial';
@@ -51,6 +52,6 @@ function sample(scene,id,phase,yaw,height=0) {
   local.set(c*state.west+s*state.northward,state.vertical,c*state.northward-s*state.west);
   return state;
 }
-window.THREE={...THREE, GLTFLoader};
+window.THREE={...THREE, GLTFLoader, HDRLoader};
 window.MeshoptDecoder=MeshoptDecoder;
 window.GTGeospatial={sample};

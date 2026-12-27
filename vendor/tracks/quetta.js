@@ -719,6 +719,12 @@
   }
 
   // ---- Roadside Props ----
+  function districtSign(zone,seed) {
+    const local=SIGN_PRESETS.filter(p=>zone?.billboards?.includes(p.title));
+    const choices=local.length ? local : SIGN_PRESETS;
+    return choices[(seed>>>1)%choices.length];
+  }
+
   function buildProp(THREE, kind, ctx) {
     THREE = getTHREE(THREE, ctx);
     const seed = (ctx && typeof ctx.seed === 'number') ? ctx.seed : 0;
@@ -952,7 +958,7 @@
         const chevMat = cachedMat(THREE, 'qChevM', function () { return new THREE.MeshBasicMaterial({ map: makeChevronTexture(THREE) }); });
         addBox(THREE, g, 2.6, 1.2, 0.14, chevMat, 0, 2.65, 0);
       } else {
-        const preset = SIGN_PRESETS[seed % SIGN_PRESETS.length];
+        const preset = districtSign(ctx?.zone,seed);
         for (const px of [-1.4, 1.4]) addCyl(THREE, g, 0.09, 0.11, 4.4, 6, poleMat, px, 2.2, 0);
         const sMat = cachedMat(THREE, 'qSig|' + preset.title, function () { return new THREE.MeshBasicMaterial({ map: makeSignTexture(THREE, preset.title, preset.subtitle, preset) }); });
         addBox(THREE, g, 3.8, 1.9, 0.16, sMat, 0, 3.7, 0);
@@ -961,7 +967,7 @@
     }
 
     if (kind === 'billboard') {
-      const preset = SIGN_PRESETS[(seed + 2) % SIGN_PRESETS.length];
+      const preset = districtSign(ctx?.zone,seed);
       const legMat = lamb(THREE, 0x4b4742);
       const padMat = lamb(THREE, 0x9c8e7c);
       for (const lx of [-2.4, 2.4]) {

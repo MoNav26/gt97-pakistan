@@ -203,6 +203,7 @@
       uNight: { value: 0.0 },
       uTime: { value: 0.0 },
       uCloudDensity: { value: 0.42 },
+      uPanorama:{value:null},uPanoramaYaw:{value:0},uSkyWeight:{value:0},uPhotoGain:{value:1},
       // Optional weather override (-1 = auto-derive monsoon intensity from uCloudDensity)
       uRain: { value: -1.0 }
     };
@@ -227,6 +228,8 @@
       varying vec3 vDomeDir;
       varying vec2 vLightXZ;
       uniform sampler2D uCloudField;
+      uniform sampler2D uPanorama;
+      uniform float uPanoramaYaw, uSkyWeight, uPhotoGain;
       uniform vec3 uSunDir;
       uniform vec3 uSkyTop;
       uniform vec3 uSkyMid;
@@ -331,6 +334,16 @@
         nightClouds += vec3(0.20, 0.24, 0.35) * moonGlow * (1.0 - density);
         clouds = mix(clouds, nightClouds, uNight);
         sky = mix(sky, clouds, density * smoothstep(0.022, 0.175, h));
+        if (uSkyWeight>0.0 && h>0.0) {
+          float lng=(atan(d.z,d.x)+uPanoramaYaw)*.159154943+.5;
+          vec3 radiance=texture2D(uPanorama,vec2(lng,.5+.318309886*asin(min(1.,h)))).rgb*uPhotoGain;
+          float luminance=dot(radiance,vec3(.2126,.7152,.0722));
+          vec3 overcast=vec3(.66,.76,.86)*min(.88,.13+.8*luminance);
+          radiance=mix(radiance,overcast,rain*.85);
+          radiance*=mix(vec3(1.),vec3(.15,.17,.25),uNight);
+          radiance+=uSunColor*disc*visibility*2.;
+          sky=mix(sky,radiance,.84*uSkyWeight*smoothstep(.002,.125,h));
+        }
         sky = mix(haze * 0.46, sky, smoothstep(-0.24, 0.0, d.y));
         gl_FragColor = vec4(sky, 1.0);
         #include <tonemapping_fragment>
@@ -441,6 +454,7 @@
       uSunDir: { value: sunDir },
       uNight: { value: typeof o.night === 'number' ? o.night : 0.0 },
       uWaveBasis: { value: new THREE.Vector4(1,0,0,0) },
+      uReflection:{value:null},uMirrorVP:{value:new THREE.Matrix4()},uMirrorStrength:{value:0},
       uWaveScale: { value: typeof o.waveScale === 'number' ? o.waveScale : base.waveScale },
       uWaveSpeed: { value: typeof o.waveSpeed === 'number' ? o.waveSpeed : base.waveSpeed },
       uWaveHeight: { value: typeof o.waveHeight === 'number' ? o.waveHeight : base.waveHeight },
@@ -505,6 +519,9 @@
       'uniform float uWaveSpeed;',
       'uniform float uFoamStrength;',
       'uniform vec4 uWaveBasis;',
+      'uniform sampler2D uReflection;',
+      'uniform mat4 uMirrorVP;',
+      'uniform float uMirrorStrength;',
       'uniform float uEdgeFoam;',
       'uniform float uOpacity;',
       'uniform vec3 uFogColor;',
@@ -587,6 +604,12 @@
       '  vec3 skyDayRefl = mix(uHorColor, uSkyColor, pow(max(reflH, 0.0001), 0.55));',
       '  vec3 skyNightRefl = mix(vec3(0.08, 0.12, 0.20), vec3(0.03, 0.05, 0.11), reflH);',
       '  vec3 skyRefl = mix(skyDayRefl, skyNightRefl, uNight * 0.86);',
+      '  if (uMirrorStrength>.001) {',
+      '    vec4 clip=uMirrorVP*vec4(vWorldPos,1.);',
+      '    vec2 uv=.5+.5*clip.xy/max(.001,clip.w)+rg*.19;',
+      '    float edge=1.-smoothstep(.4,.495,max(abs(uv.x-.5),abs(uv.y-.5)));',
+      '    skyRefl=mix(skyRefl,texture2D(uReflection,uv).rgb,edge*uMirrorStrength);',
+      '  }',
       '  vec3 col = mix(mix(waterBody, waterBody * 0.28, uNight * 0.80), skyRefl, clamp(fresnel * 0.72, 0.08, 0.78));',
       '',
       '  // Dual-lobe sun specular sparkle (+ subtle cool moon glitter at night)',
