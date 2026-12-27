@@ -88,7 +88,8 @@
       drawFn(c, cv.width, cv.height);
     }
     const tex = new THREE.CanvasTexture(cv);
-    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    else tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = 4;
     if (repeatX || repeatY) {
       tex.wrapS = THREE.RepeatWrapping;

@@ -2927,6 +2927,15 @@ kbd {
   pointer-events: none;
 }
 
+.countdown.grid-ready {
+  font-size: clamp(16px, 2.3vw, 30px);
+  white-space: nowrap;
+  letter-spacing: .12em;
+  color: #ffbc60;
+  padding: .75em 1.3em;
+  background: #080f21ee;
+  border-bottom: 2px solid #ff9c37;
+}
 .countdown:empty {
   display: none;
 }
@@ -4896,6 +4905,8 @@ body.touch-device .hud-3d:active { background: var(--orange, #ff9a2e); color: #1
 }
 .garage-view-toggle { top: 10px; left: 10px; }
 .garage-zoom-controls { right: 10px; bottom: 10px; }
+.garage-zoom-controls .orbit-mode { min-width: 68px; color: #ffd68e; }
+.garage-zoom-controls[hidden] { display:none; }
 .car-view-tabs {
   position: absolute;
   top: 10px;
@@ -5697,6 +5708,7 @@ html, body { height: 100dvh; max-height: 100dvh; overflow: hidden; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .hud-turn-cue.show { display: flex; }
+.hud-turn-cue.hazard { width: auto; white-space: nowrap; font-size: clamp(11px,1.25vw,16px); }
 .hud-turn-cue.brake {
   border-color: rgba(255, 78, 86, 0.88);
   color: #ff9aa0;
@@ -5745,11 +5757,20 @@ html, body { height: 100dvh; max-height: 100dvh; overflow: hidden; }
 }
 .race-msg-sub:empty { display: none; }
 
-/* Keep Garage CTA visible on shorter laptop windows */
+/* Keep the actions accessible on short landscape windows. */
 @media (max-height: 760px) and (min-width: 761px) {
-  .garage-detail { gap: 8px !important; }
-  .garage-blurb, .garage-fact { display: none !important; }
-  .garage-specs { padding: 6px 0 !important; }
+  .garage-detail { gap: 4px !important; overflow-y: auto; scrollbar-width: thin; }
+  .garage-detail > * { flex-shrink: 0; }
+  .garage-detail .garage-cash-bar, .garage-detail .garage-upgrades { margin: 0; }
+  .garage-detail .upg-btn { padding: 4px 7px; }
+  .garage-detail .detail-actions {
+    position: sticky; bottom: 0; z-index: 3; background: #0b1120;
+    box-shadow: 0 8px 0 4px #0b1120;
+  }
+}
+@media (max-height: 525px) and (min-width: 761px) {
+  .garage-detail .name-tagline, .garage-detail .detail-head { display: none; }
+  .garage-detail { scroll-padding-bottom: 48px; }
 }
 
 /* 7. Mobile Portrait (390px) — Always show Pause/CAM, declutter upper road view */
@@ -6660,6 +6681,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
                 <button id="garageViewPhoto" type="button" data-garage-view="photo" aria-pressed="false" hidden>Reference</button>
               </div>
               <div class="garage-zoom-controls" role="group" aria-label="3D viewer zoom">
+                <button id="garageOrbit" type="button" class="orbit-mode" aria-label="Cycle camera angle" title="Cycle front, side, rear, overhead and turntable views">Orbit</button>
                 <button id="garageZoomOut" type="button" aria-label="Zoom out">−</button>
                 <button id="garageZoomReset" type="button" aria-label="Fit car in view">Fit</button>
                 <button id="garageZoomIn" type="button" aria-label="Zoom in">+</button>
@@ -6953,7 +6975,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
 
             <section class="opt-group">
               <h3>Graphics &amp; Quality</h3>
-              <p class="opt-note">Max 1080p internal resolution (auto-scaled for performance).</p>
+              <p class="opt-note">Auto adapts up to 1080p. High adds wet reflections and up to 1440p on desktop.</p>
               <div class="opt-row" role="group" aria-label="Quality tier">
                 <button type="button" class="opt-btn on" data-opt="quality" data-value="auto" value="auto">Auto</button>
                 <button type="button" class="opt-btn" data-opt="quality" data-value="low" value="low">Low</button>
@@ -7168,7 +7190,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
           <div class="credits-plate">
             <p class="credit-quote">“Chai first. Then the quarter mile.”</p>
             <p class="urdu-credit" lang="ur" dir="rtl">پاکستان کی سڑکوں کے نام</p>
-            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine, audio and city tracks. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Pedestrian models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0) and Quaternius (CC0). Real street-loop layouts © OpenStreetMap contributors (ODbL, via OSRM) with Open-Meteo SRTM elevation.</p>
+            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine and audio. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Pedestrian models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0) and Quaternius (CC0). Route data, crossings, buildings and Karachi skyline © OpenStreetMap contributors (ODbL, via OSRM, Overpass and OpenCities) with Open-Meteo SRTM elevation.</p>
           </div>
 
           <div class="credits-actions">
@@ -12877,28 +12899,47 @@ window.NFS_CAR_PHOTOS = {};
 
 
 </script>
-  <script src="./vendor/three.min.js"></script>
-<script src="./vendor/meshopt_decoder.js"></script>
-<script src="./vendor/GLTFLoader.js"></script>
-<script src="./vendor/three-shaders.js?v=58"></script>
-<script src="./vendor/three-postfx.js?v=58"></script>
-<script src="./vendor/car-models.js?v=60"></script>
-<script src="./vendor/three-showroom.js?v=54"></script>
-<script src="./vendor/tracks/karachi.js?v=58"></script>
-<script src="./vendor/tracks/lahore.js?v=43"></script>
-<script src="./vendor/tracks/islamabad.js?v=21"></script>
-<script src="./vendor/tracks/peshawar.js?v=21"></script>
-<script src="./vendor/tracks/quetta.js?v=52"></script>
-<script src="./vendor/tracks/murree.js?v=43"></script>
-<script src="./vendor/nfs-platform.js?v=15"></script>
+<script>
+  // Classic scripts keep the exported game usable directly from disk.
+  // Modern Three requires WebGL 2. Keep r149 only for WebGL 1 WebViews.
+  (() => {
+    let modern=false;
+    try {
+      const gl=document.createElement('canvas').getContext('webgl2');
+      modern=!!gl;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch (_) {}
+    const files=modern ? ['gt-engine.js'] : ['three.min.js','meshopt_decoder.js','GLTFLoader.js'];
+    for (const file of files) document.write('<script src="./vendor/'+file+'?v=68"><\/script>');
+  })();
+</script>
+<script src="./vendor/three-shaders.js?v=68"></script>
+<script src="./vendor/three-postfx.js?v=68"></script>
+<script src="./vendor/car-models.js?v=68"></script>
+<script src="./vendor/three-showroom.js?v=68"></script>
+<script src="./vendor/tracks/karachi.js?v=68"></script>
+<script src="./vendor/tracks/karachi-skyline.js?v=68"></script>
+<script src="./vendor/tracks/lahore.js?v=68"></script>
+<script src="./vendor/tracks/islamabad.js?v=68"></script>
+<script src="./vendor/tracks/peshawar.js?v=68"></script>
+<script src="./vendor/tracks/quetta.js?v=68"></script>
+<script src="./vendor/tracks/murree.js?v=68"></script>
+<script src="./vendor/nfs-platform.js?v=68"></script>
 <script src="./vendor/nfs-audio-ext.js"></script>
-<script src="./vendor/peerjs.min.js?v=33"></script>
-<script src="./vendor/multiplayer.js?v=50"></script>
-<script src="./vendor/districts.js?v=46"></script>
-<script src="./vendor/people-models.js?v=31"></script>
-<script src="./vendor/street-life.js?v=31"></script>
-<script src="./vendor/env-models.js?v=52"></script>
-<script src="./vendor/three-race.js?v=58"></script>
+<script src="./vendor/peerjs.min.js?v=68"></script>
+<script src="./vendor/multiplayer.js?v=68"></script>
+<script src="./vendor/districts.js?v=68"></script>
+<script src="./vendor/people-models.js?v=68"></script>
+<script src="./vendor/street-life.js?v=68"></script>
+<script src="./vendor/env-models.js?v=68"></script>
+<script src="./vendor/route-data.js?v=68"></script>
+<script src="./vendor/street-data.js?v=68"></script>
+<script src="./vendor/route-geometry.js?v=68"></script>
+<script src="./assets/terrain-pipeline/blocks.js?v=68"></script>
+<script src="./vendor/terrain.js?v=68"></script>
+<script src="./vendor/city-blocks.js?v=68"></script>
+<script src="./vendor/intersections.js?v=68"></script>
+<script src="./vendor/three-race.js?v=68"></script>
   <script>
 
 /* ============================================================
@@ -12913,6 +12954,10 @@ window.NFS_CAR_PHOTOS = {};
   const eraLabel = b => `${b}–${String(b + 4).slice(-2)}`;
   const eraShort = b => `'${String(b).slice(-2)}–${String(b + 4).slice(-2)}`;
   const STAGES = window.NFS_STAGES || [];
+  for (const stage of STAGES) {
+    const route = window.GTRouteGeometry?.get(stage);
+    if (route) stage.lengthKm = route.N * route.step / 1000;
+  }
   const RIVALS = window.NFS_RIVALS || [];
   const TIPS = window.NFS_TIPS || [];
   const Art = window.NFSArt;
@@ -13202,50 +13247,58 @@ window.NFS_CAR_PHOTOS = {};
 
   /* ---------------- track generation ---------------- */
   function buildTrack(stage) {
-    const N = clamp(Math.round(stage.lengthKm * 620), 1800, 4300);
-    const recipe = stage.road;
-    const totalRecipe = recipe.reduce((s, p) => s + p.len, 0) || 1;
-    const rawCurve = new Float32Array(N), rawHill = new Float32Array(N);
-    let cursor = 0;
-    for (const piece of recipe) {
-      let n = Math.max(2, Math.round(piece.len / totalRecipe * N));
-      if (cursor + n > N) n = N - cursor;
-      for (let k = 0; k < n && cursor < N; k++) {
-        const t = (k + 0.5) / n;
-        // ease each corner in and out a little so the wheel never snaps
-        const edge = Math.min(1, t * 5, (1 - t) * 5);
-        rawCurve[cursor] = (piece.curve || 0) * 0.62 * (0.4 + 0.6 * edge);
-        rawHill[cursor] = (piece.hill || 0);
-        cursor++;
+    const route = window.GTRouteGeometry?.get(stage);
+    const N = route?.N || clamp(Math.round(stage.lengthKm * 620), 1800, 4300);
+    const curve = new Float32Array(N), hill = new Float32Array(N), ys = new Float32Array(N);
+    if (route) {
+      for (let i=0; i<N; i++) {
+        curve[i] = 5.4 * Math.tanh(route.turn[i] * 17);
+        hill[i] = -route.pitch[i] * 24;
+        ys[i] = route.elevation[i];
       }
-    }
-    while (cursor < N) { rawCurve[cursor] = 0; rawHill[cursor] = 0; cursor++; }
-
-    // smooth with a wrap-around box blur
-    const curve = new Float32Array(N), hill = new Float32Array(N);
-    const R = 7;
-    for (let i = 0; i < N; i++) {
-      let c = 0, h = 0, n = 0;
-      for (let k = -R; k <= R; k++) {
-        const j = (i + k + N) % N;
-        c += rawCurve[j]; h += rawHill[j]; n++;
+    } else {
+      const recipe = stage.road;
+      const totalRecipe = recipe.reduce((s, p) => s + p.len, 0) || 1;
+      const rawCurve = new Float32Array(N), rawHill = new Float32Array(N);
+      let cursor = 0;
+      for (const piece of recipe) {
+        let n = Math.max(2, Math.round(piece.len / totalRecipe * N));
+        if (cursor + n > N) n = N - cursor;
+        for (let k = 0; k < n && cursor < N; k++) {
+          const t = (k + 0.5) / n;
+          // ease each corner in and out a little so the wheel never snaps
+          const edge = Math.min(1, t * 5, (1 - t) * 5);
+          rawCurve[cursor] = (piece.curve || 0) * 0.62 * (0.4 + 0.6 * edge);
+          rawHill[cursor] = (piece.hill || 0);
+          cursor++;
+        }
       }
-      curve[i] = c / n; hill[i] = h / n;
-    }
+      while (cursor < N) { rawCurve[cursor] = 0; rawHill[cursor] = 0; cursor++; }
 
-    // elevation: integrate, close the loop, clamp to a believable amplitude
-    const ys = new Float32Array(N);
-    let y = 0;
-    for (let i = 0; i < N; i++) { y += hill[i] * 0.32; ys[i] = y; }
-    const drift = ys[N - 1] - ys[0];
-    for (let i = 0; i < N; i++) ys[i] -= drift * (i / (N - 1)) + ys[0];
-    let maxAbs = 0;
-    for (let i = 0; i < N; i++) maxAbs = Math.max(maxAbs, Math.abs(ys[i]));
-    const ampScale = maxAbs > 900 ? 900 / maxAbs : 1;
-    const relief = {murree: 1.9, quetta: 1.45, islamabad: 1.1, peshawar: .86, lahore: .46, karachi: .32}[stage.id] || .5;
-    for (let i = 0; i < N; i++) {
-      const t = 2 * Math.PI * i / N;
-      ys[i] = ys[i] * ampScale + relief * N * (.046 * Math.sin(3*t) + .012 * Math.sin(7*t));
+      // smooth with a wrap-around box blur
+      const R = 7;
+      for (let i = 0; i < N; i++) {
+        let c = 0, h = 0, n = 0;
+        for (let k = -R; k <= R; k++) {
+          const j = (i + k + N) % N;
+          c += rawCurve[j]; h += rawHill[j]; n++;
+        }
+        curve[i] = c / n; hill[i] = h / n;
+      }
+
+      // elevation: integrate, close the loop, clamp to a believable amplitude
+      let y = 0;
+      for (let i = 0; i < N; i++) { y += hill[i] * 0.32; ys[i] = y; }
+      const drift = ys[N - 1] - ys[0];
+      for (let i = 0; i < N; i++) ys[i] -= drift * (i / (N - 1)) + ys[0];
+      let maxAbs = 0;
+      for (let i = 0; i < N; i++) maxAbs = Math.max(maxAbs, Math.abs(ys[i]));
+      const ampScale = maxAbs > 900 ? 900 / maxAbs : 1;
+      const relief = {murree: 1.9, quetta: 1.45, islamabad: 1.1, peshawar: .86, lahore: .46, karachi: .32}[stage.id] || .5;
+      for (let i = 0; i < N; i++) {
+        const t = 2 * Math.PI * i / N;
+        ys[i] = ys[i] * ampScale + relief * N * (.046 * Math.sin(3*t) + .012 * Math.sin(7*t));
+      }
     }
 
     const segments = new Array(N);
@@ -13260,6 +13313,8 @@ window.NFS_CAR_PHOTOS = {};
       const light = Math.floor(i / 3) % 2 === 0;
       segments[i] = {
         index: i,
+        junction: route?.junction[i] || 0, junctionGap: route?.gap[i] || 0,
+        clearanceLeft: route?.left[i] ?? Infinity, clearanceRight: route?.right[i] ?? Infinity,
         curve: curve[i],
         hill: hill[i],
         y: ys[i],
@@ -13275,6 +13330,8 @@ window.NFS_CAR_PHOTOS = {};
     }
     const track = {
       stage, N, length: N * SEG_LEN, segments,
+      route, metresPerSegment: route?.step || 1,
+      recordKey: route ? stage.id + '-osm1' : stage.id,
       screen: new Array(N).fill(null),
       props: 0
     };
@@ -13386,7 +13443,7 @@ window.NFS_CAR_PHOTOS = {};
     const pRng = Art.mulberry(Art.hashStr(stage.id + ':potholes') + 31);
     const pCount = Math.max(6, Math.round(stage.lengthKm * (6 + clamp(pProf.density || 0.45, 0.05, 1) * 14)));
     track.potholes = [];
-    const safeStartZ = 1400;
+    const safeStartZ = 8400;
     const usableLen = Math.max(SEG_LEN * 10, track.length - safeStartZ - 800);
     for (let i = 0; i < pCount; i++) {
       const z = safeStartZ + ((i + 0.15 + pRng() * 0.7) / pCount) * usableLen;
@@ -13468,7 +13525,7 @@ window.NFS_CAR_PHOTOS = {};
         rivals.push({
           name: pl.name || 'Friend', bio: 'Online Driver', car: rc, skill: 1.0,
           tuneMul: 1.0, personality: 'smooth', colorIdx: ci,
-          z: 380 + row * 620 + col * 110, x: col === 0 ? -0.36 : 0.36, targetX: col === 0 ? -0.36 : 0.36,
+          z: 650 + row * 800 + col * 150, x: col === 0 ? -0.36 : 0.36, targetX: col === 0 ? -0.36 : 0.36,
           speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
           isAI: false, remote: true, peerId: pl.id, aiScale: 1, wobble: 0, laneLock: 0,
           hitCount: 0, wreckTimer: 0, respawnGhost: 0,
@@ -13486,7 +13543,7 @@ window.NFS_CAR_PHOTOS = {};
             name: r.name, bio: r.bio || '', car: rc, skill: 0.92,
             tuneMul: 1.0, personality: RIVAL_PERSONALITIES[i % RIVAL_PERSONALITIES.length],
             colorIdx: clamp(r.color | 0, 0, 5),
-            z: 380 + row * 620 + col * 110, x: col === 0 ? -0.36 : 0.36, targetX: col === 0 ? -0.36 : 0.36,
+            z: 650 + row * 800 + col * 150, x: col === 0 ? -0.36 : 0.36, targetX: col === 0 ? -0.36 : 0.36,
             speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
             isAI: true, aiScale, wobble: Math.random() * TAU, laneLock: 0,
             hitCount: 0, wreckTimer: 0, respawnGhost: 0,
@@ -13506,7 +13563,7 @@ window.NFS_CAR_PHOTOS = {};
           tuneMul: rivalTuneMul,
           personality: RIVAL_PERSONALITIES[i % RIVAL_PERSONALITIES.length],
           colorIdx: clamp(r.color | 0, 0, 5),
-          z: 380 + row * 620 + col * 110,
+          z: 650 + row * 800 + col * 150,
           x: col === 0 ? -0.36 : 0.36,
           targetX: col === 0 ? -0.36 : 0.36,
           speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
@@ -13518,7 +13575,7 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     // Ghost lap playback in Time Trial (or Quick Race if saved)
-    let ghostData = save.ghosts[stage.id] || null;
+    let ghostData = save.ghosts[track.recordKey] || null;
     let ghostCar = null;
     if (ghostData && ghostData.pts && ghostData.pts.length >= 2 && (mode === 'time' || mode === 'quick')) {
       const gc = findCar(ghostData.carId || car.id);
@@ -13531,9 +13588,10 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     const raceCarIds = [car.id, ...rivals.map(r => r.car && r.car.id)].filter(Boolean);
+    let gridLoad;
     if (window.NFSCarModels) {
       if (window.NFSCarModels.setProtectedModels) window.NFSCarModels.setProtectedModels(raceCarIds);
-      if (window.NFSCarModels.preloadCars) window.NFSCarModels.preloadCars(raceCarIds);
+      if (window.NFSCarModels.preloadCars) gridLoad = window.NFSCarModels.preloadCars(raceCarIds);
     }
 
     const player = {
@@ -13556,7 +13614,7 @@ window.NFS_CAR_PHOTOS = {};
     const cpSectors = 4;
     const cpDiffMul = difficulty === 'rookie' ? 1.28 : difficulty === 'elite' ? 1.02 : 1.12;
     const cpSectorLen = track.length / cpSectors;
-    const cpParSec = cpSectorLen / Math.max(20, (eff.topSpeed * 0.86 / 3.6) * SEG_LEN);
+    const cpParSec = cpSectorLen / Math.max(20, (eff.topSpeed * 0.86 / 3.6) * SEG_LEN / track.metresPerSegment);
     const cpBaseTime = Math.max(22, Math.round(cpParSec * cpDiffMul + 3));
     const cpBonus = Math.max(15, Math.round(cpParSec * cpDiffMul));
     try { window.NFSThreeRace?.resetDestructibles?.(); } catch (e) {}
@@ -13576,6 +13634,13 @@ window.NFS_CAR_PHOTOS = {};
       cashEarned: 0, finishReason: '', assist: { label: 'CLEAR AHEAD', caution: false, timer: 0, arrow: '', spd: 0 },
       tipsShown: { drift: false, draft: false }
     };
+    // Single-player countdown starts on a complete grid. Online starts stay synchronized.
+    if (gridLoad && mode !== 'multiplayer') {
+      const grid = race;
+      grid.loadingUntil = performance.now() + 5500;
+      const ready = () => { grid.loadingUntil = 0; };
+      gridLoad.then(ready, ready);
+    }
     mapPointsForRace = routePoints(stage);
     raceActive = true;
     paused = false;
@@ -13587,7 +13652,7 @@ window.NFS_CAR_PHOTOS = {};
     $('hudLap').textContent = '1';
     $('hudLaps').textContent = String(laps);
     $('hudTime').textContent = '00:00.00';
-    const best = save.best[stage.id];
+    const best = save.best[track.recordKey];
     $('hudBest').textContent = best && best.lap ? fmtTime(best.lap) : '--:--.--';
     $('hudCarName').textContent = car.name;
     $('hudStageName').textContent = stage.name;
@@ -13790,7 +13855,7 @@ window.NFS_CAR_PHOTOS = {};
     const p = race.player;
     // Record player ghost samples every 0.25s
     p.ghostSampleT += dt;
-    if (p.ghostSampleT >= 0.25 && p.ghostRec.length < 400) {
+    if (p.ghostSampleT >= 0.25 && p.ghostRec.length < 2400) {
       p.ghostSampleT = 0;
       p.ghostRec.push([+(race.time - p.lapStart).toFixed(2), Math.round(p.z), +(p.x).toFixed(2)]);
     }
@@ -13872,14 +13937,45 @@ window.NFS_CAR_PHOTOS = {};
     a.timer = 0.14;
     const p = race.player, track = race.track;
     const base = Math.floor(p.z / SEG_LEN) % track.N;
+    // Threats in the current lane take priority over corner hints. Compare
+    // arrival times using the same longitudinal units as the collision loop.
+    let threat = null;
+    const consider = (obj, label, clearance, gap, horizon) => {
+      if (Math.abs(obj.x-p.x) > clearance || obj.ghost || obj.finished || obj.eliminated) return;
+      const distance = relZ(obj.z,p.z) / SEG_LEN;
+      const closing = (p.speed-(obj.speed || 0))/3.6/track.metresPerSegment;
+      if (closing < 3 || distance <= 0) return;
+      const seconds = (distance-gap)/closing;
+      if (seconds <= horizon && (!threat || seconds < threat.seconds)) {
+        threat = {label, seconds};
+      }
+    };
+    a.alert = '';
+    if (race.time > 1.5 && p.speed > 22) {
+      for (const t of track.traffic) consider(t,'SLOW TRAFFIC',.14+.12*(t.width||.8),t.kind==='bus'?2.1:1.3,2.15);
+      for (const r of race.rivals) if (r.braking || r.wreckTimer>0) consider(r,'RIVAL BRAKING',.24,1.35,1.55);
+      for (const h of race.hazards) consider(h,'ROCKFALL',(h.r||.22)+.14,1,2.3);
+      for (const ph of race.potholes) consider(ph,'POTHOLE',.12+ph.r*.06,.55,1.35);
+    }
+    if (threat) {
+      a.alert = threat.seconds < .85 ? 'Immediate hazard' : 'In your lane';
+      a.label = threat.label;
+      a.caution = true;
+      a.arrow = '!';
+      a.spd = threat.label;
+      return;
+    }
     let weighted = 0, strongest = 0, strongestOffset = 0;
-    for (let i = 8; i <= 52; i += 4) {
+    const horizon = clamp(Math.ceil(p.speed / 3.6 * 2.1 / track.metresPerSegment),16,72);
+    for (let i = 2; i <= horizon; i += 2) {
       const curve = track.segments[(base + i) % track.N].curve || 0;
-      const weight = 1 - i / 62;
+      // Report the first bend of a chicane before looking through to the next.
+      if (Math.abs(strongest) > .82 && strongest * curve < -.22) break;
+      const weight = 1 - i / (horizon + 6);
       weighted += curve * weight;
       if (Math.abs(curve) > Math.abs(strongest)) { strongest = curve; strongestOffset = i; }
     }
-    const severity = Math.max(Math.abs(strongest), Math.abs(weighted) * 0.12);
+    const severity = Math.max(Math.abs(strongest), Math.abs(weighted) * 0.055);
     if (severity < 0.82) {
       a.label = p.nitroActive ? 'NOS · HOLD YOUR LINE' : 'CLEAR AHEAD';
       a.caution = false;
@@ -13888,8 +13984,11 @@ window.NFS_CAR_PHOTOS = {};
     }
     const direction = (strongest || weighted) > 0 ? 'RIGHT' : 'LEFT';
     const wetPenalty = race.fx.rain > 0.35 ? 16 : race.fx.dust > 0.5 ? 10 : 0;
-    const advised = clamp(158 - severity * 19 - wetPenalty - strongestOffset * 0.18, 55, 138);
-    const brake = p.speed > advised + 7;
+    const grip = (p.eff?.handling || p.car.handling || 65) - 65;
+    const advised = clamp(158 - severity*19 - wetPenalty + grip*.28, 55, 138);
+    const decel = (50 + (p.eff?.braking || 60) * 1.18) * (1 - wetPenalty / 60);
+    const brakingTime = Math.max(0,p.speed-advised) / decel;
+    const brake = p.speed > advised + 7 && strongestOffset * track.metresPerSegment <= p.speed/3.6*(.75+brakingTime);
     a.label = brake ? `BRAKE · ${direction} ${Math.round(advised)}` : `APEX ${direction} · ${Math.round(advised)}`;
     a.caution = brake;
     a.arrow = direction === 'RIGHT' ? (severity > 2.2 ? '↷' : '↱') : (severity > 2.2 ? '↶' : '↰');
@@ -13919,7 +14018,7 @@ window.NFS_CAR_PHOTOS = {};
     if (race.state === 'finished') {
       // coast to a stop while the results screen comes up
       race.player.speed = Math.max(0, race.player.speed - dt * 70);
-      race.player.z = (race.player.z + race.player.speed / 3.6 * SEG_LEN * dt) % race.track.length;
+      race.player.z = (race.player.z + race.player.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt) % race.track.length;
       updateHudValues();
       race.finishTimer -= dt;
       if (race.finishTimer <= 0 && currentScreen !== 'results') openResults();
@@ -14236,7 +14335,7 @@ window.NFS_CAR_PHOTOS = {};
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
-    p.z += (p.speed / 3.6) * SEG_LEN * dt;
+    p.z += (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment * dt;
     let wrapped = false;
     while (p.z >= race.track.length) {
       p.z -= race.track.length;
@@ -14249,12 +14348,12 @@ window.NFS_CAR_PHOTOS = {};
       if (isNewBest) p.bestLap = lapTime;
 
       // Save best lap & ghost trajectory
-      const st = save.best[race.stage.id] || {};
+      const st = save.best[race.track.recordKey] || {};
       if (!st.lap || lapTime < st.lap) {
         st.lap = lapTime;
-        save.best[race.stage.id] = st;
+        save.best[race.track.recordKey] = st;
         if (p.ghostRec.length >= 4) {
-          save.ghosts[race.stage.id] = { lapTime, carId: car.id, pts: p.ghostRec.slice(0, 400) };
+          save.ghosts[race.track.recordKey] = { lapTime, carId: car.id, pts: p.ghostRec.slice(0, 2400) };
         }
         persist();
       }
@@ -14389,6 +14488,9 @@ window.NFS_CAR_PHOTOS = {};
       r.laneLock = Math.max(0, (r.laneLock || 0) - dt);
       let blocked = false;
       const laneSafe = (candX) => {
+        // Keep a clear corridor through the grid, including during AI merges.
+        const playerGap = relZ(race.player.z,r.z);
+        if (playerGap > -620 && playerGap < 720 && Math.abs(race.player.x-candX)<.31) return false;
         for (const t of track.traffic) {
           const dz = relZ(t.z, r.z);
           if (dz > -90 && dz < 1150 && Math.abs(t.x - candX) < 0.28 * (t.width || 1) + 0.22) return false;
@@ -14425,6 +14527,9 @@ window.NFS_CAR_PHOTOS = {};
         r.wobble = 0;
         r.targetX = clamp(LANES[(Math.random() * 3) | 0] + (Math.random() - 0.5) * 0.16, -0.76, 0.76);
       }
+      if (race.time < 4.5 && Math.abs(r.targetX)<.3) r.targetX = r.x < 0 ? -.42 : .42;
+      if (Math.abs(relZ(r.z,race.player.z)) < 490 && Math.abs(r.targetX-race.player.x)<.28)
+        r.targetX = clamp(race.player.x + (r.x<race.player.x ? -.36 : .36),-.81,.81);
       const prevRx = r.x;
       r.x = damp(r.x, r.targetX, 2.6, dt);
       const latVel = (r.x - prevRx) / Math.max(0.004, dt);
@@ -14438,7 +14543,7 @@ window.NFS_CAR_PHOTOS = {};
       r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * 0.18, -0.35, 0.35), 7, dt);
       r.squat = damp(r.squat || 0, r.braking ? -0.015 : (target > r.speed + 6 ? 0.012 : 0), 6, dt);
       r.speed += clamp(target - r.speed, -rAccel * dt, rAccel * dt);
-      r.z += r.speed / 3.6 * SEG_LEN * dt;
+      r.z += r.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
       if (r.z >= track.length) {
         r.z -= track.length; r.lap++;
         if (r.lap >= race.laps) {
@@ -14522,7 +14627,7 @@ window.NFS_CAR_PHOTOS = {};
 
   function updateTraffic(dt) {
     for (const t of race.track.traffic) {
-      t.z += t.speed / 3.6 * SEG_LEN * dt;
+      t.z += t.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
       if (t.z >= race.track.length) { t.z -= race.track.length; t.nearMissed = false; }
       if (t.weaveAmp > 0) {
         t.weavePhase += dt * (t.kind === 'motorbike' ? 1.8 : 0.85);
@@ -14802,10 +14907,10 @@ window.NFS_CAR_PHOTOS = {};
 
     const best = p.bestLap;
     if (best != null) {
-      const st = save.best[race.stage.id] || {};
+      const st = save.best[race.track.recordKey] || {};
       if (!st.lap || best < st.lap) st.lap = best;
       st.last = race.time;
-      save.best[race.stage.id] = st;
+      save.best[race.track.recordKey] = st;
     }
     persist();
   }
@@ -14841,7 +14946,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   function estimateFinish(r) {
     const remain = (race.laps - r.lap) * race.track.length - r.z;
-    const spd = Math.max(70, r.car.topSpeed * 0.72) / 3.6 * SEG_LEN;
+    const spd = Math.max(70, r.car.topSpeed * 0.72) / 3.6 * SEG_LEN / race.track.metresPerSegment;
     return race.time + remain / spd;
   }
 
@@ -14944,8 +15049,7 @@ window.NFS_CAR_PHOTOS = {};
     // Every car opens in the live paintable 3D bay. Reference photography is
     // an explicit comparison view, never a replacement for the model.
     garageViewMode = '3d';
-    garageZoom = 1;
-    garageSpinAt = performance.now();
+    resetGarageCamera();
     save.carId = c.id; persist();
     renderGarageList();
     updateGarageDetail();
@@ -15024,7 +15128,20 @@ window.NFS_CAR_PHOTOS = {};
   let previewLast = 0;
   let garageAngle = 2.48;
   let garageViewMode = '3d';
-  let garageZoom = 1;
+  let garageZoom = 1, garageTilt = 0, garagePreset = 0;
+  const garageAngles = [
+    ['Orbit',2.48,0],['Front',0,-.04],['Side',Math.PI/2,-.07],
+    ['Rear',Math.PI,-.04],['Above',Math.PI/2,1.05]
+  ];
+  function resetGarageCamera(index=0) {
+    garagePreset = index;
+    const [name,yaw,tilt] = garageAngles[index];
+    garageAngle = yaw;
+    garageTilt = tilt;
+    setGarageZoom(1);
+    const b = $('garageOrbit');
+    if (b) b.textContent = name;
+  }
   let garageSpinAt = 0;
   let garagePhotoView = 'cover';
   const PHOTO_VIEWS = ['cover', 'side', 'front', 'rear'];
@@ -15081,7 +15198,7 @@ window.NFS_CAR_PHOTOS = {};
     if (note) {
       note.textContent = garageViewMode === 'photo'
         ? 'Factory reference photo · select 3D car to paint and inspect'
-        : (TOUCH_DEVICE ? 'Drag to rotate · pinch or + / − to zoom · paint bay live' : 'Drag or ← → rotate · wheel or + / − zoom · paint bay live');
+        : (TOUCH_DEVICE ? 'Drag to orbit · pinch to zoom · tap Orbit for angles' : 'Drag to orbit · scroll to zoom · Orbit cycles angles');
     }
   }
   const PHOTO_TINT = {};
@@ -15163,10 +15280,10 @@ window.NFS_CAR_PHOTOS = {};
     setupGarageViews();
     // Resume a gentle turntable drift only after the player has finished
     // inspecting the model, so drag rotation remains precise.
-    if (now - garageSpinAt > 4200) garageAngle += 0.0024;
+    if (!garagePreset && now - garageSpinAt > 4200 && !save.settings.reducedMotion) garageAngle += .0024;
     const hostEl = cv.parentElement;
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: garageAngle, t: now / 1000, zoom: garageZoom, studio: 'garage'
+      yaw: garageAngle, tilt: garageTilt, t: now / 1000, zoom: garageZoom, studio: 'garage'
     })) {
       return;
     }
@@ -15223,6 +15340,11 @@ window.NFS_CAR_PHOTOS = {};
       if (garageViewMode !== '3d') return;
       if (pointers.size === 1) {
         garageAngle += (e.clientX - prev.x) * 0.012;
+        garageTilt = clamp(garageTilt + (e.clientY - prev.y)*.006, -.075, 1.12);
+        if (garagePreset) {
+          garagePreset = 0;
+          $('garageOrbit').textContent = 'Orbit';
+        }
         garageSpinAt = performance.now();
       } else {
         const dist = pairDistance();
@@ -15248,7 +15370,8 @@ window.NFS_CAR_PHOTOS = {};
     const zoomIn = $('garageZoomIn'), zoomOut = $('garageZoomOut'), zoomReset = $('garageZoomReset');
     if (zoomIn) zoomIn.addEventListener('click', () => setGarageZoom(garageZoom * 1.12));
     if (zoomOut) zoomOut.addEventListener('click', () => setGarageZoom(garageZoom * 0.89));
-    if (zoomReset) zoomReset.addEventListener('click', () => setGarageZoom(1));
+    if (zoomReset) zoomReset.addEventListener('click', () => resetGarageCamera());
+    $('garageOrbit')?.addEventListener('click', () => resetGarageCamera((garagePreset+1)%garageAngles.length));
   }
   function turnGarage(delta) {
     const c = CARS[selectedCarIdx];
@@ -15322,6 +15445,8 @@ window.NFS_CAR_PHOTOS = {};
   const ROUTE_CACHE = new Map();
   function routePoints(stage) {
     if (ROUTE_CACHE.has(stage.id)) return ROUTE_CACHE.get(stage.id);
+    const route = window.GTRouteGeometry?.get(stage);
+    if (route) return route.map;
     if (Array.isArray(stage.gpsMap) && stage.gpsMap.length > 10) {
       ROUTE_CACHE.set(stage.id, stage.gpsMap);
       return stage.gpsMap;
@@ -15463,7 +15588,8 @@ window.NFS_CAR_PHOTOS = {};
     // Top-center compact Turn Arrow Cue (↱ 95)
     const tcEl = $('hudTurnCue'), tcArr = $('hudTurnArr'), tcSpd = $('hudTurnSpd');
     if (tcEl && tcArr && tcSpd) {
-      const hasTurn = !!(race.assist && race.assist.arrow && race.state === 'racing');
+      const hasTurn = !!(save.settings.assist && race.assist?.arrow && race.state === 'racing');
+      tcEl.classList.toggle('hazard', !!race.assist?.alert);
       tcEl.classList.toggle('show', hasTurn);
       tcEl.classList.toggle('brake', hasTurn && !!race.assist.caution);
       if (hasTurn) {
@@ -15529,7 +15655,7 @@ window.NFS_CAR_PHOTOS = {};
       } else if (race.ghost && race.ghost.pts && race.state === 'racing') {
         mp.classList.add('show');
         const dz = relZ(p.z, race.ghost.z);
-        const estSec = -dz / Math.max(200, (p.speed / 3.6) * SEG_LEN);
+        const estSec = -dz / Math.max(200, (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment);
         const clamped = clamp(estSec, -99, 99);
         mk.textContent = 'Ghost Delta';
         mv.textContent = (clamped <= 0 ? '' : '+') + clamped.toFixed(2) + 's';
@@ -15545,7 +15671,7 @@ window.NFS_CAR_PHOTOS = {};
       assistEl.classList.toggle('show', showAssist);
       assistEl.classList.toggle('warn', showAssist && !!race.assist?.caution);
       if (showAssist) {
-        assistK.textContent = race.assist?.caution ? 'Brake cue' : 'Race assistant';
+        assistK.textContent = race.assist?.alert || (race.assist?.caution ? 'Brake cue' : 'Race assistant');
         assistV.textContent = race.assist?.label || 'CLEAR AHEAD';
       }
     }
@@ -15662,8 +15788,10 @@ window.NFS_CAR_PHOTOS = {};
     if (!mapPointsForRace || !mapPointsForRace.length) return [0, 0];
     const n = mapPointsForRace.length;
     const f = ((t % 1) + 1) % 1;
-    const i = Math.floor(f * n) % n;
-    return mapPointsForRace[i];
+    const pos = f * (n-1), i = Math.floor(pos), mix = pos-i;
+    const a = mapPointsForRace[i], b = mapPointsForRace[(i+1)%n];
+    return [a[0]+(b[0]-a[0])*mix, a[1]+(b[1]-a[1])*mix];
+
   }
 
   /* ---------------- options ---------------- */
@@ -16026,6 +16154,12 @@ window.NFS_CAR_PHOTOS = {};
     lastFrame = now;
     if (currentScreen === 'pause') { pollPlatformInput(); return; }
     if (raceActive && race && !paused && currentScreen === 'race') {
+      const staging = race.loadingUntil > now;
+      $('countdown').classList.toggle('grid-ready', staging);
+      if (staging) {
+        $('countdown').textContent = 'FORMING GRID';
+        return;
+      }
       updateRace(dt);
       if (currentScreen === 'race') renderRace(now, dt);
     }

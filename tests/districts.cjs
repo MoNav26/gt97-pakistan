@@ -1,0 +1,55 @@
+// Sample every district, gap and lap boundary with the actual drawing batches.
+// Canvas painting is stubbed. Texture colour metadata and all transforms are real.
+'use strict';
+const assert = require('node:assert/strict');
+global.window=global.self=global;
+if(process.env.GT_WEBGL1) global.THREE=require('../vendor/three.min.js');
+else require('../vendor/gt-engine.js');
+const grad=()=>({addColorStop(){}});
+const ctx=new Proxy({createLinearGradient:grad,createRadialGradient:grad}, {
+  get:(object,key)=>object[key]??(()=>{})
+});
+global.document={createElement:()=>({getContext:()=>ctx})};
+for(const s of ['route-data','street-data','route-geometry','three-shaders','districts'])
+  require('../vendor/'+s+'.js');
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x88bbee,.004);
+scene.add(new THREE.DirectionalLight());
+const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)]));
+const behind=10;
+const project=()=>({x:0,y:0,z:0,yaw:0,pitch:0});
+for(const id in GTRoutesData) {
+  require('../vendor/tracks/'+id+'.js');
+  const stage={id,city:id}, route=GTRouteGeometry.get(stage);
+  const segments=Array.from(route.junction,(junction,i)=>({
+    junction, junctionGap:route.gap[i],clearanceLeft:route.left[i],clearanceRight:route.right[i],
+    curve:5.4*Math.tanh(route.turn[i]*17)
+  }));
+  const track={route,stage,segments,N:route.N,traffic:[]};
+  const race={stage,track,player:{x:0,z:0,speed:2,car:{}},rivals:[],fx:{rain:id==='murree'?1:0}};
+  const used=new Set();
+  let samples=0;
+  for(let i=0;i<route.N;i++) {
+    if(i%62 && !route.junction[i] && i!==route.N-1) continue;
+    GTRouteGeometry.sample(route,i,.33,path,behind);
+    race.time=i*.07;
+    const tier=samples++%2?'low':'high';
+    Districts.update(THREE,scene,race,path,behind,i,tier,i/route.N,project);
+    for(const m of scene.children) {
+      if(!m.isInstancedMesh || !m.count) continue;
+      used.add(m.name.replace('District / ',''));
+      for(const attr of [m.instanceMatrix,m.instanceColor]) {
+        assert.ok(m.count<=attr.count,m.name);
+        const values=attr.array, end=m.count*attr.itemSize;
+        for(let p=0;p<end;p++) if(!Number.isFinite(values[p])) assert.fail(id+' '+i+' '+m.name);
+      }
+    }
+  }
+  for(const key of ['paving','glass','shade',id==='murree'?'pine':id==='karachi'?'leaf':'spray'])
+    assert.ok(used.has(key),id+' lacks '+key);
+  if(id==='karachi'||id==='quetta') assert.ok(used.has(id==='karachi'?'sea':'lake'));
+  console.log(id,samples,'district samples,',used.size,'active batches');
+}
+const map=scene.getObjectByName('District / pine').material.map;
+if(process.env.GT_WEBGL1) assert.equal(map.encoding,THREE.sRGBEncoding);
+else assert.equal(map.colorSpace,THREE.SRGBColorSpace);

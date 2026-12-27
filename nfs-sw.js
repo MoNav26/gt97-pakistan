@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v60`;
+const CACHE_NAME = `${CACHE_PREFIX}v68`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -16,6 +16,7 @@ const SHELL = [
   './NFS2PK.html',
   './manifest.webmanifest',
   './assets/app-icon.svg',
+  './vendor/gt-engine.js',
   './vendor/three.min.js',
   './vendor/peerjs.min.js',
   './vendor/multiplayer.js',
@@ -27,12 +28,20 @@ const SHELL = [
   './vendor/three-showroom.js',
   './vendor/nfs-platform.js',
   './vendor/nfs-audio-ext.js',
+  './vendor/route-data.js',
+  './vendor/street-data.js',
+  './vendor/route-geometry.js',
+  './assets/terrain-pipeline/blocks.js',
+  './vendor/terrain.js',
+  './vendor/city-blocks.js',
+  './vendor/intersections.js',
   './vendor/three-race.js',
   './vendor/districts.js',
   './vendor/people-models.js',
   './vendor/street-life.js',
   './vendor/env-models.js',
   './vendor/tracks/karachi.js',
+  './vendor/tracks/karachi-skyline.js',
   './vendor/tracks/lahore.js',
   './vendor/tracks/islamabad.js',
   './vendor/tracks/peshawar.js',
@@ -104,6 +113,17 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME).catch(() => null);
     const cached = cache && (await cache.match(request) || await cache.match(request, { ignoreSearch: true }));
+    // Keep the engine and UI together when switching builds on the same host.
+    // The shell stores index.html, which also serves offline visits to the root.
+    if (request.mode === 'navigate' || request.destination === 'script') {
+      try {
+        const response = await fetch(request, { cache: 'no-cache' });
+        if (response.ok) return await cacheResponse(request,response);
+        return cached || response;
+      } catch (_) {
+        return cached || offlineResponse(request);
+      }
+    }
     const refresh = fetch(request).then(response => cacheResponse(request, response));
 
     if (cached) {

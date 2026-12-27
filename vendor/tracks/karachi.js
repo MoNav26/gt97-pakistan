@@ -132,7 +132,8 @@
     const c = cv.getContext && cv.getContext('2d');
     if (c && typeof drawFn === 'function') drawFn(c, w, h);
     const tex = new T.CanvasTexture(cv);
-    if (T.sRGBEncoding !== undefined) tex.encoding = T.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    else tex.encoding = T.sRGBEncoding;
     tex.anisotropy = 8;
     if (wrap && T.RepeatWrapping !== undefined) {
       tex.wrapS = T.RepeatWrapping;

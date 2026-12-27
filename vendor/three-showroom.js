@@ -81,7 +81,8 @@
       c.fillRect(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 2, 2);
     }
     const t = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) t.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in t) t.colorSpace = window.THREE.SRGBColorSpace;
+    else t.encoding = window.THREE.sRGBEncoding;
     t._nfsOwned = true;
     return t;
   }
@@ -164,11 +165,12 @@
       const h0 = Math.max(1, hostEl.clientHeight || 360);
       const fit1080 = Math.min(maxW / w0, maxH / h0);
       renderer.setPixelRatio(Math.floor(Math.min(window.devicePixelRatio || 1, fit1080, isMob ? 1.5 : 2) * 1000) / 1000);
-      renderer.outputEncoding = THREE.sRGBEncoding;
+      if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+      else renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.22;
+      renderer.toneMappingExposure = 1.02;
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       if (renderer.physicallyCorrectLights !== undefined) renderer.physicallyCorrectLights = false;
 
       const scene = new THREE.Scene();
@@ -194,7 +196,7 @@
       // Balanced studio lighting rig with neutral key so crimson stays true red
       scene.add(new THREE.HemisphereLight(0xf2f4f8, 0x242020, 0.82));
 
-      const key = new THREE.DirectionalLight(0xfaf6f0, 1.65);
+      const key = new THREE.DirectionalLight(0xfff0d8, 1.36);
       key.position.set(5.5, 8.5, 6.0);
       key.castShadow = true;
       key.shadow.mapSize.set(isMob ? 1024 : 2048, isMob ? 1024 : 2048);
@@ -223,12 +225,15 @@
       scene.add(warmFill);
 
       // Side softbox directional fills (replaces dead RectAreaLights without RectAreaLightUniformsLib!)
-      const leftSoft = new THREE.DirectionalLight(0xb9d8ff, 0.72);
+      const leftSoft = new THREE.DirectionalLight(0xb9d8ff, 0.44);
       leftSoft.position.set(-5.0, 2.8, 2.2);
       scene.add(leftSoft);
       const rightSoft = new THREE.DirectionalLight(0xffd6a6, 0.56);
       rightSoft.position.set(4.6, 2.4, -2.4);
       scene.add(rightSoft);
+      if (window.GTGeospatial) {
+        for (const light of scene.children) if (light.isLight) light.intensity *= 2.65;
+      }
 
       // Turntable disc with sodium ring (linearized to match sRGBEncoding output)
       const turntable = new THREE.Group();
@@ -575,20 +580,22 @@
     if (cm && !hasExt && cm.loadExternalModel && window.location && window.location.protocol !== 'file:') {
       // Trigger async GLB fetch and keep the turntable sleek/empty (no boxy fallback flash!)
       cm.loadExternalModel(car.id);
-      if (STATE.carGroup) {
-        STATE.scene.remove(STATE.carGroup);
-        disposeGroup(STATE.carGroup);
-        STATE.carGroup = null;
-        STATE.carKey = '';
+      if (cm.isLoading(car.id)) {
+        if (STATE.carGroup) {
+          STATE.scene.remove(STATE.carGroup);
+          disposeGroup(STATE.carGroup);
+          STATE.carGroup = null;
+          STATE.carKey = '';
+        }
+        if (STATE.contact) STATE.contact.visible = false;
+        const tWait = nowMs();
+        const dtW = STATE.lastNow ? Math.min(0.1, Math.max(0.001, (tWait - STATE.lastNow) / 1000)) : 0.016;
+        STATE.lastNow = tWait;
+        if (STATE.turntable) STATE.turntable.rotation.y += dtW * 0.45;
+        STATE.canvas.style.display = 'block';
+        STATE.renderer.render(STATE.scene, STATE.camera);
+        return true;
       }
-      if (STATE.contact) STATE.contact.visible = false;
-      const tWait = nowMs();
-      const dtW = STATE.lastNow ? Math.min(0.1, Math.max(0.001, (tWait - STATE.lastNow) / 1000)) : 0.016;
-      STATE.lastNow = tWait;
-      if (STATE.turntable) STATE.turntable.rotation.y += dtW * 0.45;
-      STATE.canvas.style.display = 'block';
-      STATE.renderer.render(STATE.scene, STATE.camera);
-      return true;
     }
     if (STATE.contact) STATE.contact.visible = true;
 
@@ -657,10 +664,20 @@
       STATE.camY += (targetY - STATE.camY) * k;
     }
     STATE.camera.far = Math.max(60, STATE.camDist * 4);
-    STATE.camera.position.set(0, STATE.camY, STATE.camDist);
-    STATE.camera.lookAt(0, mm.height * 0.43, 0);
+    const aim = mm.height * .43;
+    STATE.tilt = (STATE.tilt || 0) + ((opts.tilt || 0) - (STATE.tilt || 0)) * (1-Math.exp(-dt*12));
+    const angle = Math.atan2(STATE.camY - aim, STATE.camDist) + STATE.tilt;
+    const reach = Math.hypot(STATE.camDist, STATE.camY - aim);
+    STATE.camera.position.set(0, aim + Math.sin(angle)*reach, Math.cos(angle)*reach);
+    STATE.camera.lookAt(0, aim, 0);
     STATE.camera.updateProjectionMatrix();
 
+    const still = STATE.canvas.style.display === 'block' && STATE.lastDrawKey === key &&
+      STATE.drawW === w && STATE.drawH === h && Math.abs(STATE.drawYaw-yaw)<.00015 &&
+      Math.abs(STATE.drawTilt-STATE.tilt)<.00015 && Math.abs(STATE.drawDistance-STATE.camDist)<.0005;
+    if (still) return true;
+    STATE.drawW=w; STATE.drawH=h; STATE.drawYaw=yaw; STATE.drawTilt=STATE.tilt;
+    STATE.drawDistance=STATE.camDist; STATE.lastDrawKey=key;
     STATE.canvas.style.display = 'block';
     STATE.renderer.render(STATE.scene, STATE.camera);
     return true;

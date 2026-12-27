@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node tools/build-engine.cjs",
+    "test": "node tests/lighting.cjs && node tests/routes.cjs && node tools/terrain-pipeline/check.cjs && node tests/terrain.cjs && node tests/districts.cjs && node tests/models.cjs && node tests/race.cjs"
+  },
+  "dependencies": {
+    "@takram/three-atmosphere": "0.19.1",
+    "@takram/three-geospatial": "0.9.1",
+    "esbuild": "0.28.2",
+    "postprocessing": "6.39.6",
+    "three": "0.187.0"
+  }
+}

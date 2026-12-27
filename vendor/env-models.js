@@ -207,7 +207,7 @@
         m.userData._nfsShared = true;
         // Alpha-cutout foliage cards need DoubleSide + crisp MASK alphaTest in Three.js r149
         if (m.alphaTest > 0 || isFoliage && m.map && /frond|foliage|bough/i.test(m.name || '')) {
-          m.alphaTest = 0.42;
+          m.alphaTest = isFoliage ? .23 : .42;
           m.transparent = false;
           m.depthWrite = true;
           m.side = THREE.DoubleSide;

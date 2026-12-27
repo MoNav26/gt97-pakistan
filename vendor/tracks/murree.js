@@ -74,7 +74,8 @@
 
   function createOwnedTexture(T, cv) {
     var tex = new T.CanvasTexture(cv);
-    if (T.sRGBEncoding !== undefined) tex.encoding = T.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace;
+    else tex.encoding = T.sRGBEncoding;
     tex.anisotropy = 4;
     tex._nfsOwned = true;
     return tex;
@@ -1554,8 +1555,7 @@
     var unitBox = cachedGeo('mur_unit_box', function () { return new T.BoxGeometry(1, 1, 1); });
 
     var cliffMat = cachedMat('mur_moss_plinth', function () { return new T.MeshLambertMaterial({ map: makeStoneTex(T, '#3a4640', '#1c2620') }); });
-    var darkPineMat = cachedMat('mur_bd_dkp', function () { return new T.MeshLambertMaterial({ color: 0x132b22 }); });
-    var midPineMat = cachedMat('mur_bd_mdp', function () { return new T.MeshLambertMaterial({ color: 0x1b3d2f }); });
+    // Reuse the same bark and needle materials as the trees at street level.
     var greenRoofMat = cachedMat('mur_tin_mat_g', function () {
       return new T.MeshStandardMaterial({
         map: getCorrugatedRoofTex(T, '#1b4a36', '#103022', '#2f6b50'),
@@ -1651,12 +1651,11 @@
       g.add(ridge);
 
       for (var i = -2; i <= 2; i++) {
-        var pkH = 6.6 + ((h + i + 5) % 3) * 1.9;
-        var rad = 3.6 + ((h + i + 3) % 2) * 0.9;
-        var crown = new T.Mesh(cachedGeo('mur_bd_cone', function () { return new T.ConeGeometry(1, 1, 6); }), (i % 2 === 0) ? darkPineMat : midPineMat);
-        crown.scale.set(rad, pkH, rad);
-        crown.position.set(side * 0.3, baseH + pkH * 0.36, i * 4.1);
-        crown.rotation.y = (i * 0.5);
+        var crown = buildPine(T, seed + (i + 3) * 107, i % 2 === 0);
+        var radiusScale = .85 + ((h + i + 3) % 4) * .075;
+        crown.scale.set(radiusScale, .88 + (h + i + 5) % 5 * .065, radiusScale);
+        crown.position.set(side * (i % 2 ? 1.4 : -0.4), baseH - .35, i * 4.1);
+        crown.rotation.y = i * 1.73;
         g.add(crown);
       }
 

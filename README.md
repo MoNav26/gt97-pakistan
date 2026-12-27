@@ -1,45 +1,28 @@
-# NFS II — PAKISTAN
+# Grand Trunk ’97 · GT Pakistan
 
-A playable, fan-made 1997-style Pakistani street-racing game that runs entirely in the browser. It is a **static game folder**: no build step, account, external CDN, or network request is needed to play from the included files.
+A browser-based street racer with six Pakistani routes and 32 cars. The local 3D models are shared between the garage and race. No build step is required.
 
-**Open `index.html` in Chrome, Edge, Firefox or Safari and press Start.** `NFS2PK.html` remains as a compatibility launcher. It works on desktop, laptop, tablet and phone.
+## Play
 
----
+Serve this folder with a local static web server and open `index.html` in a WebGL-enabled browser. For example, with Python installed, run `python -m http.server 4187 --bind 127.0.0.1` from this folder and visit [the local game](http://127.0.0.1:4187/). `NFS2PK.html` also links to the game.
 
-## The game
+Localhost and HTTPS support the offline cache. Open stages and cars while online to cache their models. Opening the HTML directly from disk can block model loading, so the game uses simpler 3D cars if the files are inaccessible. Multiplayer requires network access.
 
-It is a midnight run through six Pakistani cities in the mid-1990s. Pick one of 21 period cars from the showroom, choose a city, and race seven named rivals through rickshaws, buses, trucks and dhaba traffic. The handling is arcade: throttle, brake, steering, a handbrake for drift, and a gentle nudge from the city.
+## Garage
 
-- **Five modes** include Quick Race, Championship, Time Trial, Checkpoint Blitz and Knockout.
-- **Six stages** — Karachi (Clifton Seafront, sunset), Lahore (Mall Road & Old City, dusk), Islamabad (Blue Area & Margalla Road, morning), Peshawar (Khyber Bazaar to Bala Hisar, golden dust), Quetta (Hanna Lake & Bolan Approach, afternoon), Murree (Mall Road Hill Climb, rain).
-- **21 cars**, all modelled and painted in-engine: Suzuki FX, Mehran, Khyber, Margalla, Bolan, Potohar and Swift; Honda City 1995, Civic 1995 and Civic 1.6 1996; Toyota Corolla 1.6 (1986–96 family), Starlet and Hilux; Nissan Sunny; Mitsubishi Lancer and Pajero; Mercedes-Benz 230 (1970) and 200 (1985); BMW 320i (E30); Audi 100; Honda Accord.
-- **Authentic street furniture** — Mazar-e-Quaid, Minar-e-Pakistan, Badshahi Mosque, Faisal Mosque, Bala Hisar, Hanna Lake, Murree pines; truck-art, chai dhabas, neon, flags, billboards, parked rickshaws and buses.
-- **Period interface** — chrome italic type, sodium-orange and magenta, film grain, a 101 FM-style radio ticker, Urdu accents.
+Drag horizontally to rotate and vertically to tilt. Pinch, scroll or use the zoom buttons for a closer look. The Orbit button cycles through front, side, rear and elevated views. Fit restores the starting view. Paintable models accept swatches. Cars with baked textures keep their factory livery.
 
-## 3D showroom and reference photos
+## Race
 
-All 21 cars open on a 3D turntable. Drag to rotate, pinch or scroll to zoom, and use Fit to reset framing. Paint swatches change the model. The Reference button also offers period studio photographs for these cars.
+- **Six stages** span Karachi’s waterfront, Lahore’s old city, Islamabad’s avenues, Peshawar’s bazaars, Quetta’s hills and Murree’s rain.
+- **Vehicle motion** includes body roll, suspension movement and four animated wheel pivots on all 32 local car models.
+- **Roadside detail** includes district architecture, pedestrians, traffic, local landmarks, and light reflections that respond to weather and time of day.
+- **Three cameras** include chase, close chase and cockpit. Use `C` or **CAM** to cycle views.
 
-- Suzuki FX, Mehran, Khyber, Margalla
-- Honda Civic 1995 / 1996
-- Toyota Corolla (E90 family), Starlet
-- Suzuki Bolan, Potohar
-- Mitsubishi Pajero (first generation)
-
-Use the tabs, swipe the photo, or press the left and right arrows to browse available angles. PakWheels.com photographs retain their original colours.
-
-The garage and race share a model library. The race uses reduced detail on distant cars.
-
-## Showroom, views and driving feel
-
-- **Reference views** — the photo-card cars can be inspected from the front three-quarter, side, front and rear.
-- **3D cars** — drag or use `←` `→` to spin the car; paint swatches repaint it instantly.
-- **Living player car** — body yaw, lean, suspension squat, engine vibration and brake-light bloom react to steering, throttle and braking.
-- **Three cameras** — chase, close chase and a cockpit view with windscreen frame, A-pillars, rear-view mirror and bonnet. `C` cycles them on desktop; the **CAM** button does it on touch.
 - **Street Cred** — link drifts and near misses into a multiplier, earn a style bonus, and review the run in the post-race recap.
-- **Race assistant** — a lightweight optional brake/apex cue reads the next corners, including changing grip in rain and dust.
+- **Race assistant** considers speed, braking, grip and weather. It prioritizes closing traffic, braking rivals, potholes and rockfalls in your lane.
 - **Speed and corners** — camera shake, body roll, steering sensitivity and road curvature are wired into the driving model; steering at a standstill no longer slides the car sideways.
-- **Track preview** — the route map is oriented from the start/finish line so it reads in the direction you actually drive it.
+- **Track preview** and the in-race map use the same centreline as the road and opponent positions.
 
 ## Controls
 
@@ -77,15 +60,44 @@ Best laps, car/paint choice and championship progress save automatically to the 
 - Races require WebGL. If graphics become unavailable, the race pauses. Choose Resume to retry.
 - Touch detection uses coarse-pointer/touch-point capability, not just screen width; safe areas, gamepad, haptics, adaptive quality, reduced motion, color-safe HUD colors, and visual viewport changes are handled at runtime.
 
+## Rendering and asset tools
+
+The bundled WebGL 2 engine is Three.js r187 with the matching GLTF loader and Meshopt decoder. WebGL 1 devices keep the r149 renderer. The garage, city materials and route geometry work in both engines. The WebGL 2 path adds depth-based contact shading at medium and high detail. High detail adds wet-road reflections. Selecting High on desktop raises the internal race resolution limit to 2560 × 1440. Auto and mobile use up to 1920 × 1080.
+
+Takram Three-Geospatial converts the route coordinates to WGS84 positions. Three-Atmosphere computes solar direction, sunlight transmittance and diffuse sky illumination for a compressed September 1997 race day. The game keeps its own cloud, weather and night shaders. No map service or external light textures are needed at runtime.
+
+To rebuild the checked-in engine use Node 22, `npm ci` and `npm run build`. The bundle includes the atmospheric lookup tables. See [engine notices](vendor/ENGINE-LICENSES.txt) and [additional notices](vendor/gt-engine.js.LEGAL.txt).
+
+[Blosm and MeshLab build instructions](tools/terrain-pipeline/README.md) describe the offline export from mapped polygons to `assets/terrain-pipeline/blocks.js`. MeshLab processing runs through PyMeshLab. Keep the roof export synchronized with `vendor/street-data.js`. The game places roofs on visible secondary buildings, using generated façade details and estimated heights where necessary.
+
+`python tools/bake-terrain.py` refreshes the offline elevation atlas in `vendor/terrain.js`. Terrain data is derived from USGS SRTM and GMTED2010 with NOAA ETOPO1 via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). The renderer compresses distant relief to fit the camera and uses road-relative slopes nearby.
+
 ## Reference photography
 
 Studio reference photographs are by **PakWheels.com**, used here for a non-commercial fan tribute and credited in the showroom card. They remain the property of their respective owners. Cars for which no clean reference was available use the in-engine 3D model.
 
+## Street data
+
+The six circuits use OpenStreetMap routes sampled through OSRM and elevations from Open-Meteo. The game smooths turns, limits steep grades, moves starting grids to straighter sections and resamples every 2.4 metres. Lap times and ghosts for this geometry use separate save keys. Earlier records remain in the save.
+
+Crossings use selected road intersections from Overpass, with simplified angles, signals and race barriers. The second row of buildings uses mapped footprints where there is space. Where heights are missing the game estimates floor counts. Near façades, signs, trees, landmarks, zone names and waterfronts are art directed. Coverage varies widely, especially in Quetta and Murree.
+
+The generated files load offline. To refresh from the existing route samples, run `node tools/build-routes.cjs`, then `python tools/fetch-streets.py` and `node tools/build-streets.cjs`. The fetcher caches public Overpass responses in the system temporary directory under `gt97-osm`. The last command accepts a cache directory as its first argument.
+
+## Checks
+
+`npm test` checks orbital lighting, terrain at both detail levels, rooftop geometry, district scenery, route continuity, vehicle models and race state. Set the environment variable `GT_WEBGL1=1` to run the model and district checks on the compatibility engine.
+
+Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics recovery. Run `node tests/models.cjs` to decode the roster and verify dimensions, ground contact and wheel pivots. Run `node tests/routes.cjs` for every segment, grid, lap seam and city geometry batch across all six routes.
+
 ## Credits
+
+- [Car model sources and licensing](assets/models/README.txt)
+- Routes, building outlines, cross streets and the Karachi skyline are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM, Overpass and OpenCities. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
 
 - **Game engine, physics, AI, race flow, 3D car art, scenery and effects** — Lead
 - **Interface, showroom, typography and responsive shell** — UI
 - **Synthesised audio and city radio** — Audio
 - **Car roster, stage data and copy** — Content
 
-Fan-made tribute. Not affiliated with Electronic Arts or any car manufacturer. No external assets or networks are required at runtime.
+Independent fan project. No affiliation with Electronic Arts or any vehicle manufacturer.

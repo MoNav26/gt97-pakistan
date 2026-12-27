@@ -161,7 +161,8 @@
       c.beginPath(); c.arc(dx, 211, 3, 0, Math.PI * 2); c.fill();
     }
     TRUCK_ART_TEX = markOwned(new window.THREE.CanvasTexture(cv));
-    if (window.THREE.sRGBEncoding !== undefined) TRUCK_ART_TEX.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in TRUCK_ART_TEX) TRUCK_ART_TEX.colorSpace = window.THREE.SRGBColorSpace;
+    else TRUCK_ART_TEX.encoding = window.THREE.sRGBEncoding;
     return TRUCK_ART_TEX;
   }
 
@@ -252,7 +253,8 @@
     c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText(txt, 185, 58);
     c.fillStyle = '#13171d'; c.fillText(txt, 184, 56);
     const tex = markOwned(new window.THREE.CanvasTexture(cv));
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex.anisotropy = 4;
     PLATE_CACHE.set(key, tex);
     return tex;
@@ -1297,6 +1299,7 @@
   const MODEL_VERSIONS = new Map();
   const PENDING_LOADS = new Map();
   const TRIED_LOADS = new Set();
+  const retryAfter = new Map();
   let SHARED_GLTF_LOADER = null;
 
   function getModelVersion(carId) {
@@ -1388,6 +1391,7 @@
     if (EXTERNAL_MODELS.has(k)) return Promise.resolve(EXTERNAL_MODELS.get(k));
     if (PENDING_LOADS.has(k)) return PENDING_LOADS.get(k);
     if (window.location && window.location.protocol === 'file:') return Promise.resolve(null);
+    if (!url && (retryAfter.get(k) || 0) > Date.now()) return Promise.resolve(null);
     const loader = getGLTFLoader();
     if (!loader) return Promise.resolve(null);
     TRIED_LOADS.add(k);
@@ -1416,8 +1420,66 @@
         resolve(null);
       }
     });
+    p.then(scene => {
+      PENDING_LOADS.delete(k);
+      if (scene) retryAfter.delete(k);
+      else {
+        TRIED_LOADS.delete(k);
+        retryAfter.set(k, Date.now() + 15000);
+      }
+    });
     PENDING_LOADS.set(k, p);
     return p;
+  }
+
+  // Measurements in metres at the roster length. These GLBs batch the
+  // wheels by material, sometimes in the same primitive as the wings or sills.
+  // Radius and half-width include clearance for the original baked steering.
+  const wheelEnvelopes = {
+    fx:      {length:3.30, x:.575, y:.247, front:1.083, rear:-1.058, radius:.255, halfWidth:.110},
+    mehran:  {length:3.30, x:.625, y:.262, front:1.136, rear:-1.144, radius:.277, halfWidth:.153, yaw:-.262},
+    swift:   {length:3.75, x:.640, y:.303, front:1.099, rear:-1.319, radius:.320, halfWidth:.238, yaw:.4363},
+    civic95: {length:4.40, x:.709, y:.325, front:1.296, rear:-1.471, radius:.342, halfWidth:.125},
+    accord:  {length:4.32, x:.824, y:.280, front:1.290, rear:-1.120, radius:.319, rearRadius:.295, halfWidth:.150}
+  };
+
+  // Assign entire connected islands, never cut triangles out of the body.
+  // Zero is the body, 1..4 identify the four corners. Work on private arrays
+  // so cars built from the same cached GLB keep independent wheel transforms.
+  function wheelIslands(mesh, profile, length) {
+    const THREE = window.THREE;
+    const g=mesh.geometry, pos=g.attributes.position, idx=g.index?.array;
+    const parent=new Uint32Array(pos.count);
+    const tag=new Uint8Array(pos.count);
+    const v=new THREE.Vector3();
+    const scale=profile.length/length;
+    let hits=0;
+    for(let i=0;i<pos.count;i++){
+      parent[i]=i;
+      v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).multiplyScalar(scale);
+      if(Math.abs(Math.abs(v.x)-profile.x)>profile.halfWidth) continue;
+      const front=v.z>0;
+      const dz=v.z-(front?profile.front:profile.rear);
+      const radius=front?profile.radius:(profile.rearRadius||profile.radius);
+      if(dz*dz+(v.y-profile.y)**2>radius*radius) continue;
+      tag[i]=1+(v.x>0?1:0)+(front?2:0);
+      hits++;
+    }
+    if(!hits) return null;
+    function find(i){
+      while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}
+      return i;
+    }
+    for(let i=0;i<(idx?idx.length:pos.count);i+=3){
+      const a=find(idx?idx[i]:i);
+      for(let j=1;j<3;j++){
+        const b=find(idx?idx[i+j]:i+j);
+        if(tag[a]!==tag[b]) tag[a]=0;
+        parent[b]=a;
+      }
+    }
+    for(let i=0;i<pos.count;i++) tag[i]=tag[find(i)];
+    return tag;
   }
 
   function normalizeExternalCar(rawScene, car, colorHex, opts) {
@@ -1528,7 +1590,8 @@
 
     // Strip stray low-vertex studio floors, cages, or backdrop planes on legacy
     // third-party GLBs so bounding-box normalization fits the actual vehicle.
-    if (!isBespokeGLB) {
+    // The Lancer has low-poly bumper, glass and spoiler panels, no studio props.
+    if (!isBespokeGLB && carIdStr !== 'lancer03') {
       inner.updateMatrixWorld(true);
       const meshStats = [];
       const tmpSize = new THREE.Vector3();
@@ -1577,6 +1640,25 @@
     box.getSize(size);
     inner.position.set(-center.x, -box.min.y, -center.z);
     inner.updateMatrixWorld(true);
+
+    // This export has two complete brake calipers at the origin, below the
+    // tyres. Seat them inside the rims, fixed to the chassis, then re-ground.
+    if(carIdStr==='lancer03'){
+      const k=targetL/4.48;
+      inner.traverse(o=>{
+        if(!o.isMesh || !/Calliper/.test(o.name)) return;
+        const c=new THREE.Box3().setFromObject(o,true).getCenter(new THREE.Vector3());
+        if(Math.abs(c.x)>.15*k || Math.abs(c.z)>.3*k) return;
+        const offset=new THREE.Matrix4().makeTranslation(.728*k,.309*k,(c.z>0?1.309:-1.26)*k);
+        o.matrixAutoUpdate=false;
+        o.matrix.copy(o.parent.matrixWorld).invert().multiply(offset).multiply(o.matrixWorld);
+      });
+      inner.updateMatrixWorld(true);
+      box.setFromObject(inner,true);
+      inner.position.y-=box.min.y;
+      box.getSize(size);
+      inner.updateMatrixWorld(true);
+    }
 
     // Upgrade ALL existing window/glass meshes across international naming conventions
     // strictly matching MATERIAL NAMES (never mesh names, which corrupted body/cabin/trim!).
@@ -1655,43 +1737,140 @@
     // Glass meshes embedded in the artist GLBs are upgraded above.
     // Do not inject floating box-glass slabs over photo-mapped cars.
 
-    // Collect wheel meshes if named (and strictly centered on their pivot), and enable shadows on opaque meshes
-    const wheels = [];
-    const seenW = new Set();
-    const wheelCandidates = [];
-    inner.traverse((o) => {
-      if (o.isMesh) {
-        const isTrans = !!(o.material && o.material.transparent);
-        o.castShadow = !isTrans;
-        o.receiveShadow = !isTrans;
-      }
-      if (o.name && /wheel|tire|rim/i.test(o.name)) {
-        // Prefer a named parent group so the race wheel-spin transform moves a
-        // complete wheel assembly, not an individual tyre sub-mesh.
-        let wheelRoot = o;
-        while (wheelRoot.parent && wheelRoot.parent !== inner && /wheel|tire|rim/i.test(wheelRoot.parent.name || '')) wheelRoot = wheelRoot.parent;
-        if (!seenW.has(wheelRoot)) {
-          seenW.add(wheelRoot);
-          wheelCandidates.push(wheelRoot);
+    // Locate four tyre-sized circles at road level. Imported cars can have baked
+    // transforms, anonymous meshes, or dozens of parts for a single alloy wheel.
+    // Some exports pack several disconnected wheels into a single mesh.
+    // Separate only parts that never cross the centre planes of the car.
+    const splitIds = ['alto2000','audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
+    const profile=wheelEnvelopes[carIdStr];
+    const packed=new Map();
+    if (profile || splitIds.includes(carIdStr)) {
+      const joined = [];
+      inner.traverse(o => {
+        if (!o.isMesh || o.children.length || o.isSkinnedMesh || Array.isArray(o.material)) return;
+        const g = o.geometry, pos = g.attributes.position;
+        const bounds = new THREE.Box3().setFromObject(o,true);
+        if (!profile && (bounds.max.y > 1.04 || bounds.min.y > .32 ||
+            !(bounds.min.x < 0 && bounds.max.x > 0 || bounds.min.z < 0 && bounds.max.z > 0))) return;
+        const tags=profile && wheelIslands(o,profile,targetL);
+        if(profile && !tags) return;
+        const groups = new Map(), v = new THREE.Vector3();
+        for (let i=0; i<pos.count; i++) {
+          v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+          if (!profile && (Math.abs(v.x)<size.x*.19 || Math.abs(v.z)<targetL*.12)) return;
+          const quadrant = tags ? tags[i] : (v.x>0?1:0) + (v.z>0?2:0);
+          if (!groups.has(quadrant)) groups.set(quadrant,{ids:[],indices:[],box:new THREE.Box3()});
+          const part=groups.get(quadrant);
+          part.ids.push(i);
+          part.box.expandByPoint(v);
         }
+        if (groups.size < 2) {
+          if(tags && tags[0]) packed.set(o,tags[0]);
+          return;
+        }
+        const owners = [], local = [];
+        for (const part of groups.values()) {
+          const dim=part.box.getSize(v);
+          if (!profile && (dim.x > size.x*.26 || Math.abs(dim.y-dim.z)>.09)) return;
+          part.ids.forEach((id,i)=>{owners[id]=part;local[id]=i;});
+        }
+        const idx=g.index?.array;
+        for(let i=0;i<(idx?idx.length:pos.count);i+=3){
+          const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2;
+          if(owners[a]!==owners[b] || owners[b]!==owners[c]) return;
+          owners[a].indices.push(local[a],local[b],local[c]);
+        }
+        joined.push({o,groups});
+      });
+      for(const {o,groups} of joined){
+        for(const [key,part] of groups){
+          const geo=new THREE.BufferGeometry();
+          for(const [key,att] of Object.entries(o.geometry.attributes)){
+            const raw=att.array, step=att.itemSize;
+            const arr=new raw.constructor(part.ids.length*step);
+            const stride=att.isInterleavedBufferAttribute?att.data.stride:step;
+            part.ids.forEach((id,i)=>{
+              const offset=id*stride+(att.offset||0);
+              for(let k=0;k<step;k++)arr[i*step+k]=raw[offset+k];
+            });
+            geo.setAttribute(key,new THREE.BufferAttribute(arr,step,att.normalized));
+          }
+          geo.setIndex(part.indices);
+          const piece=o.clone(false);
+          piece.geometry=geo;
+          o.parent.add(piece);
+          if(profile && key) packed.set(piece,key);
+        }
+        o.parent.remove(o);
       }
+      if(joined.length) inner.updateMatrixWorld(true);
+    }
+    const wheels = [], tyres = new Map(), parts = [];
+    const assembled = new Map();
+    inner.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = !o.material?.transparent;
+      if (o.isSkinnedMesh || o.children.length || !o.geometry.attributes.position) return;
+      const bounds = new THREE.Box3().setFromObject(o, true);
+      const c = bounds.getCenter(new THREE.Vector3());
+      const d = bounds.getSize(new THREE.Vector3());
+      if(profile || carIdStr==='lancer03'){
+        const key=profile ? packed.get(o) :
+          (/^mWheel|_Wheel1A_/.test(o.name) ? 1+(c.x>0?1:0)+(c.z>0?2:0) : 0);
+        if(!key) return;
+        if(!assembled.has(key)) assembled.set(key,new THREE.Box3());
+        assembled.get(key).union(bounds);
+        parts.push({o,key});
+        return;
+      }
+      if (Math.abs(c.x) < size.x*.23 || Math.abs(c.z) < targetL*.16 ||
+          c.y > .62 || d.x > size.x*.26 || d.y > 1.12 || d.z > 1.12) return;
+      const key = (c.x > 0 ? 'L' : 'R') + (c.z > 0 ? 'F' : 'B');
+      const part = {o,c,d,key};
+      parts.push(part);
+      if (Math.abs(bounds.min.y) > .09 || d.y < .38 || Math.abs(d.y-d.z) > .075 ||
+          d.x < .07 || d.x > d.y*.75) return;
+      if (!tyres.has(key) || tyres.get(key).d.y < d.y) tyres.set(key,part);
     });
-    const wPos = new THREE.Vector3();
-    const wCenter = new THREE.Vector3();
-    const wQuat = new THREE.Quaternion();
-    for (const wr of wheelCandidates) {
-      const wb = new THREE.Box3().setFromObject(wr);
-      wb.getCenter(wCenter);
-      wr.getWorldPosition(wPos);
-      // Only spin wheels whose own local rest pose AND ancestor chain are
-      // identity-aligned with the car root (+X axle), otherwise assigning
-      // wg.rotation.x in three-race.js overwrites baked glTF rotations and
-      // splays wheels sideways (e.g. Mehran rear wheels).
-      wr.getWorldQuaternion(wQuat);
-      const isIdentityWorld = Math.abs(wQuat.x) < 0.05 && Math.abs(wQuat.y) < 0.05 && Math.abs(wQuat.z) < 0.05;
-      const isIdentityLocal = Math.abs(wr.rotation.x) < 0.05 && Math.abs(wr.rotation.y) < 0.05 && Math.abs(wr.rotation.z) < 0.05;
-      const innerAligned = Math.abs(inner.rotation.x) < 0.05 && Math.abs(inner.rotation.y) < 0.05 && Math.abs(inner.rotation.z) < 0.05;
-      if (innerAligned && isIdentityWorld && isIdentityLocal && wPos.distanceTo(wCenter) <= 0.08 && carIdStr !== 'accord03') wheels.push(wr);
+    for(const [key,bounds] of assembled){
+      const c=bounds.getCenter(new THREE.Vector3()), d=bounds.getSize(new THREE.Vector3());
+      if(d.y>targetL*.10 && Math.abs(bounds.min.y)<.05) tyres.set(key,{key,c,d});
+    }
+    // Re-parent only complete sets. Leave fused body/wheel meshes intact.
+    if (tyres.size === 4) {
+      const axles = new THREE.Group();
+      axles.matrixAutoUpdate = false;
+      axles.matrix.copy(inner.matrixWorld).invert();
+      inner.add(axles);
+      for (const {key,c,d} of tyres.values()) {
+        const pivot = new THREE.Group();
+        pivot.position.copy(c);
+        pivot.rotation.order = 'YXZ';
+        pivot.userData.front = c.z > 0;
+        pivot.userData.radius = d.y*.5;
+        axles.add(pivot);
+        for (const part of parts) {
+          if (part.key !== key) continue;
+          if (part.c && (Math.abs(part.c.x-c.x) > .24 ||
+              Math.hypot(part.c.y-c.y,part.c.z-c.z) > .043 ||
+              part.d.y > d.y+.025 || part.d.z > d.z+.025)) continue;
+          const node = part.o;
+          node.matrixAutoUpdate = false;
+          node.matrix.makeTranslation(-c.x,-c.y,-c.z).multiply(node.matrixWorld);
+          // Undo the artist's steering pose before applying live spin and yaw.
+          if(profile?.yaw && c.z>0) node.matrix.premultiply(new THREE.Matrix4().makeRotationY(-profile.yaw));
+          pivot.add(node);
+        }
+        wheels.push(pivot);
+      }
+      inner.updateMatrixWorld(true);
+      // Straightening the front tyres changes the widest point of the car.
+      if(profile?.yaw){
+        box.setFromObject(inner,true);
+        inner.position.x-=box.getCenter(center).x;
+        box.getSize(size);
+        inner.updateMatrixWorld(true);
+      }
     }
 
     // Bind native lamp materials directly for bespoke GLBs AND artist GLBs with
@@ -1789,7 +1968,7 @@
       headMats,
       headCones,
       wheels,
-      wheelR: Math.max(0.22, targetH * 0.22),
+      wheelR: wheels[0]?.userData.radius || Math.max(0.22, targetH * 0.22),
       exhaustLocal: [targetW * 0.30, 0.35, -targetL / 2 - 0.16],
       width: size.x || targetW,
       len: targetL,
@@ -1799,23 +1978,7 @@
     return root;
   }
 
-  function makePendingCarPlaceholder(car) {
-    const g = new window.THREE.Group();
-    const dims = (car && car.dims) || [4.1, 1.66, 1.38];
-    g.userData = {
-      isPendingGLB: true,
-      brakeMats: [],
-      headMats: [],
-      headCones: [],
-      wheels: [],
-      wheelR: Math.max(0.22, dims[2] * 0.22),
-      exhaustLocal: [dims[1] * 0.30, 0.35, -dims[0] / 2 - 0.16],
-      width: dims[1],
-      len: dims[0],
-      hgt: dims[2]
-    };
-    return g;
-  }
+
   function preloadCars(ids) {
     if (!Array.isArray(ids)) return Promise.resolve([]);
     const unique = [...new Set(ids.filter(Boolean).map(String))];
@@ -1830,8 +1993,8 @@
     if (id && GLB_MANIFEST.has(id) && !TRIED_LOADS.has(id)) {
       loadExternalModel(id);
     }
-    // Never fall back to the legacy boxy procedural car under/before real GLBs!
-    return makePendingCarPlaceholder(car);
+    // Keep cars visible and collidable even when the browser cannot read a GLB.
+    return buildCar(car, colorHex, opts);
   }
 
   const PAINTABLE_IDS = new Set([
@@ -1846,6 +2009,7 @@
     registerExternalModel,
     loadExternalModel,
     preloadCars,
+    isLoading: id => PENDING_LOADS.has(String(id)),
     getModelVersion,
     hasExternalModel: (id) => EXTERNAL_MODELS.has(String(id || '')),
     isPaintable: (id) => PAINTABLE_IDS.has(String(id || '')),

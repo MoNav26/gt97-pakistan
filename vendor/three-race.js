@@ -194,12 +194,14 @@
     if (!obj) return;
     obj.traverse(child => {
       const geoShared = child.geometry && (child.geometry._nfsShared || (child.geometry.userData && child.geometry.userData._nfsShared));
+      if (child.isInstancedMesh) child.dispose();
       if (child.geometry && !geoShared) child.geometry.dispose();
       if (child.material) {
         const list = Array.isArray(child.material) ? child.material : [child.material];
         for (const m of list) {
           const matShared = m && (m._nfsShared || (m.userData && m.userData._nfsShared));
           if (!m || matShared) continue;
+          if (m.emissiveMap?._nfsOwned && !m.emissiveMap._nfsShared) m.emissiveMap.dispose();
           if (m.map && m.map._nfsOwned && !(m.map.userData && m.map.userData._nfsShared)) m.map.dispose();
           if (m.roughnessMap && m.roughnessMap._nfsOwned && !(m.roughnessMap.userData && m.roughnessMap.userData._nfsShared)) m.roughnessMap.dispose();
           m.dispose();
@@ -339,7 +341,8 @@
       c.fillRect(28, sy + 11, 52, 4);
     }
     const tex = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex.wrapS = window.THREE.RepeatWrapping;
     tex.wrapT = window.THREE.RepeatWrapping;
     tex.anisotropy = PERF.tier === 'low' ? 1 : PERF.tier === 'med' ? 2 : 8;
@@ -366,7 +369,8 @@
       c.fillRect(gx, gy, 2, 2);
     }
     const tex = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex.wrapS = window.THREE.ClampToEdgeWrapping;
     tex.wrapT = window.THREE.RepeatWrapping;
     tex.anisotropy = PERF.tier === 'low' ? 1 : 2;
@@ -602,7 +606,8 @@
     }
 
     const tex = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex.wrapS = window.THREE.RepeatWrapping;
     tex.wrapT = window.THREE.RepeatWrapping;
     tex.repeat.set(96, 96);
@@ -673,7 +678,8 @@
     c.fillStyle = '#0e6b40'; c.font = 'bold 30px sans-serif';
     c.fillText(sub || 'PAKISTAN ZINDABAD', 256, 186, 450);
     const tex = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex.anisotropy = 8;
     S.billboardCache.set(key, tex);
     return tex;
@@ -711,7 +717,8 @@
     c.fillStyle = 'rgba(255,255,255,0.03)';
     for (let y = 0; y < 200; y += 4) c.fillRect(0, y, 320, 1);
     const tex = new window.THREE.CanvasTexture(cv);
-    if (window.THREE.sRGBEncoding !== undefined) tex.encoding = window.THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
+    else tex.encoding = window.THREE.sRGBEncoding;
     tex._nfsOwned = true;
     return tex;
   }
@@ -982,7 +989,25 @@
     return buildPropMesh(kind, seed);
   }
 
-  function clearStageMaps() {
+  // Release scenery left behind, retaining a buffer for the chase camera and lap seam.
+  function trimScenery(base, count) {
+    for (const map of [S.wsLampMap,S.wsPropMap,S.wsBackdropMap]) {
+      for (const [ws, pair] of map) {
+        const delta = (ws - base + count) % count;
+        if (delta <= LOOK_AHEAD + 24 || delta >= count - 40) continue;
+        const objects = pair.obj ? [pair.obj] : [pair.left,pair.right];
+        if (objects.some(obj => obj && S.flyingProps.some(fp => fp.obj === obj))) continue;
+        for (const obj of objects) {
+          if (!obj) continue;
+          S.scene.remove(obj);
+          disposeObj(obj);
+        }
+        map.delete(ws);
+      }
+    }
+  }
+
+  function clearStageMaps(keepLandmarks = false) {
     for (const pair of S.wsPropMap.values()) {
       if (pair.left) { S.scene.remove(pair.left); disposeObj(pair.left); }
       if (pair.right) { S.scene.remove(pair.right); disposeObj(pair.right); }
@@ -1002,6 +1027,7 @@
     }
     S.wsBackdropMap.clear();
     S.visibleBackdrops.length = 0;
+    if (keepLandmarks) return;
     S.smashedSet.clear();
     for (const fp of S.flyingProps) { if (fp.obj && fp.obj.parent) fp.obj.parent.remove(fp.obj); }
     S.flyingProps.length = 0;
@@ -1009,6 +1035,7 @@
     S.nightEmissiveMats.clear();
     if (S.chevronMat) S.nightEmissiveMats.add(S.chevronMat);
     if (S.delinCapMat) S.nightEmissiveMats.add(S.delinCapMat);
+    if (S.cityRing) S.nightEmissiveMats.add(S.cityRing.material);
 
     for (const lm of S.landmarkPool) {
       if (lm.obj) { S.scene.remove(lm.obj); disposeObj(lm.obj); }
@@ -1116,6 +1143,22 @@
     high: { dprCap: 2.0,  ahead: 1.0,  lampSkip: false, propStep: 6, backdropStep: 12, skyDetail: 64, fogMul: 1.0, aa: true }
   };
   function applyTier(t) {
+    if (PERF.tier !== t && S.ok) {
+      // A tier change can leave the same DPR, but still requires new targets.
+      S.lastDpr = 0;
+      const enabled = t !== 'low';
+      if (S.renderer.shadowMap) S.renderer.shadowMap.enabled = enabled;
+      if (S.sun.shadow) {
+        const shadow = S.sun.shadow;
+        const size = t === 'high' ? 2048 : 1024;
+        S.sun.castShadow = enabled;
+        if (shadow.map && (!enabled || shadow.mapSize.x !== size)) {
+          shadow.map.dispose();
+          shadow.map = null;
+        }
+        shadow.mapSize.set(size,size);
+      }
+    }
     PERF.tier = t;
     const c = TIER_CFG[t];
     PERF.dprCap = c.dprCap; PERF.ahead = c.ahead; PERF.lampSkip = c.lampSkip;
@@ -1141,21 +1184,23 @@
     } catch (e) { /* ignore */ }
     return score <= 1 ? 'low' : score <= 3 ? 'med' : 'high';
   }
-  function fit1080Dpr(w, h) {
+  function resolutionLimit(w, h) {
     const cw = Math.max(1, w || window.innerWidth || 1280);
     const ch = Math.max(1, h || window.innerHeight || 720);
-    const maxW = ch > cw ? 1080 : 1920;
-    const maxH = ch > cw ? 1920 : 1080;
+    const high = PERF.manualHigh && !S.isMob;
+    const long = high ? 2560 : 1920, short = high ? 1440 : 1080;
+    const maxW = ch > cw ? short : long;
+    const maxH = ch > cw ? long : short;
     return Math.min(maxW / cw, maxH / ch);
   }
   function effectiveDpr(w, h) {
     const dev = window.devicePixelRatio || 1;
-    const max1080 = fit1080Dpr(w, h);
+    const limit = resolutionLimit(w, h);
     const mobCap = S.isMob ? Math.min(1.5, PERF.dprCap) : PERF.dprCap;
-    // Desktop high tier targets crisp 1080p even on 720p/900p screens, while strictly capping 1440p/4K at 1080p.
-    const want = (!S.isMob && PERF.tier === 'high') ? max1080 : Math.min(dev, mobCap);
-    const base = Math.min(want, max1080, mobCap);
-    const scaled = Math.min(max1080, Math.max(0.33, base * PERF.resScale));
+    // Supersample smaller desktop views within the current quality budget.
+    const want = (!S.isMob && PERF.tier === 'high') ? limit : Math.min(dev, mobCap);
+    const base = Math.min(want, limit, mobCap);
+    const scaled = Math.min(limit, Math.max(0.33, base * PERF.resScale));
     return Math.floor(scaled * 1000) / 1000;
   }
   // Rolling frame-time average with hysteresis; never changes faster than every 2.5s.
@@ -1299,6 +1344,7 @@
 
   function teardownForRestore() {
     window.StreetLife?.dispose();
+    if (S.scene) window.GTTerrain?.dispose(S.scene);
     disposeEnvDetails();
     try { if (S.postFx) S.postFx.dispose(); } catch (e) { /* ignore */ }
     try { if (S.envTex) S.envTex.dispose(); } catch (e) { /* ignore */ }
@@ -1328,7 +1374,13 @@
   function ensureInit() {
     if (S.ok) return true;
     if (S.lost) return false;
-    if (!PERF.detected) { PERF.detected = true; applyTier(detectTier()); }
+    if (!PERF.detected) {
+      PERF.detected = true;
+      const choice = window.NFSPlatform?.get?.('quality');
+      PERF.manualHigh = choice === 'high';
+      PERF.autoTier = detectTier();
+      applyTier(['low','med','high'].includes(choice) ? choice : PERF.autoTier);
+    }
     if (!isSupported()) return false;
     const THREE = window.THREE;
 
@@ -1368,12 +1420,13 @@
       S.isMob = isMob;
       const dpr = effectiveDpr();
       renderer.setPixelRatio(dpr);
-      renderer.outputEncoding = THREE.sRGBEncoding;
+      if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+      else renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.05;
-      if (PERF.tier !== 'low' && renderer.shadowMap) {
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (renderer.shadowMap) {
+        renderer.shadowMap.enabled = PERF.tier !== 'low';
+        renderer.shadowMap.type = THREE.PCFShadowMap;
       }
 
       const scene = new THREE.Scene();
@@ -1383,9 +1436,9 @@
       scene.add(hemi);
       const sun = new THREE.DirectionalLight(0xfff0d2, 2.35);
       sun.position.set(28, 42, 36);
-      if (PERF.tier !== 'low' && sun.shadow && sun.shadow.camera) {
-        const sm = PERF.tier === 'high' ? 2048 : 512;
-        sun.castShadow = true;
+      if (sun.shadow && sun.shadow.camera) {
+        const sm = PERF.tier === 'high' ? 2048 : 1024;
+        sun.castShadow = PERF.tier !== 'low';
         sun.shadow.mapSize.set(sm, sm);
         sun.shadow.camera.left = -28; sun.shadow.camera.right = 28;
         sun.shadow.camera.top = 28; sun.shadow.camera.bottom = -28;
@@ -1491,12 +1544,12 @@
       S.potholeGeo = new THREE.CircleGeometry(1, 10);
       S.potholeGeo.rotateX(-Math.PI / 2);
       S.potholeGeo.userData._nfsShared = true;
-      S.potholeRimGeo = new THREE.RingGeometry(0.82, 1.32, 10);
+      S.potholeRimGeo = new THREE.RingGeometry(0.86, 1.14, 14);
       S.potholeRimGeo.rotateX(-Math.PI / 2);
       S.potholeRimGeo.userData._nfsShared = true;
-      S.potholeDryMat = new THREE.MeshLambertMaterial({ color: 0x090a0d, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      S.potholeDryMat = new THREE.MeshLambertMaterial({ color: 0x252526, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       S.potholeMudMat = new THREE.MeshStandardMaterial({ color: 0x1d1711, roughness: 0.12, metalness: 0.45, emissive: 0x1c2836, emissiveIntensity: 0.18, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      S.potholeRimMat = new THREE.MeshLambertMaterial({ color: 0xbfb298, emissive: 0x3b3326, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      S.potholeRimMat = new THREE.MeshLambertMaterial({ color: 0x56504a, emissive: 0x15130e, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       S.potholeDryMat.userData._nfsShared = true; S.potholeMudMat.userData._nfsShared = true; S.potholeRimMat.userData._nfsShared = true;
 
       // Pooled 3D outside-corner reflective chevron signboards
@@ -1828,7 +1881,12 @@
     S.stageKey = key;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
-      try { window.NFSEnvModels.preload(key); } catch (e) {}
+      // Refresh once after the stage pack resolves, including return visits to cached cities.
+      S.envModelVer = -1;
+      S.envReady = false;
+      window.NFSEnvModels.preload(key).then(() => {
+        if (S.stageKey === key) S.envReady = true;
+      }).catch(() => { if (S.stageKey === key) S.envReady = true; });
     }
     S.camX = 0; S.camLookX = 0; S.camRoll = 0; S.skyYaw = 0;
     S.lastPz = null; S.totalZ = 0;
@@ -1871,7 +1929,8 @@
     S.groundMesh.material.map = makeGroundTexture(stage);
     S.groundMesh.material.needsUpdate = true;
     S.sun.color.set(p.sun || '#ffe0ad');
-    S.sun.intensity = isRain ? 1.05 : 2.15;
+    S.renderer.toneMappingExposure = ['islamabad','quetta','peshawar'].includes(stage.id) ? .84 : 1.0;
+    S.sun.intensity = isRain ? 1.05 : 1.72;
     S.hemi.intensity = isRain ? 0.50 : 0.52;
     const isKarachiShowcase = stage && stage.id === 'karachi';
     if (window.NFSThreeShaders && window.NFSThreeShaders.makeRoadPBR) {
@@ -1880,8 +1939,8 @@
       S.roadMat.normalMap = pbr.normalMap;
       S.roadMat.normalScale.setScalar(isRain ? 0.05 : isKarachiShowcase ? 0.055 : 0.07);
       S.roadMat.roughnessMap = pbr.roughnessMap;
-      S.roadMat.roughness = isRain ? 0.62 : isKarachiShowcase ? 0.46 : 0.88;
-      S.roadMat.metalness = isRain ? 0.38 : isKarachiShowcase ? 0.12 : 0.12;
+      S.roadMat.roughness = isRain ? 0.84 : 0.94;
+      S.roadMat.metalness = isRain ? 0.06 : 0.02;
       S.baseRoadNormalScale = isRain ? 0.05 : isKarachiShowcase ? 0.055 : 0.07;
     } else {
       S.roadMat.map = makeRoadTexture(isRain);
@@ -1925,7 +1984,7 @@
     S.dayNightCfg = {
       startPhase: ({ karachi: .72, lahore: .68 })[stage.id] ?? dn.startPhase ?? .15,
       endPhase: typeof dn.endPhase === 'number' ? dn.endPhase : 0.92,
-      baseSunInt: isRain ? 1.05 : 2.15,
+      baseSunInt: isRain ? 1.05 : 1.72,
       baseHemiInt: isRain ? 0.50 : 0.52
     };
     if (S.todColors) {
@@ -1944,6 +2003,71 @@
     S.lastNightFac = -1;
     const z0 = mod && mod.zones && mod.zones[0];
     S.currentZone = z0 ? { id: z0.id, name: z0.name, subtitle: z0.subtitle || '', accent: z0.accent || '' } : null;
+
+    if (S.cityRing) {
+      S.scene.remove(S.cityRing);
+      if (S.cityRing.material) { S.nightEmissiveMats.delete(S.cityRing.material); }
+      disposeObj(S.cityRing);
+      S.cityRing = null;
+    }
+    const skyRows = window.NFS_CITY_SKYLINES && stage && window.NFS_CITY_SKYLINES[stage.id];
+    if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
+      const THREE = window.THREE;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#2d3345'; cx.fillRect(0, 0, 64, 128);
+      const emCv = document.createElement('canvas'); emCv.width = 64; emCv.height = 128;
+      const ex = emCv.getContext('2d');
+      ex.fillStyle = '#000'; ex.fillRect(0, 0, 64, 128);
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 10; c++) {
+          const hash = Math.sin(r * 73.12 + c * 43.69) * 9876;
+          const light = hash - Math.floor(hash);
+          cx.fillStyle = light > .78 ? '#91795e' : '#171d2e';
+          cx.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
+          if (light > .78) {
+            ex.fillStyle = light > .92 ? '#fff8d6' : '#c48954';
+            ex.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
+          }
+        }
+      }
+      const fTex = new THREE.CanvasTexture(cv); fTex._nfsOwned = true;
+      const eTex = new THREE.CanvasTexture(emCv); eTex._nfsOwned = true;
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.translate(0, 0.5, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        map: fTex,
+        emissiveMap: eTex,
+        emissive: 0xffb854,
+        emissiveIntensity: 0.45,
+        roughness: 0.86,
+        metalness: 0.04,
+        fog: true
+      });
+      const inst = new THREE.InstancedMesh(geo, mat, skyRows.length);
+      const dummy = new THREE.Object3D();
+      const tint = new THREE.Color();
+      const swatches = [0xd4c7b0, 0xaab4c2, 0xcab096, 0x99a5b6];
+      for (let i = 0; i < skyRows.length; i++) {
+        const [bx, bz, bw, bd, bh, brot] = skyRows[i];
+        // Keep an open horizon over the water. Vary rooflines within the mapped blocks.
+        const shore = bx > 0 && bx > bz * .32;
+        const height = bh * (.48 + ((i * 37) % 43) / 74) * (shore ? .18 : 1);
+        dummy.position.set(bx * 1.15, -3.0, bz * 1.15);
+        dummy.rotation.set(0, brot, 0);
+        dummy.scale.set(bw * .83, height, bd * .83);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        tint.setHex(swatches[i % swatches.length]);
+        inst.setColorAt(i, tint);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.frustumCulled = false;
+      S.cityRing = inst;
+      S.nightEmissiveMats.add(mat);
+      S.scene.add(inst);
+    }
 
     if (S.gantryGroup) { S.scene.remove(S.gantryGroup); disposeObj(S.gantryGroup); }
     S.gantryGroup = optimizeProp(makeGantryMesh(stage, mod));
@@ -2016,6 +2140,7 @@
   }
 
   function sampleTrackPath(track, baseIdx, basePct) {
+    if (track.route) return window.GTRouteGeometry.sample(track.route, baseIdx, basePct, BUF, LOOK_BEHIND);
     const N = track.N;
     const { xs, ys, zs, yaws, pitches, fwdX, fwdY, fwdZ } = BUF;
     const seg0 = track.segments[baseIdx];
@@ -2103,6 +2228,7 @@
     const rbPos = S.rightBermGeo ? S.rightBermGeo.attributes.position.array : null;
     const lbUv = S.leftBermGeo ? S.leftBermGeo.attributes.uv.array : null;
     const rbUv = S.rightBermGeo ? S.rightBermGeo.attributes.uv.array : null;
+    const strips = lbPos && rbPos ? [rPos,lPos,rMPos,lbPos,rbPos] : [rPos,lPos,rMPos];
 
     for (let i = 0; i <= TOTAL_SEGS; i++) {
       const cx = xs[i], cy = ys[i], cz = zs[i];
@@ -2114,13 +2240,11 @@
       rUv[i * 4 + 0] = 0; rUv[i * 4 + 1] = v;
       rUv[i * 4 + 2] = 1; rUv[i * 4 + 3] = v;
 
-      // True slope normal along hill pitch so sunlight illuminates crests & valleys!
-      const a = Math.max(0, i - 1), b = Math.min(TOTAL_SEGS, i + 1);
-      const dy = ys[b] - ys[a], dz = Math.max(0.001, zs[b] - zs[a]);
-      const nl = Math.hypot(dy, dz);
-      const ny = dz / nl, nz = -dy / nl;
-      rNorm[i * 6 + 0] = 0; rNorm[i * 6 + 1] = ny; rNorm[i * 6 + 2] = nz;
-      rNorm[i * 6 + 3] = 0; rNorm[i * 6 + 4] = ny; rNorm[i * 6 + 5] = nz;
+      const sin = Math.sin(BUF.yaws[i]), cos = Math.cos(BUF.yaws[i]);
+      const ny = Math.cos(BUF.pitches[i]), nz = Math.sin(BUF.pitches[i]);
+      for (let j=i*6; j<=i*6+3; j+=3) {
+        rNorm[j]=sin*nz; rNorm[j+1]=ny; rNorm[j+2]=cos*nz;
+      }
 
       lPos[i * 6 + 0] = cx - ROAD_HALF_W - rumbleW; lPos[i * 6 + 1] = cy + 0.028; lPos[i * 6 + 2] = cz;
       lPos[i * 6 + 3] = cx - ROAD_HALF_W;           lPos[i * 6 + 4] = cy + 0.028; lPos[i * 6 + 5] = cz;
@@ -2144,6 +2268,14 @@
         lbUv[i * 4 + 2] = 0; lbUv[i * 4 + 3] = worldSeg * 0.25;
         rbUv[i * 4 + 0] = 0; rbUv[i * 4 + 1] = worldSeg * 0.25;
         rbUv[i * 4 + 2] = 1; rbUv[i * 4 + 3] = worldSeg * 0.25;
+      }
+      // Cross-sections must remain perpendicular through bends and reversals.
+      for (const strip of strips) {
+        for (let j=i*6; j<=i*6+3; j+=3) {
+          const lateral=strip[j]-cx;
+          strip[j]=cx+cos*lateral;
+          strip[j+2]=cz-sin*lateral;
+        }
       }
     }
     S.roadGeo.attributes.position.needsUpdate = true;
@@ -2422,9 +2554,17 @@
     if (document.hidden) { PERF.lastT = 0; return true; } // pause rendering while tab hidden
     if (window.NFSPlatform && typeof window.NFSPlatform.get === 'function') {
       const q = window.NFSPlatform.get('quality');
+      PERF.manualHigh = q === 'high';
       if (q === 'low' || q === 'med' || q === 'high') {
-        if (PERF.tier !== q) { applyTier(q); PERF.resScale = 1; }
+        if (PERF.tier !== q) applyTier(q);
+        PERF.resScale = 1;
+        PERF.manual = true;
       } else {
+        if (PERF.manual) {
+          applyTier(PERF.autoTier);
+          PERF.lastT = PERF.fti = PERF.ftn = PERF.floorStrikes = 0;
+          PERF.manual = false;
+        }
         perfFrame(performance.now());
       }
     } else {
@@ -2488,9 +2628,10 @@
     S.playerGroup.rotation.y = -(p.bodyYaw || 0) * 0.45 + pWreckSpin;
     // Outward body roll under centrifugal cornering force!
     S.playerGroup.rotation.z = -(p.lean || 0) * 0.52;
-    S.playerGroup.rotation.x = -(p.squat || 0) * 1.4;
+    const grade = BUF.pitches[LOOK_BEHIND] * (1-basePct) + BUF.pitches[LOOK_BEHIND+1] * basePct;
+    S.playerGroup.rotation.x = grade - (p.squat || 0) * 1.4;
     const bm = S.playerGroup.userData.brakeMats;
-    if (bm && bm[0]) bm[0].emissiveIntensity = braking ? 3.4 : 0.80;
+    if (bm) for (const lens of bm) lens.emissiveIntensity = braking ? 3.4 : 0.48;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
     S.playerGroup.visible = camMode !== 'hood' && !pBlink;
 
@@ -2498,17 +2639,35 @@
     const wr = S.playerGroup.userData.wheelR || 0.33;
     S.wheelSpin += ((p.speed || 0) / 3.6) * stepDt / Math.max(0.15, wr);
     if (S.playerGroup.userData.wheels) {
-      for (const wg of S.playerGroup.userData.wheels) wg.rotation.x = S.wheelSpin;
+      for (const wg of S.playerGroup.userData.wheels) {
+        wg.rotation.x = S.wheelSpin;
+        if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * (.38 - .19 * Math.min(1,p.speed/140));
+      }
     }
 
-    // dt-driven horizon parallax (smooth, never reveals a seam on full 360° sky cylinder!)
-    if (!paused) {
+    // Anchor the skyline to geographic north even across lap boundaries.
+    if (track.route) {
+      S.skyYaw = track.route.heading[baseIdx] + basePct * track.route.turn[baseIdx];
+    } else if (!paused) {
       const curCurve = track.segments[baseIdx].curve || 0;
       S.skyYaw = (S.skyYaw + curCurve * 0.075 * ((p.speed || 0) / 100) * stepDt) % (Math.PI * 2);
     }
     S.skyMesh.rotation.y = S.skyYaw + Math.PI;
+    if (S.cityRing) S.cityRing.rotation.y = S.skyYaw;
 
     const { xs, ys, zs, yaws, pitches } = BUF;
+    function place(obj, i, offset, height=0, t=0) {
+      const a = yaws[i] + (yaws[i+1]-yaws[i]) * t;
+      obj.position.set(xs[i]+(xs[i+1]-xs[i])*t + Math.cos(a)*offset,
+        ys[i]+(ys[i+1]-ys[i])*t + height,
+        zs[i]+(zs[i+1]-zs[i])*t - Math.sin(a)*offset);
+    }
+    function space(ws, offset, radius) {
+      const seg = track.segments[ws];
+      return !seg.junctionGap && (offset>0 ? seg.clearanceLeft : seg.clearanceRight) >= Math.abs(offset)+radius;
+    }
+    window.GTIntersections?.update(S.scene, track, BUF, LOOK_BEHIND, baseIdx);
+    window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
     const relDist = (zA, zB) => {
       let d = zA - zB;
       if (d > track.length / 2) d -= track.length;
@@ -2521,9 +2680,11 @@
       if (f < 0 || f >= TOTAL_SEGS) return null;
       const i = Math.floor(f), t = f - i;
       const at = a => a[i] + (a[i+1] - a[i]) * t;
-      return { x: at(xs) - lateral * ROAD_HALF_W, y: at(ys) + 0.14, z: at(zs), yaw: at(yaws) };
+      const yaw = at(yaws), off = -lateral * ROAD_HALF_W;
+      if (Math.abs(lateral)>1.1 && !space((baseIdx+i-LOOK_BEHIND+track.N)%track.N,off,.35)) return null;
+      return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
-    window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project);
+    window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     window.StreetLife?.update(window.THREE, S.scene, {
@@ -2588,7 +2749,38 @@
 
     // Streetlamps, zone-aware roadside props & landmarks aligned to road curve yaw!
     if (S.stageMod) {
-      if (S.lastTrackN && S.lastTrackN !== track.N) clearStageMaps();
+      if (S.lastTrackN && S.lastTrackN !== track.N) clearStageMaps(true);
+      if (S.trimBucket !== (baseIdx >> 4)) {
+        trimScenery(baseIdx, track.N);
+        S.trimBucket = baseIdx >> 4;
+      }
+      // Hot-swap newly loaded Blender 4.5.10 LTS hero landmarks, buildings & lamps once per stage load
+      if (S.envReady && window.NFSEnvModels && window.NFSEnvModels.getVersion) {
+        const curEnvVer = window.NFSEnvModels.getVersion(S.stageKey);
+        if (curEnvVer > 0 && curEnvVer !== S.envModelVer) {
+          S.envModelVer = curEnvVer;
+          for (const lm of S.landmarkPool) {
+            if (lm.obj && lm.obj.userData && lm.obj.userData._nfsEnvGLB) continue;
+            const glbLm = window.NFSEnvModels.getLandmark(S.stageKey, lm.id);
+            if (!glbLm) continue;
+            if (lm.obj) { S.scene.remove(lm.obj); disposeObj(lm.obj); }
+            glbLm.visible = false;
+            glbLm.userData.landmarkId = lm.id;
+            glbLm.userData._nfsEnvGLB = true;
+            // Register emissive windows/lanterns for day-to-night cycle glow
+            glbLm.traverse(ch => {
+              if (ch.isMesh && ch.userData && ch.userData.nightEmissive && ch.material) {
+                const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+                for (const m of mats) if (m && m.emissiveIntensity !== undefined) S.nightEmissiveMats.add(m);
+              }
+            });
+            S.scene.add(glbLm);
+            lm.obj = glbLm;
+          }
+          clearStageMaps(true);
+          S.lastNightFac = -1;
+        }
+      }
       S.lastTrackN = track.N;
 
       const curZ = getZoneForFrac(S.stageMod, baseIdx / Math.max(1, track.N));
@@ -2614,6 +2806,7 @@
         const ws = ((baseIdx + k) % track.N + track.N) % track.N;
         const pi = k + LOOK_BEHIND;
 
+        if (track.segments[ws].junctionGap) continue;
         if (ws !== 0 && ws % LAMP_STEP === 0 && !(PERF.lampSkip && ((ws / LAMP_STEP) | 0) % 2 === 1) && typeof S.stageMod.buildLamp === 'function') {
           let le = S.wsLampMap.get(ws);
           if (!le) {
@@ -2655,7 +2848,7 @@
               le.obj.visible = true;
               le.obj.userData._smashKey = 'LAMP_' + ws;
               le.obj.userData.kind = 'lamp';
-              le.obj.position.set(xs[pi] + le.side * (ROAD_HALF_W + 1.4), ys[pi], zs[pi]);
+              place(le.obj, pi, le.side * (ROAD_HALF_W + 1.4), 0, 0);
               le.obj.rotation.y = yaws[pi] + (le.side < 0 ? 0 : Math.PI);
               S.visibleLamps.push(le.obj);
             }
@@ -2667,7 +2860,9 @@
           if (!pe) {
             const z = getZoneForFrac(S.stageMod, ws / Math.max(1, track.N));
             const leftKind = pickZonePropKind(z, 'left', ws);
-            const rightKind = pickZonePropKind(z, 'right', ws);
+            const pickRight = pickZonePropKind(z, 'right', ws);
+            const rightKind = z?.id === 'hanna-lake' && /dhaba|shop|wall|compound|parked|billboard/i.test(pickRight)
+              ? (ws % 4 ? 'gazebo' : 'tree') : pickRight;
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
             const leftObj = buildModProp(S.stageMod, leftKind, ws * 2 + 1, z, -1, S.stageObj);
@@ -2686,8 +2881,9 @@
               S.scene.add(rightObj);
             }
             const lk = String(leftKind).toLowerCase(), rk = String(rightKind).toLowerCase();
-            const lYaw = leftSpan ? 0 : (lk.includes('dhaba') ? -Math.PI / 2 : 0);
-            const rYaw = rightSpan ? 0 : (rk.includes('dhaba') ? Math.PI / 2 : 0);
+            const shopFacing = S.stageObj.id==='quetta' ? Math.PI / 2 : -Math.PI / 2;
+            const lYaw = leftSpan ? 0 : (lk.includes('dhaba') ? shopFacing : 0);
+            const rYaw = rightSpan ? 0 : (rk.includes('dhaba') ? -shopFacing : 0);
             const rawLOff = leftSpan ? 0 : -propOffsetForKind(leftKind, ws);
             const rawROff = rightSpan ? 0 : propOffsetForKind(rightKind, ws + 3);
             pe = {
@@ -2704,24 +2900,24 @@
             };
             S.wsPropMap.set(ws, pe);
           }
-          if (pe.left) {
+          if (pe.left && space(ws, pe.leftOff, 3)) {
             if (S.smashedSet.has('PL_' + ws)) {
               pe.left.visible = false;
             } else {
               pe.left.visible = true;
               pe.left.userData._smashKey = 'PL_' + ws;
-              pe.left.position.set(xs[pi] + pe.leftOff, ys[pi], zs[pi]);
+              place(pe.left, pi, pe.leftOff, 0, 0);
               pe.left.rotation.y = yaws[pi] + pe.leftYaw;
               S.visibleProps.push(pe.left);
             }
           }
-          if (pe.right) {
+          if (pe.right && space(ws, pe.rightOff, 3)) {
             if (S.smashedSet.has('PR_' + ws)) {
               pe.right.visible = false;
             } else {
               pe.right.visible = true;
               pe.right.userData._smashKey = 'PR_' + ws;
-              pe.right.position.set(xs[pi] + pe.rightOff, ys[pi], zs[pi]);
+              place(pe.right, pi, pe.rightOff, 0, 0);
               pe.right.rotation.y = yaws[pi] + pe.rightYaw;
               S.visibleProps.push(pe.right);
             }
@@ -2745,8 +2941,9 @@
             rightBd.userData.backdrop = true;
             rightBd.visible = false;
             S.scene.add(rightBd);
-            const rawLOff = -(ROAD_HALF_W + 13.4 + ((ws * 5) % 4));
-            const rawROff = ROAD_HALF_W + 13.4 + (((ws + 3) * 5) % 4);
+            const rawLOff = -(ROAD_HALF_W + 18.8 + ((ws * 5) % 4));
+            const shoreline = ['clifton','dodarya','hanna-lake'].includes(z?.id);
+            const rawROff = shoreline ? (z.id==='hanna-lake'?16.8:19.1) : ROAD_HALF_W+18.8+(((ws+3)*5)%4);
             be = {
               left: leftBd,
               leftOff: ensureRoadClearance(leftBd, -1, rawLOff, 0),
@@ -2756,15 +2953,15 @@
             S.wsBackdropMap.set(ws, be);
           }
           const vista = S.landmarkPool.find(lm => Math.abs(lm.frac * track.N - ws) < 17);
-          if (be.left && !(vista && vista.offsetX < 0)) {
+          if (be.left && space(ws, be.leftOff, 12) && !(vista && vista.offsetX < 0)) {
             be.left.visible = true;
-            be.left.position.set(xs[pi] + be.leftOff, ys[pi], zs[pi]);
+            place(be.left, pi, be.leftOff, 0, 0);
             be.left.rotation.y = yaws[pi];
             S.visibleBackdrops.push(be.left);
           }
-          if (be.right && !(vista && vista.offsetX > 0)) {
+          if (be.right && space(ws, be.rightOff, 12) && !(vista && vista.offsetX > 0)) {
             be.right.visible = true;
-            be.right.position.set(xs[pi] + be.rightOff, ys[pi], zs[pi]);
+            place(be.right, pi, be.rightOff, 0, 0);
             be.right.rotation.y = yaws[pi];
             S.visibleBackdrops.push(be.right);
           }
@@ -2893,32 +3090,7 @@
         d.mesh.rotation.y += d.ry * smashDt;
       }
 
-      // Hot-swap newly loaded Blender 4.5.10 LTS hero landmarks, buildings & lamps once per stage load
-      if (window.NFSEnvModels && window.NFSEnvModels.getVersion) {
-        const curEnvVer = window.NFSEnvModels.getVersion(S.stageKey);
-        if (curEnvVer > 0 && curEnvVer !== S.envModelVer) {
-          S.envModelVer = curEnvVer;
-          for (const lm of S.landmarkPool) {
-            if (lm.obj && lm.obj.userData && lm.obj.userData._nfsEnvGLB) continue;
-            const glbLm = window.NFSEnvModels.getLandmark(S.stageKey, lm.id);
-            if (!glbLm) continue;
-            if (lm.obj) { S.scene.remove(lm.obj); disposeObj(lm.obj); }
-            glbLm.visible = false;
-            glbLm.userData.landmarkId = lm.id;
-            glbLm.userData._nfsEnvGLB = true;
-            // Register emissive windows/lanterns for day-to-night cycle glow
-            glbLm.traverse(ch => {
-              if (ch.isMesh && ch.userData && ch.userData.nightEmissive && ch.material) {
-                const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
-                for (const m of mats) if (m && m.emissiveIntensity !== undefined) S.nightEmissiveMats.add(m);
-              }
-            });
-            S.scene.add(glbLm);
-            lm.obj = glbLm;
-          }
-          clearStageMaps();
-        }
-      }
+
 
       // Stably anchored hero landmarks from mod.landmarkPlacements
       for (const lm of S.landmarkPool) {
@@ -2926,15 +3098,11 @@
         const lmSeg = relDist(lmWs * segLen, p.z) / segLen;
         const lmBuf = LOOK_BEHIND + lmSeg + basePct;
         // visibility cull: skip behind camera and beyond tier draw distance (frustum culling handles the rest)
-        if (lmBuf >= LOOK_BEHIND - 6 && lmBuf <= LOOK_BEHIND + Math.max(60, LOOK_AHEAD * PERF.ahead) + 20 && lmBuf <= TOTAL_SEGS - 1) {
+        if (space(lmWs, lm.offsetX, 14) && lmBuf >= LOOK_BEHIND - 6 && lmBuf <= LOOK_BEHIND + Math.max(60, LOOK_AHEAD * PERF.ahead) + 20 && lmBuf <= TOTAL_SEGS - 1) {
           const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(lmBuf)));
           const pf = lmBuf - pi;
           lm.obj.visible = true;
-          lm.obj.position.set(
-            xs[pi] + (xs[pi + 1] - xs[pi]) * pf + lm.offsetX,
-            ys[pi] + (ys[pi + 1] - ys[pi]) * pf + lm.offsetY,
-            zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-          );
+          place(lm.obj, pi, lm.offsetX, lm.offsetY, pf);
           lm.obj.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf + lm.yawOffset;
         } else {
           lm.obj.visible = false;
@@ -2944,14 +3112,14 @@
       updatePoolByWorldSeg(S.lampPool, 14, (lg, ws, pi) => {
         if (ws === 0) { lg.visible = false; return; }
         const side = ((ws / 14) | 0) % 2 === 0 ? -1 : 1;
-        lg.position.set(xs[pi] + side * (ROAD_HALF_W + 1.4), ys[pi], zs[pi]);
+        place(lg, pi, side * (ROAD_HALF_W + 1.4), 0, 0);
         lg.rotation.y = yaws[pi] + (side < 0 ? 0 : Math.PI);
       });
 
       updatePoolByWorldSeg(S.propPool, 11, (pr, ws, pi) => {
         const side = ((ws / 11) | 0) % 2 === 0 ? 1 : -1;
         const off = pr.userData.kind === 'dhaba' ? ROAD_HALF_W + 7.2 : ROAD_HALF_W + 5.2 + ((ws * 7) % 5);
-        pr.position.set(xs[pi] + side * off, ys[pi], zs[pi]);
+        place(pr, pi, side * off, 0, 0);
         pr.rotation.y = yaws[pi] + (pr.userData.kind === 'dhaba' ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
       });
     }
@@ -2961,7 +3129,7 @@
     const aliveList = race.rivals.filter(rv => !rv.ghost && !rv.eliminated).concat([p]);
     aliveList.sort((a, b) => (b.lap * track.length + b.z) - (a.lap * track.length + a.z));
     while (S.rivalPool.length < race.rivals.length) {
-      const m = window.NFSCarModels.buildCar({ id: 'corolla', body: 'sedan' }, '#cccccc', { detail: 'race' });
+      const m = new window.THREE.Group();
       S.scene.add(m); S.rivalPool.push({ mesh: m, key: '' });
     }
     for (let i = 0; i < S.rivalPool.length; i++) {
@@ -2994,23 +3162,24 @@
       const pf = fBuf - pi;
       const rBlink = (r.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
       entry.mesh.visible = !rBlink;
-      const rx = xs[pi] + (xs[pi + 1] - xs[pi]) * pf - r.x * ROAD_HALF_W * 0.90;
-      const ry = ys[pi] + (ys[pi + 1] - ys[pi]) * pf + (r.bounce || 0) * 0.015;
-      const rz = zs[pi] + (zs[pi + 1] - zs[pi]) * pf;
-      entry.mesh.position.set(rx, ry, rz);
+      place(entry.mesh, pi, -r.x * ROAD_HALF_W * .90, (r.bounce || 0) * .015, pf);
+      entry.mesh.rotation.order = 'YXZ';
       const rWreckSpin = (r.wreckTimer || 0) > 0 ? (1.5 - r.wreckTimer) * 7.8 : 0;
       entry.mesh.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf - (r.bodyYaw || 0) * 0.35 + rWreckSpin;
       entry.mesh.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf - (r.squat || 0) * 1.1;
       entry.mesh.rotation.z = -(r.lean || 0) * 0.45;
       const rbm = entry.mesh.userData.brakeMats;
-      if (rbm && rbm[0]) rbm[0].emissiveIntensity = r.braking ? 3.2 : 0.78;
+      if (rbm) for (const lens of rbm) lens.emissiveIntensity = r.braking ? 3.2 : 0.42;
       if (entry.mesh.userData.wheels) {
-        for (const wg of entry.mesh.userData.wheels) wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / 0.33;
+        for (const wg of entry.mesh.userData.wheels) {
+          wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / (entry.mesh.userData.wheelR || .33);
+          if (wg.userData.front) wg.rotation.y = -(r.bodyYaw || 0) * .5;
+        }
       }
       // Queue floating HUD name pip for rivals 4..26 segments ahead
-      if (!r.eliminated && dSeg > 3.5 && dSeg < 26) {
+      if (race.state === 'racing' && race.time > 1.2 && !r.eliminated && dSeg > 3.5 && dSeg < 26) {
         S.rivalPips.push({
-          worldX: rx, worldY: ry + 2.05, worldZ: rz,
+          worldX: entry.mesh.position.x, worldY: entry.mesh.position.y + 2.05, worldZ: entry.mesh.position.z,
           name: (r.name || '').split(' ')[0].toUpperCase(),
           pos: aliveList.indexOf(r) + 1,
           ghost: !!r.ghost,
@@ -3035,11 +3204,8 @@
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
       const pf = fBuf - pi;
       mesh.visible = true;
-      mesh.position.set(
-        xs[pi] + (xs[pi + 1] - xs[pi]) * pf - t.x * ROAD_HALF_W * 0.90,
-        ys[pi] + (ys[pi + 1] - ys[pi]) * pf,
-        zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-      );
+      place(mesh, pi, -t.x * ROAD_HALF_W * .90, 0, pf);
+      mesh.rotation.order = 'YXZ';
       mesh.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf;
       mesh.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf;
     }
@@ -3065,11 +3231,7 @@
       const rad = hz.r || 0.75;
       hm.visible = true;
       hm.scale.set(rad * 1.15, rad * 0.85, rad);
-      hm.position.set(
-        xs[pi] + (xs[pi + 1] - xs[pi]) * pf - hz.x * ROAD_HALF_W * 0.90,
-        ys[pi] + (ys[pi + 1] - ys[pi]) * pf + rad * 0.45,
-        zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-      );
+      place(hm, pi, -hz.x * ROAD_HALF_W * .90, rad*.45, pf);
       hm.rotation.set((i * 1.7) % 3, (i * 2.3) % 6, 0);
     }
 
@@ -3095,18 +3257,15 @@
       if (fBuf < 1 || fBuf > TOTAL_SEGS - 1) { pe.group.visible = false; continue; }
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
       const pf = fBuf - pi;
-      const rad = ph.r || 0.85;
+      const rad = Math.min(1.04, (ph.r || .85) * .74);
       pe.core.material = ph.muddy ? S.potholeMudMat : S.potholeDryMat;
       pe.group.visible = true;
       pe.group.scale.set(rad * 1.12, 1, rad * 0.82);
-      pe.group.position.set(
-        xs[pi] + (xs[pi + 1] - xs[pi]) * pf - ph.x * ROAD_HALF_W * 0.88,
-        ys[pi] + (ys[pi + 1] - ys[pi]) * pf + 0.055,
-        zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-      );
+      place(pe.group, pi, -ph.x * ROAD_HALF_W * .88, .055, pf);
       pe.core.renderOrder = 2;
       pe.rim.renderOrder = 1;
       pe.rim.position.y = -0.008;
+      pe.group.rotation.order = 'YXZ';
       pe.group.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf;
       pe.group.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf;
     }
@@ -3123,7 +3282,7 @@
         const outSide = cv > 0 ? -1 : 1; // outside shoulder of the turn
         const ch = S.chevronPool[cIdx++];
         ch.visible = true;
-        ch.position.set(xs[pi] + outSide * (ROAD_HALF_W + 2.05), ys[pi], zs[pi]);
+        place(ch, pi, outSide * (ROAD_HALF_W + 2.05), 0, 0);
         ch.rotation.y = yaws[pi] + (cv > 0 ? Math.PI : 0);
       }
       for (; cIdx < S.chevronPool.length; cIdx++) S.chevronPool[cIdx].visible = false;
@@ -3157,6 +3316,7 @@
             zoneId === 'margalla' || zoneId === 'shakarparian' || zoneId === 'iqbal_park';
           const pi = k + LOOK_BEHIND;
           const baseX = xs[pi], baseY = ys[pi], baseZ = zs[pi];
+          if (track.segments[ws].junctionGap) continue;
           const segYaw = yaws[pi];
           for (let side = -1; side <= 1 && gi < cap; side += 2) {
             // Never place grass on the water side (Arabian Sea / Hanna Lake)
@@ -3170,7 +3330,8 @@
               const sc = (isGreenVerge ? 0.78 : 0.62) + seeded01(ws, salt + 4) * 0.80;
               const scY = sc * (0.76 + seeded01(ws, salt + 5) * 0.58);
               // Ground strictly onto outer earth slab surface (~y - 0.08m behind 12.57m sidewalk)
-              dummy.position.set(baseX + side * offLat, baseY - 0.085, baseZ + offZ);
+              dummy.position.set(baseX + Math.cos(segYaw)*side*offLat + Math.sin(segYaw)*offZ,
+                baseY - .085, baseZ - Math.sin(segYaw)*side*offLat + Math.cos(segYaw)*offZ);
               dummy.rotation.set(0, segYaw + seeded01(ws, salt + 6) * Math.PI * 2, (seeded01(ws, salt + 7) - 0.5) * 0.12);
               dummy.scale.set(sc, scY, sc);
               dummy.updateMatrix();
@@ -3202,7 +3363,7 @@
           if (ws === 0 || ws % 18 !== 9) continue;
           const pi = k + LOOK_BEHIND;
           for (let side = -1; side <= 1 && ri < cap; side += 2) {
-            dummy.position.set(xs[pi] + side * (ROAD_HALF_W - 0.42), ys[pi] + 0.024, zs[pi]);
+            place(dummy, pi, side * (ROAD_HALF_W - .42), .024, 0);
             dummy.rotation.set(pitches[pi], yaws[pi], 0);
             dummy.scale.set(1, 1, 1);
             dummy.updateMatrix();
@@ -3219,18 +3380,15 @@
         let di = 0;
         for (let k = envStart; k <= envAhead && di < cap; k++) {
           const ws = ((baseIdx + k) % track.N + track.N) % track.N;
-          if (ws === 0 || ws % 7 !== 3 || ws % 14 === 0) continue;
+          if (track.segments[ws].junctionGap || ws === 0 || ws % 7 !== 3 || ws % 14 === 0) continue;
           const pi = k + LOOK_BEHIND;
           for (let side = -1; side <= 1 && di < cap; side += 2) {
-            const x = xs[pi] + side * (ROAD_HALF_W + 1.05);
-            const y = ys[pi] - 0.04;
-            const z = zs[pi];
-            dummy.position.set(x, y + 0.44, z);
+            place(dummy, pi, side * (ROAD_HALF_W + 1.05), .4);
             dummy.rotation.set(0, yaws[pi], 0);
             dummy.scale.set(1, 1, 1);
             dummy.updateMatrix();
             S.delinPostMesh.setMatrixAt(di, dummy.matrix);
-            dummy.position.set(x, y + 0.72, z);
+            dummy.position.y += .28;
             dummy.updateMatrix();
             S.delinCapMesh.setMatrixAt(di, dummy.matrix);
             di++;
@@ -3260,19 +3418,27 @@
 
       const tc = S.todColors;
       // Sky shader uniforms (Rayleigh/Mie dome) or fallback cylinder tint
-      const sunAngle = (phase / 0.74) * Math.PI;
-      const sunY = Math.sin(Math.min(Math.PI, sunAngle)) * 185 - 24;
-      const sunX = -Math.cos(Math.min(Math.PI, sunAngle)) * 180;
+      const altitude = track.route?.elevation[baseIdx] || 0;
+      const geo = window.GTGeospatial?.sample(S.scene, track.stage.id, phase, S.skyYaw, altitude);
+      const sunAngle = Math.min(Math.PI,phase/.74*Math.PI);
+      const bearing = S.skyYaw - (track.route?.heading[0] || 0);
+      const morningX = -Math.cos(sunAngle)*180;
+      const sunX = geo ? 450*geo.local.x : Math.cos(bearing)*morningX + Math.sin(bearing)*410;
+      const sunY = geo ? 450*geo.local.y : Math.sin(sunAngle)*185-24;
+      const sunZ = geo ? 450*geo.local.z : Math.cos(bearing)*410 - Math.sin(bearing)*morningX;
+      S.sun.position.set(sunX*.117,Math.max(12, sunY*.117),sunZ*.117);
+      S.solarX=sunX; S.solarY=sunY; S.solarZ=sunZ;
       const isAtmo = !!(S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material.uniforms);
       if (isAtmo) {
         const u = S.skyMesh.material.uniforms;
-        u.uSunDir.value.set(sunX, sunY, 410).normalize();
+        u.uSunDir.value.set(sunX, sunY, sunZ).normalize();
         u.uSkyTop.value.copy(tc.skyDay).lerp(tc.skyNight, nightFac);
         u.uSkyMid.value.copy(tc.skyDusk).lerp(tc.skyNight, nightFac);
         tc.tmp1.copy(tc.fogDay).lerp(tc.fogDusk, duskFac * 0.85).lerp(tc.fogNight, nightFac);
         u.uSkyHor.value.copy(tc.tmp1);
         tc.tmp1.copy(tc.sunDay).lerp(tc.sunDusk, duskFac).lerp(tc.sunNight, nightFac);
         u.uSunColor.value.copy(tc.tmp1);
+        if (geo && geo.strength>.01) u.uSunColor.value.lerp(geo.light,.56);
         u.uNight.value = nightFac;
         u.uTime.value = (now || 0) * 0.001;
       } else {
@@ -3292,6 +3458,19 @@
       tc.tmp1.copy(tc.hemiDay).lerp(tc.hemiNight, nightFac);
       S.hemi.color.copy(tc.tmp1);
       S.hemi.intensity = dn.baseHemiInt * (1 - nightFac * 0.46);
+      if (geo) {
+        // r187 uses radiometric lighting. The probe supplies diffuse daylight,
+        // with a small ground bounce and city fill retained at night.
+        const wetSky = Math.min(1,Math.max(0,race.fx.rain||0));
+        const lightLevel = Math.min(1,geo.strength/1.65);
+        geo.probe.intensity = (1.4 + wetSky*.48) * (1 - nightFac*.38);
+        S.scene.environmentRotation.y=S.skyYaw;
+        S.scene.environmentIntensity=1.08-nightFac*.34;
+        S.sun.color.lerp(geo.light, .70 * Math.min(1,lightLevel*3));
+        S.sun.intensity = (.78 + lightLevel*4.05) * (1-.68*wetSky);
+        S.hemi.intensity = (1.02 + .66*wetSky + .44*(1-lightLevel)) * (1-.21*nightFac);
+      }
+      window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac);
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
       S.groundMesh.material.color.setRGB(gBright, gBright, gBright + nightFac * 0.08);
@@ -3299,7 +3478,7 @@
       // Sun/Moon arc & Starfield (hidden when GLSL atmospheric dome renders them seamlessly)
       if (S.sunOrb) {
         S.sunOrb.visible = !isAtmo && sunY > -22;
-        S.sunOrb.position.set(sunX + Math.sin(S.skyYaw) * 60, sunY, 410);
+        S.sunOrb.position.set(sunX, sunY, sunZ);
         S.sunOrb.material.color.copy(S.sun.color);
         if (S.sunHalo) {
           S.sunHalo.material.opacity = isAtmo ? 0 : Math.max(0, (0.55 + duskFac * 0.45) * (1 - nightFac));
@@ -3371,8 +3550,8 @@
     // Richer wet-road specular sheen when fx.rain > 0.25 (smooth mirror-like damp asphalt!)
     if (S.roadMat) {
       const wet = Math.max(0, Math.min(1, (rainAmt - 0.25) / 0.65));
-      S.roadMat.roughness = S.baseRoadRoughness + (0.24 - S.baseRoadRoughness) * wet;
-      S.roadMat.metalness = S.baseRoadMetalness + (0.56 - S.baseRoadMetalness) * wet;
+      S.roadMat.roughness = S.baseRoadRoughness + (0.50 - S.baseRoadRoughness) * wet;
+      S.roadMat.metalness = S.baseRoadMetalness + (0.06 - S.baseRoadMetalness) * wet;
       if (S.roadMat.normalMap && S.roadMat.normalScale) {
         S.roadMat.normalScale.setScalar(S.baseRoadNormalScale * (1 - wet * 0.55));
       }
@@ -3443,11 +3622,7 @@
         const pi = Math.floor(fBuf), pf = fBuf - pi;
         const sc = sp.rad * (0.28 + sp.life * 1.45);
         sp.mesh.visible = true;
-        sp.mesh.position.set(
-          xs[pi] + (xs[pi + 1] - xs[pi]) * pf + sp.lat * ROAD_HALF_W * 0.90,
-          ys[pi] + (ys[pi + 1] - ys[pi]) * pf + 0.048,
-          zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-        );
+        place(sp.mesh, pi, sp.lat * ROAD_HALF_W * .90, .048, pf);
         sp.mesh.scale.set(sc, 1, sc);
         sp.mesh.material.opacity = (1 - sp.life) * Math.min(0.68, rainAmt * 0.72);
       }
@@ -3506,11 +3681,7 @@
           if (fBuf < 2 || fBuf >= TOTAL_SEGS - 1) { mp.mesh.visible = false; continue; }
           const pi = Math.floor(fBuf), pf = fBuf - pi;
           mp.mesh.visible = true;
-          mp.mesh.position.set(
-            xs[pi] + (xs[pi + 1] - xs[pi]) * pf + mp.side * (mp.offX + Math.sin(tSec * 0.22 + mp.phase) * 3.5),
-            ys[pi] + (ys[pi + 1] - ys[pi]) * pf + mp.offY + Math.cos(tSec * 0.18 + mp.phase) * 0.7,
-            zs[pi] + (zs[pi + 1] - zs[pi]) * pf
-          );
+          place(mp.mesh, pi, mp.side * (mp.offX + Math.sin(tSec * .22 + mp.phase) * 3.5), mp.offY + Math.cos(tSec * .18 + mp.phase) * .7, pf);
           mp.mesh.lookAt(S.camera.position);
         }
       }
@@ -3532,7 +3703,7 @@
     const lookIdx = LOOK_BEHIND + 14;
     const rawLookX = xs[lookIdx] + (xs[lookIdx + 1] - xs[lookIdx]) * basePct;
     const rawLookY = ys[lookIdx] + (ys[lookIdx + 1] - ys[lookIdx]) * basePct;
-    const lookTargetX = targetPx * 0.91 + rawLookX * 0.09;
+    const lookTargetX = targetPx * 0.91 + rawLookX * 0.19;
     S.camLookX += (lookTargetX - S.camLookX) * dampK;
     S.camRoll += (-(race.roll || 0) * 0.14 - S.camRoll) * dampK;
 
@@ -3547,11 +3718,11 @@
       S.camera.position.set(targetPx + sx, 1.38 + sy, 0.95);
       S.camera.lookAt(S.camLookX, 1.0 + rawLookY * 0.35, 34);
     } else if (camMode === 'close') {
-      S.camera.position.set(S.camX + sx, 1.72 + sy + wreckPull * 0.3, -4.7 - wreckPull);
-      S.camera.lookAt(S.camLookX, 0.96, 20);
+      S.camera.position.set(S.camX + sx, 1.72 + sy + wreckPull * .3 + 4.7 * grade, -4.7 - wreckPull);
+      S.camera.lookAt(S.camLookX, .96 + rawLookY * .54, 20);
     } else {
-      S.camera.position.set(S.camX + sx, 2.85 + sy + wreckPull * 0.35, -8.8 - wreckPull);
-      S.camera.lookAt(S.camLookX, 1.15, 24);
+      S.camera.position.set(S.camX + sx, 2.85 + sy + wreckPull * .35 + 8.8 * grade, -8.8 - wreckPull);
+      S.camera.lookAt(S.camLookX, 1.15 + rawLookY * .65, 24);
     }
     S.camera.rotateZ(S.camRoll);
 
@@ -3580,7 +3751,8 @@
           projected.push({ x: sx2, y: sy2, name: pip.name, pos: pip.pos, ghost: pip.ghost, alpha: pip.alpha });
         }
       }
-      S.rivalPips = projected;
+      // Prioritize the nearest competitors instead of stacking names over the next bend.
+      S.rivalPips = projected.sort((a,b)=>b.alpha-a.alpha).slice(0,w < 700 ? 2 : 3);
     }
 
     // Subtle warm additive glow halos around closest visible streetlamps at dusk/night
@@ -3613,20 +3785,17 @@
     // Project golden sun flare screen coordinates (fades at dusk/night & skips behind hills!)
     S.sunScreen = null;
     if (S.dayNightCfg && !isStageRain) {
-      const phase = S.todState ? S.todState.progress : 0.25;
       const nf = S.todState ? S.todState.nightFactor : 0;
-      const isAtmoSky = !!(S.skyMesh && S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky);
-      const sunAngle = (phase / 0.74) * Math.PI;
-      const sunY = Math.sin(Math.min(Math.PI, sunAngle)) * 185 - 24;
-      const sunX = -Math.cos(Math.min(Math.PI, sunAngle)) * 180 + (isAtmoSky ? 0 : Math.sin(S.skyYaw) * 60);
-      if (sunY > 4 && nf < 0.72) {
-        S.tmpVec.set(sunX, sunY, 410).project(S.camera);
+      // Flare, cloud lighting and shadows share one local solar direction.
+      const sunX=S.solarX, sunY=S.solarY, sunZ=S.solarZ;
+      if (sunZ > 0 && sunY > 4 && nf < 0.72) {
+        S.tmpVec.set(sunX, sunY, sunZ).project(S.camera);
         if (S.tmpVec.z > -1 && S.tmpVec.z < 1) {
           const fx2 = (S.tmpVec.x * 0.5 + 0.5) * w;
           const fy2 = (-S.tmpVec.y * 0.5 + 0.5) * h;
           if (fx2 >= -80 && fx2 <= w + 80 && fy2 >= -60 && fy2 <= h * 0.75) {
             // Check highest hill crest elevation angle along the visible road ahead
-            const sunElev = sunY / Math.max(1, Math.hypot(sunX, 410));
+            const sunElev = sunY / Math.max(1, Math.hypot(sunX, sunZ));
             let blocked = false;
             const camY = S.camera.position.y;
             for (let k = LOOK_BEHIND + 4; k <= TOTAL_SEGS; k += 4) {
@@ -3658,6 +3827,7 @@
     if (S.postFx) {
       S.postFx.render(S.renderer, S.scene, S.camera, {
         speed: p.speed || 0,
+        wet: rainAmt,
         topSpeed: pTopSpd,
         nitro: !!(p.nitroOn || p.nitroActive),
         nightFactor: S.todState ? S.todState.nightFactor : 0,

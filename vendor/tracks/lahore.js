@@ -173,8 +173,9 @@
 
   function ownTex(canvas, THREE, opts) {
     var tex = new THREE.CanvasTexture(canvas);
-    if (THREE.sRGBEncoding !== undefined && (!opts || opts.srgb !== false)) {
-      tex.encoding = THREE.sRGBEncoding;
+    if (!opts || opts.srgb !== false) {
+      if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+      else tex.encoding = THREE.sRGBEncoding;
     }
     tex.anisotropy = 4;
     if (opts && opts.repeatX) {

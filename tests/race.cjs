@@ -240,6 +240,22 @@ assert.equal(context.NFS_GAME.screen, 'race', 'Resume must restore the race scre
 step(now += 50);
 assert.ok(race.player.z > beforePause, 'Resumed gameplay must advance player progress');
 
+// Only obstacles in the closing lane should supersede corner guidance.
+race.time = 4;
+race.player.speed = 112;
+race.track.traffic = [];
+race.potholes = [{x: race.player.x,z:race.player.z+3200,r:.4}];
+race.assist.timer = 0;
+step(now += 50);
+assert.equal(race.assist.label, 'POTHOLE');
+race.potholes[0].x = .92;
+race.assist.timer = 0;
+step(now += 50);
+assert.equal(race.assist.alert, '');
+race.hazards.push({x:race.player.x,z:race.player.z+3700,ttl:8,r:.22});
+race.assist.timer = 0;
+step(now += 50);
+assert.equal(race.assist.label, 'ROCKFALL');
 assert.ok(webglFrames > 0, 'The WebGL race renderer should receive game frames');
 const render = context.NFSThreeRace.render;
 context.NFSThreeRace.render = () => false;

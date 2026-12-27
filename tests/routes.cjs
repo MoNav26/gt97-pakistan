@@ -1,0 +1,63 @@
+// Full-lap sampling and Three.js scene construction without a GPU.
+'use strict';
+const assert=require('node:assert/strict');
+global.window=global;
+global.self=global;
+require('../vendor/gt-engine.js');
+require('../assets/terrain-pipeline/blocks.js');
+global.NFSTracks={};
+global.document={createElement:()=>({getContext:()=>({
+  createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
+})})};
+for (const script of ['route-data','street-data','route-geometry','intersections','city-blocks'])
+  require('../vendor/'+script+'.js');
+const scene=new THREE.Scene();
+const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)]));
+const behind=10;
+assert.equal(Object.keys(GTRoutesData).length,6);
+for (const id in GTRoutesData) {
+  const stage={id};
+  const r=GTRouteGeometry.get(stage);
+  assert.equal(GTStreetData[id].N,r.N);
+  assert.ok(r.junction.some(Boolean));
+  assert.ok(r.buildings.length);
+  assert.equal(GTBlockModels[id].length,r.buildings.length);
+  for (const [vertices,indices,classes] of GTBlockModels[id]) {
+    assert.ok(vertices.every(Number.isFinite));
+    assert.ok(indices.length && indices.every(i=>i>=0 && i<vertices.length/3));
+    assert.equal(indices.length,classes.length*3);
+  }
+  assert.ok(Math.abs(r.turn[0])<.01);
+  assert.ok(Math.max(...r.pitch.map(Math.abs))<.161);
+  assert.ok(Math.max(...r.turn.map(Math.abs))<.125);
+  NFSTracks[id]={zones:[]};
+  const track={stage,route:r,N:r.N,segments:Array.from(r.junction,junction=>({junction}))};
+  let maxCount=0;
+  for (let i=0;i<r.N;i++) {
+    const j=(i+1)%r.N, f=.72;
+    const dist=Math.hypot(r.east[j]-r.east[i],r.north[j]-r.north[i]);
+    assert.ok(Math.abs(dist-r.step)<.001,id+' segment '+i);
+    const min=GTRouteGeometry.sample(r,i,f,path,behind);
+    assert.ok(Number.isFinite(min));
+    for (const v of Object.values(path)) {
+      assert.ok(v.every(Number.isFinite));
+      if (v!==path.pitches) assert.ok(Math.abs(v[behind]*(1-f)+v[behind+1]*f)<1e-5);
+    }
+    if (i%24===0 || r.junction[i] || i===r.N-1) {
+      GTIntersections.update(scene,track,path,behind,i);
+      GTCityBlocks.update(scene,track,path,i,behind,i%48===0);
+      scene.updateMatrixWorld(true);
+      for(const mesh of scene.children) {
+        if (mesh.isInstancedMesh) {
+          maxCount=Math.max(mesh.count,maxCount);
+          assert.ok(mesh.count<mesh.instanceMatrix.count);
+          assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+        }
+        assert.ok(mesh.matrixWorld.elements.every(Number.isFinite));
+      }
+    }
+  }
+  for (const m of scene.children) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+  assert.ok(maxCount>0);
+  console.log(id,r.N,'segments,',r.junction.filter(Boolean).length,'intersections,',r.buildings.length,'footprints');
+}

@@ -31,7 +31,8 @@
 
   function ownTex(THREE, cv, repeatX, repeatY) {
     const tex = new THREE.CanvasTexture(cv);
-    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    else tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = 4;
     if (repeatX || repeatY) {
       tex.wrapS = THREE.RepeatWrapping;
@@ -183,25 +184,23 @@
     return cachedTex(THREE, key, function () {
       const cv = makeCanvas(256, 256);
       const c = cv.getContext('2d');
-      const cols = palette || ['#b8834d', '#9e5d38', '#c99b63', '#844b2f', '#d4ae79', '#73442b'];
-      c.fillStyle = cols[0];
-      c.fillRect(0, 0, 256, 256);
-      let y = 0, i = 0;
-      while (y < 256) {
-        const h = 10 + ((i * 19) % 24);
-        c.fillStyle = cols[i % cols.length];
-        c.fillRect(0, y, 256, h);
-        c.fillStyle = 'rgba(42,24,14,0.28)';
-        c.fillRect(0, y + h - 2, 256, 2);
-        c.fillStyle = 'rgba(255,228,185,0.16)';
-        c.fillRect(0, y, 256, 1);
-        y += h;
-        i++;
+      // Eroded sandstone with folded bedding, scree and fissures.
+      const pixels=c.createImageData(256,256);
+      const rand=makeRng(617);
+      const tint=parseInt((palette?.[0] || '#99755b').slice(1),16);
+      for (let x=0;x<256;x++) for (let y=0;y<256;y++) {
+        const u=x*Math.PI/128, v=y*Math.PI/128;
+        const fold=v+.26*Math.sin(u*2+v)+.12*Math.sin(u*5-v)+.035*Math.cos(14*u+v);
+        const seam=Math.abs(Math.sin(8*fold+.5*Math.sin(13*u)));
+        const grit=(rand()-.5)*28+7*Math.sin(61*fold)+9*Math.cos(u*9+v);
+        const light=grit+Math.sin(fold*4)*8-25*Math.exp(-seam*14)+8*Math.sin(u*19-fold);
+        const j=(y*256+x)*4;
+        pixels.data[j]=((tint>>16)*.32+84)+light;
+        pixels.data[j+1]=(((tint>>8)&255)*.32+75)+light;
+        pixels.data[j+2]=((tint&255)*.32+65)+light;
+        pixels.data[j+3]=255;
       }
-      for (let k = 0; k < 240; k++) {
-        c.fillStyle = k % 2 ? 'rgba(255,235,205,0.12)' : 'rgba(52,30,18,0.18)';
-        c.fillRect((k * 73) % 256, (k * 131) % 256, 3, 2);
-      }
+      c.putImageData(pixels,0,0);
       return ownTex(THREE, cv, 1, 1);
     });
   }
@@ -1090,6 +1089,28 @@
   }
 
   // ---- Midground Continuous Backdrop Layer ----
+  // Each ridge has a different eroded crest and branching gullies. Broad
+  // skirts overlap along the valley, hiding the joins between streamed chunks.
+  function ridge(T,seed) {
+    return cachedGeo(T,'qRidge'+(seed&15),function(){
+      const rand=makeRng(180+(seed&15)), phase=rand()*6.28;
+      const g=new T.PlaneGeometry(2,2,32,30);
+      g.rotateX(-Math.PI/2);
+      const p=g.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        const x=p.getX(i),z=p.getZ(i);
+        const dl=x-.15*Math.cos(4*z+phase)-.14*Math.sin(7*z+phase);
+        const apron=Math.max(0,1-x*x)*Math.max(0,1-z*z);
+        const crown=.9+.14*Math.sin(6*z+phase)+.075*Math.sin(z*16-phase)+.04*Math.cos(x*21+z*19);
+        const gullies=.13*Math.abs(Math.sin(11*dl+6*z+phase))+.08*Math.abs(Math.cos(28*z+8*x));
+        const h=apron*(crown-.38*Math.abs(dl)-gullies+rand()*.085);
+        p.setY(i,h-.56);
+      }
+      g.computeVertexNormals();
+      return g;
+    });
+  }
+
   function buildBackdrop(THREE, zone, ctx) {
     THREE = getTHREE(THREE, ctx);
     const zId = (zone && zone.id) || 'jinnah-road';
@@ -1118,14 +1139,11 @@
 
       const farHillTex = makeStrataTexture(THREE);
       const farHillMat = cachedMat(THREE, 'qHBFar', function () { return new THREE.MeshLambertMaterial({ map: farHillTex }); });
-      const hGeo = cachedGeo(THREE, 'qHBFarC', function () { return new THREE.ConeGeometry(8.5, 1.0, 6); });
-      for (let i = 0; i < 2; i++) {
-        const h = 9 + rng() * 6;
-        const hill = new THREE.Mesh(hGeo, farHillMat);
-        hill.scale.set(1.05, h, 1.3);
-        hill.position.set(28.5, h * 0.4, (i === 0 ? -5.8 : 5.8));
-        g.add(hill);
-      }
+      const hill = new THREE.Mesh(ridge(THREE,seed), farHillMat);
+      const h=9+rng()*11;
+      hill.scale.set(28,h,38);
+      hill.position.set(67,h*.45,0);
+      g.add(hill);
       return g;
     }
 
@@ -1135,16 +1153,11 @@
         : ['#b8834d', '#9e5d38', '#c99b63', '#844b2f', '#d4ae79'];
       const strataTex = makeStrataTexture(THREE, palette);
       const strataMat = cachedMat(THREE, 'qBdSt|' + zId, function () { return new THREE.MeshLambertMaterial({ map: strataTex }); });
-      addBox(THREE, g, 8.8, 9.5 + rng() * 3.5, 21.5, strataMat, side * 1.5, 4.5, 0);
-      const cragGeo = cachedGeo(THREE, 'qBdCrag', function () { return new THREE.ConeGeometry(6.0, 1.0, 6); });
-      for (let i = -1; i <= 1; i++) {
-        const pkH = 12 + rng() * 6;
-        const crag = new THREE.Mesh(cragGeo, strataMat);
-        crag.scale.set(0.95, pkH, 1.2);
-        crag.position.set(side * (2.4 + rng() * 1.4), pkH * 0.48, i * 6.4);
-        crag.rotation.y = rng() * Math.PI;
-        g.add(crag);
-      }
+      const ridgeH=(zId==='hanna-lake'?8:14)+rng()*12;
+      const crag = new THREE.Mesh(ridge(THREE, seed), strataMat);
+      crag.scale.set(14,ridgeH,23);
+      crag.position.set(side*9,ridgeH*.46,0);
+      g.add(crag);
       if (zId === 'koh-e-murdar' && side === 1 && seed % 2 === 0) {
         addBox(THREE, g, 3.2, 4.2, 3.2, lamb(THREE, 0xc8a173), side * 1.0, 10.5, 0);
         markNight(addBox(THREE, g, 0.9, 0.9, 0.25, basic(THREE, 0xffcf70), 0, 11.0, 1.6));

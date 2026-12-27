@@ -1,0 +1,149 @@
+// A single metric circuit drives steering, scenery, the minimap and elevation.
+// Heading is clockwise from north. Three's chase camera looks down +Z, with +X left.
+(function (root) {
+  'use strict';
+  const cache = new Map(), step = 2.4;
+  const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
+  function smooth(input, sigma) {
+    const n = input.length, radius = Math.ceil(sigma*3);
+    const kernel = Float64Array.from({length:2*radius+1}, (_,i) => Math.exp(-.5*((i-radius)/sigma)**2));
+    const sum = kernel.reduce((a,b) => a+b);
+    return input.map((_,i) => {
+      let v = 0;
+      for (let k=0; k<kernel.length; k++) v += input[(i+n+k-radius)%n]*kernel[k];
+      return v/sum;
+    });
+  }
+  function get(stage) {
+    const id = stage.id;
+    if (cache.has(id)) return cache.get(id);
+    const src = root.GTRoutesData?.[id];
+    if (!src) return null;
+    const distances = [0], bearings = [];
+    for (let i=0; i<src.length; i+=3) {
+      const j = (i+3)%src.length;
+      const x = src[j]-src[i], z = src[j+1]-src[i+1];
+      distances.push(distances.at(-1) + Math.hypot(x,z)/10);
+      bearings.push(Math.atan2(x,z));
+    }
+    const length = distances.at(-1);
+    const N = Math.round(length/(step*8))*8;
+    const array = () => new Float64Array(N);
+    const raw = array(), heights = array(), east = array(), north = array();
+    for (let i=0,j=0; i<N; i++) {
+      const d = i*length/N;
+      while (distances[j+1] <= d) j++;
+      const t = (d-distances[j])/(distances[j+1]-distances[j]);
+      raw[i] = bearings[j];
+      heights[i] = (src[3*j+2]*(1-t) + src[(3*j+5)%src.length]*t)/10;
+    }
+    // Filtering bearing changes preserves the winding of switchbacks across ±pi.
+    const bends = smooth(raw.map((h,i) => angle(h-raw[(i+N-1)%N])), 14);
+    const bearing = array();
+    let correctionX=0, correctionZ=0;
+    for (let i=0; i<N; i++) {
+      bearing[i] = i ? bearing[i-1]+bends[i] : raw[0];
+      correctionX += Math.sin(raw[i]-bearing[i]);
+      correctionZ += Math.cos(raw[i]-bearing[i]);
+    }
+    const bias = Math.atan2(correctionX,correctionZ);
+    for (let i=0; i<N; i++) bearing[i] += bias;
+    // Close the circuit by distributing residual displacement across tangents.
+    // Solve a two-dimensional least-squares system to retain constant segment length.
+    for (let pass=0; pass<5; pass++) {
+      let x=0,z=0,xx=0,xz=0,zz=0;
+      for (const h of bearing) {
+        const s=Math.sin(h), c=Math.cos(h);
+        x+=s; z+=c; xx+=c*c; xz-=c*s; zz+=s*s;
+      }
+      if (Math.hypot(x,z)<1e-7) break;
+      const det=xx*zz-xz*xz;
+      const a=(zz*x-xz*z)/det, b=(xx*z-xz*x)/det;
+      for (let i=0; i<N; i++) bearing[i] += b*Math.sin(bearing[i])-a*Math.cos(bearing[i]);
+    }
+    // OSRM often returns to its first waypoint on the opposite carriageway.
+    // Put the grid on a nearby straight, with room for the full field.
+    let start=0, score=Infinity;
+    for (let j=0; j<N; j+=4) {
+      let cost=.00015*Math.min(j,N-j);
+      for (let k=-14; k<46; k++) {
+        const i=(j+N+k)%N;
+        cost+=Math.abs(angle(bearing[i]-bearing[(i+1)%N]));
+      }
+      if (cost<score) { score=cost; start=j; }
+    }
+    for (const a of [bearing, heights]) {
+      const copy=a.slice();
+      for (let i=0; i<N; i++) a[i]=copy[(i+start)%N];
+    }
+    const heading = bearing.map((h,i) => h-angle(h-bearing[(i+N-1)%N])*.5);
+    const turn = heading.map((h,i) => angle(heading[(i+1)%N]-h));
+    const elevation = smooth(heights, id==='murree' ? 43 : 24);
+    // Limit sustained grades on the mountain descent for chase-camera clearance.
+    const peak = Math.max(...elevation.map((h,i) => Math.abs(h-elevation[(i+1)%N])/step));
+    if (peak>.16) for (let i=0; i<N; i++) elevation[i]*=.16/peak;
+    const pitch = elevation.map((_,i) => -Math.atan2(elevation[(i+1)%N]-elevation[(i+N-1)%N],2*step));
+    const map = [];
+    let x=0,z=0;
+    for (let i=0; i<N; i++) {
+      east[i]=x; north[i]=z;
+      if (i%8===0) map.push([x,-z]);
+      x+=step*Math.sin(bearing[i]); z+=step*Math.cos(bearing[i]);
+    }
+    map.push([0,0]);
+    // Clearance to the next visible leg, measured along each roadside normal.
+    const left = array().fill(160), right = array().fill(160);
+    for (let i=0; i<N; i++) {
+      const s = Math.sin(heading[i]), c = Math.cos(heading[i]);
+      for (let k=-155; k<=155; k++) {
+        if (Math.abs(k)<13) continue;
+        const j=(i+N+k)%N, dx=east[j]-east[i], dz=north[j]-north[i];
+        if (Math.abs(dx*s+dz*c)>18) continue;
+        const lateral=dz*s-dx*c, side=lateral>0 ? left : right;
+        side[i]=Math.min(side[i], Math.max(0,Math.abs(lateral)-10));
+      }
+    }
+    // Project real crossing ways to the nearest straight, keeping a usable
+    // distance from the grid and from neighbouring junctions. 1 left, 2 right.
+    const junction = new Uint8Array(N), gap = new Uint8Array(N);
+    const streets = root.GTStreetData?.[id];
+    const buildings = streets?.N === N ? streets.buildings : [];
+    let last=-100;
+    if (streets?.N===N) for (const [n,mask] of streets.crossings) {
+      if (n<25 || n>N-25 || n-last<47) continue;
+      for (const delta of [0,1,-1,2,-2,3,-3,4,-4]) {
+        const i=n+delta;
+        if (Math.abs(pitch[i])>.072 || Math.abs(turn[i])>.004 ||
+            Math.abs(turn[i-6])+Math.abs(turn[i+6])>.011) continue;
+        const open=mask & ((left[i]>46 ? 1 : 0) | (right[i]>46 ? 2 : 0));
+        if (!open) continue;
+        junction[i]=open;
+        gap.fill(open,i-5,i+6);
+        last=i;
+        break;
+      }
+    }
+    const route = {N,step,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap};
+    cache.set(id,route);
+    return route;
+  }
+  function sample(route,base,pct,buf,behind) {
+    const {N,east,north,elevation,heading,turn,pitch}=route;
+    const next=(base+1)%N;
+    const at = a => a[base]+(a[next]-a[base])*pct;
+    const x=at(east), z=at(north), y=at(elevation);
+    const yaw=heading[base]+turn[base]*pct, s=Math.sin(yaw), c=Math.cos(yaw);
+    let minY=0;
+    for (let i=0; i<buf.xs.length; i++) {
+      const j=(base+N+i-behind)%N, dx=east[j]-x, dz=north[j]-z;
+      buf.xs[i]=s*dz-c*dx;
+      buf.zs[i]=s*dx+c*dz;
+      buf.ys[i]=elevation[j]-y;
+      buf.yaws[i]=i ? buf.yaws[i-1]-turn[(j+N-1)%N] : angle(yaw-heading[j]);
+      buf.pitches[i]=pitch[j];
+      minY=Math.min(minY,buf.ys[i]);
+    }
+    return minY;
+  }
+  root.GTRouteGeometry={get,sample};
+})(window);

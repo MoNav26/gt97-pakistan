@@ -1,6 +1,6 @@
 /* ============================================================================
  * NFS II — PAKISTAN : vendor/three-postfx.js
- * Lightweight multi-pass WebGL post-processing composer (Three.js 0.149.0):
+ * WebGL post-processing with a WebGL 2 depth pass and WebGL 1 colour fallback.
  *   Pass 1: Render scene into sceneRT
  *   Pass 2: Bright-pass extract + separable H/V 9-tap Gaussian bloom
  *   Pass 3: Composite with HDR bloom, speed-scaled radial motion blur,
@@ -20,6 +20,7 @@
       };
     }
 
+    const depthEffects = !!(window.GTGeospatial && renderer.capabilities.isWebGL2);
     let ok = true;
     let sceneRT = null;
     let bloomRT1 = null;
@@ -84,7 +85,13 @@
     });
 
     const compMat = new THREE.ShaderMaterial({
+      defines: depthEffects ? { GT_DEPTH: 1 } : {},
       uniforms: {
+        tDepth: { value: null },
+        uClip: { value: new THREE.Vector2(.2,1000) },
+        uLens: { value: new THREE.Vector2() },
+        uWet: { value: 0 },
+        uQuality: { value: 0 },
         tScene: { value: null },
         tBloom: { value: null },
         uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
@@ -103,11 +110,67 @@
         'varying vec2 vUv;',
         'uniform sampler2D tScene;',
         'uniform sampler2D tBloom;',
+        '#ifdef GT_DEPTH',
+        'uniform sampler2D tDepth;',
+        'uniform vec2 uClip, uLens;',
+        'uniform float uWet, uQuality;',
+        '#endif',
         'uniform vec2 uTexel;',
         'uniform float uBloomStrength;',
         'uniform float uMotionBlur;',
         'uniform float uChroma;',
         'uniform float uNight;',
+        '#ifdef GT_DEPTH',
+        'float viewDistance(vec2 uv) {',
+        '  float depth=texture2D(tDepth,uv).r;',
+        '  return uClip.x*uClip.y / (uClip.y - depth*(uClip.y-uClip.x));',
+        '}',
+        'vec3 viewPoint(vec2 uv) {return vec3((uv*2.-1.)*uLens,-1.)*viewDistance(uv);}',
+        // Use the smaller slope on each side so foreground edges do not
+        // borrow the normal of a different surface behind them.
+        'vec3 localNormal(vec3 p) {',
+        '  vec3 E=viewPoint(vUv+vec2(uTexel.x,0.))-p, W=p-viewPoint(vUv-vec2(uTexel.x,0.));',
+        '  vec3 N=viewPoint(vUv+vec2(0.,uTexel.y))-p, S=p-viewPoint(vUv-vec2(0.,uTexel.y));',
+        '  return normalize(cross(abs(E.z)<abs(W.z)?E:W,abs(N.z)<abs(S.z)?N:S));',
+        '}',
+        'vec3 shadeContacts(vec3 rgb) {',
+        '  vec3 p=viewPoint(vUv);',
+        '  if(p.z < -105. || p.z>-.5) return rgb;',
+        '  vec3 norm=localNormal(p);',
+        '  float radius=clamp(-p.z*.075,.42,1.45);',
+        '  vec2 spread=min(vec2(.052),radius/(-2.*p.z*uLens));',
+        '  vec2 v=vec2(.7071,.7071); float ao=0.;',
+        '  for(int i=0;i<10;i++){',
+        '    vec3 dir=viewPoint(vUv+v*spread*(float(i)+1.)*.10)-p;',
+        '    float len=max(.001,length(dir));',
+        '    ao+=max(0.,(dot(norm,dir)-.016)/len-.08)*(1.-smoothstep(.32*radius,1.35*radius,len));',
+        '    v=mat2(-.7374,.6755,-.6755,-.7374)*v;',
+        '  }',
+        '  rgb*=1.-min(.44,.19*ao)*(1.-smoothstep(42.,105.,-p.z));',
+        // Only trace glossy reflections on nearby upward-facing, wet ground.
+        '  if(uWet>.08 && uQuality>.5 && p.y<-.8 && norm.y>.90 && p.z>-40.) {',
+        '    vec3 ray=reflect(normalize(p),norm);',
+        '    float previous=-1.;',
+        '    for(int i=0;i<14;i++){',
+        '      float t=.17+.155*float((i+1)*(i+1));',
+        '      vec3 probe=p+norm*.07+t*ray;',
+        '      if(probe.z>-.2) break;',
+        '      vec2 uv=.5-.5*probe.xy/(probe.z*uLens);',
+        '      if(any(greaterThan(abs(uv-.5),vec2(.497)))) break;',
+        '      float diff=-probe.z-viewDistance(uv);',
+        '      if(previous<0. && diff>0. && diff<.45+.19*t){',
+        '        float edge=1.-smoothstep(.38,.5,max(abs(uv.x-.5),abs(uv.y-.5)));',
+        '        vec2 offset=uTexel*vec2(1.,2.)*(1.+t*.12);',
+        '        vec3 reflection=(texture2D(tScene,uv).rgb*2.+texture2D(tScene,uv+offset).rgb+texture2D(tScene,uv-offset).rgb)*.25;',
+        '        rgb=mix(rgb,reflection,uWet*edge*.31*(1.-smoothstep(16.,38.,-p.z)));',
+        '        break;',
+        '      }',
+        '      previous=diff;',
+        '    }',
+        '  }',
+        '  return rgb;',
+        '}',
+        '#endif',
         'float lumaOf(vec3 c) { return dot(sqrt(clamp(c, 0.0, 1.0)), vec3(0.299, 0.587, 0.114)); }',
         '// Lightweight single-pass FXAA to remove shimmering jaggies on poles/curbs/windows',
         'vec3 sampleFXAA(sampler2D tex, vec2 uv, vec2 px) {',
@@ -158,18 +221,21 @@
         '    col.b = mix(col.b, texture2D(tScene, vUv - ca).b, 0.72);',
         '  }',
         '',
+        '#ifdef GT_DEPTH',
+        '  col=shadeContacts(col);',
+        '#endif',
         '  vec3 bloom = texture2D(tBloom, vUv).rgb;',
         '  col += bloom * uBloomStrength;',
         '',
         '  // Filmic ACES calibrated for sRGB output + cool-twilight shadow / warm-sodium highlight split tone',
-        '  col = acesApprox(col * mix(0.68, 0.38, uNight));',
+        '  col = acesApprox(col * mix(0.67, 0.51, uNight));',
         '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
         '  col = mix(col, col * vec3(0.88, 0.94, 1.12), (1.0 - smoothstep(0.04, 0.38, luma)) * (0.18 + uNight * 0.56));',
         '  col = mix(col, col * vec3(1.08, 1.00, 0.90), smoothstep(0.50, 0.96, luma) * (0.22 + uNight * 0.36));',
-        '  col = mix(vec3(luma), col, mix(1.18, 1.24, uNight));',
+        '  col = mix(vec3(luma), col, mix(1.015, 1.09, uNight));',
         '',
         '  // Clean cinematic edge vignette',
-        '  float vig = smoothstep(1.02, 0.32, dist * 1.12);',
+        '  float vig = 1.0-smoothstep(0.32,1.02,dist*1.12);',
         '  col *= mix(0.68, 1.0, vig);',
         '  // Encode linear HDR/ACES output to sRGB (Three.js skips outputEncoding on custom ShaderMaterials)',
         '  col = mix(col * 12.92, 1.055 * pow(max(col, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), col));',
@@ -242,6 +308,7 @@
           disposeRTs();
           sceneRT = allocRT(w, h);
         }
+        if (depthEffects) sceneRT.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);
         const bw = Math.max(2, Math.floor(w * 0.25));
         const bh = Math.max(2, Math.floor(h * 0.25));
         bloomRT1 = allocRT(bw, bh);
@@ -302,6 +369,13 @@
         const topSpd = Math.max(95, Number(opts.topSpeed) || 180);
         const spdFrac = speed / topSpd;
         compMat.uniforms.tScene.value = sceneRT.texture;
+        if (depthEffects) {
+          compMat.uniforms.tDepth.value=sceneRT.depthTexture;
+          compMat.uniforms.uLens.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
+          compMat.uniforms.uClip.value.set(camera.near,camera.far);
+          compMat.uniforms.uWet.value=Math.min(1,opts.wet || 0);
+          compMat.uniforms.uQuality.value=opts.tier==='high' ? 1 : 0;
+        }
         compMat.uniforms.tBloom.value = bloomRT1.texture;
         compMat.uniforms.uTexel.value.set(1.0 / Math.max(2, w), 1.0 / Math.max(2, h));
         compMat.uniforms.uBloomStrength.value = (isHDR ? 0.34 : 0.38) + night * 0.36 + (nitro ? 0.22 : 0.0);

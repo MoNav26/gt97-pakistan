@@ -1,7 +1,7 @@
 /* ============================================================================
  * NFS II — PAKISTAN : vendor/three-shaders.js
  * Custom GLSL atmospheric sky dome shader, animated water shader,
- * 512px procedural PBR road/terrain/facade generators, and alpha-cutout
+ * Procedural PBR road/terrain/facade generators, and alpha-cutout
  * layered foliage trees (Three.js UMD 0.149.0, zero external deps).
  * All procedural CanvasTextures are marked `_nfsOwned = true` for disposal.
  * Shared cached geometries/materials set both `._nfsShared` and
@@ -75,8 +75,9 @@
   }
 
   function configureRepeatTexture(THREE, tex, isSRGB, anisotropy) {
-    if (isSRGB && THREE.sRGBEncoding !== undefined) {
-      tex.encoding = THREE.sRGBEncoding;
+    if (isSRGB) {
+      if ('colorSpace' in tex) tex.colorSpace=THREE.SRGBColorSpace;
+      else tex.encoding = THREE.sRGBEncoding;
     }
     if (THREE.RepeatWrapping !== undefined) {
       tex.wrapS = THREE.RepeatWrapping;
@@ -87,16 +88,18 @@
   }
 
   // Tileable 2D value noise for seamless height & albedo buffers (fast power-of-2 grid)
-  function makePeriodicNoise(seed, gridSize) {
+  function makePeriodicNoise(seed, gridSize, rows = gridSize) {
     const rng = makeRng(seed);
     let n = 1;
     while (n < (gridSize | 0)) n <<= 1;
     const mask = n - 1;
-    const grid = new Float32Array(n * n);
+    let m = 1;
+    while (m < (rows | 0)) m <<= 1;
+    const grid = new Float32Array(n * m);
     for (let i = 0; i < grid.length; i++) grid[i] = rng();
     return function (u, v) {
       const x = u * n;
-      const y = v * n;
+      const y = v * m;
       const xi = Math.floor(x);
       const yi = Math.floor(y);
       let fx = x - xi;
@@ -104,9 +107,9 @@
       fx = fx * fx * (3 - 2 * fx);
       fy = fy * fy * (3 - 2 * fy);
       const x0 = xi & mask;
-      const y0 = (yi & mask) * n;
+      const y0 = (yi & (m - 1)) * n;
       const x1 = (xi + 1) & mask;
-      const y1 = ((yi + 1) & mask) * n;
+      const y1 = ((yi + 1) & (m - 1)) * n;
       const a = grid[y0 + x0];
       const b = grid[y0 + x1];
       const c = grid[y1 + x0];
@@ -138,7 +141,9 @@
         const dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
         const dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
         const nx = -dx * s;
-        const ny = -dy * s;
+        // Canvas rows increase downward. CanvasTexture flips Y on upload,
+        // so the derivative along texture V has the opposite sign.
+        const ny = dy * s;
         const inv = 1.0 / Math.sqrt(nx * nx + ny * ny + 1.0);
         const i = (yc + x) * 4;
         data[i + 0] = Math.round((nx * inv * 0.5 + 0.5) * 255);
@@ -158,9 +163,38 @@
    *      cumulus / dark monsoon storm clouds driven by uCloudDensity / uRain
    *    - Twilight stars, faint Milky Way band & soft moon halo at night
    * -------------------------------------------------------------------------- */
+  // Bake four scales once. The fragment shader can sample light attenuation
+  // at several depths without evaluating dozens of noise octaves per pixel.
+  function makeCloudField(THREE) {
+    const size = 256;
+    const data = new Uint8Array(size * size * 4);
+    const base = makePeriodicNoise(971, 8);
+    const billow = makePeriodicNoise(611, 16);
+    const erosion = makePeriodicNoise(293, 32);
+    const fine = makePeriodicNoise(953, 64);
+    const grain = makePeriodicNoise(743, 128);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4, u = x / size, v = y / size;
+        const b = billow(u, v), c = erosion(u, v), d = fine(u, v), e = grain(u, v);
+        data[i] = 255 * (0.47 * base(u, v) + 0.26 * b + 0.15 * c + 0.08 * d + 0.04 * e);
+        data[i + 1] = 255 * (0.55 * c + 0.30 * d + 0.15 * e);
+        data[i + 2] = 255 * (0.76 * b + 0.24 * e);
+        data[i + 3] = 255;
+      }
+    }
+    const tex = configureRepeatTexture(THREE, markOwned(new THREE.DataTexture(data, size, size)), false);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   function makeAtmosphericSkyMesh(THREE) {
     const geo = new THREE.SphereGeometry(560, 48, 28);
     const uniforms = {
+      uCloudField: { value: makeCloudField(THREE) },
       uSunDir: { value: new THREE.Vector3(0.32, 0.24, 0.91).normalize() },
       uSkyTop: { value: new THREE.Color('#131b3d') },
       uSkyMid: { value: new THREE.Color('#7b3f6e') },
@@ -173,210 +207,136 @@
       uRain: { value: -1.0 }
     };
 
-    const vertexShader = [
-      'varying vec3 vWorldDir;',
-      'void main() {',
-      '  vWorldDir = normalize(position);',
-      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
-      '}'
-    ].join('\n');
+    const vertexShader = `
+      varying vec3 vWorldDir;
+      varying vec3 vDomeDir;
+      varying vec2 vLightXZ;
+      uniform vec3 uSunDir;
+      void main() {
+        // The dome rotates with bends. The race flare projects a world-space
+        // position, so only the cloud field and stars use dome coordinates.
+        vDomeDir = normalize(position);
+        vWorldDir = mat3(modelMatrix) * vDomeDir;
+        vLightXZ = (uSunDir * mat3(modelMatrix)).xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
 
-    const fragmentShader = [
-      '#ifdef GL_FRAGMENT_PRECISION_HIGH',
-      'precision highp float;',
-      '#else',
-      'precision mediump float;',
-      '#endif',
-      'varying vec3 vWorldDir;',
-      'uniform vec3 uSunDir;',
-      'uniform vec3 uSkyTop;',
-      'uniform vec3 uSkyMid;',
-      'uniform vec3 uSkyHor;',
-      'uniform vec3 uSunColor;',
-      'uniform float uNight;',
-      'uniform float uTime;',
-      'uniform float uCloudDensity;',
-      'uniform float uRain;',
-      '',
-      'float hash21(vec2 p) {',
-      '  p = fract(p * vec2(127.1, 311.7));',
-      '  p += dot(p, p + 34.23);',
-      '  return fract(p.x * p.y);',
-      '}',
-      'float vnoise(vec2 p) {',
-      '  vec2 i = floor(p);',
-      '  vec2 f = fract(p);',
-      '  f = f * f * (3.0 - 2.0 * f);',
-      '  float a = hash21(i);',
-      '  float b = hash21(i + vec2(1.0, 0.0));',
-      '  float c = hash21(i + vec2(0.0, 1.0));',
-      '  float d = hash21(i + vec2(1.0, 1.0));',
-      '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
-      '}',
-      'float fbm3(vec2 p) {',
-      '  float v = 0.54 * vnoise(p);',
-      '  p = p * 2.07 + vec2(1.7, 9.2);',
-      '  v += 0.30 * vnoise(p);',
-      '  p = p * 2.09 + vec2(6.3, 2.8);',
-      '  v += 0.16 * vnoise(p);',
-      '  return v;',
-      '}',
-      'float fbm4(vec2 p) {',
-      '  float v = 0.50 * vnoise(p);',
-      '  p = p * 2.04 + vec2(3.1, 7.4);',
-      '  v += 0.27 * vnoise(p);',
-      '  p = p * 2.08 + vec2(8.7, 1.9);',
-      '  v += 0.15 * vnoise(p);',
-      '  p = p * 2.11 + vec2(2.3, 5.6);',
-      '  v += 0.08 * vnoise(p);',
-      '  return v;',
-      '}',
-      '',
-      'void main() {',
-      '  vec3 d = normalize(vWorldDir);',
-      '  float h = clamp(d.y, 0.0, 1.0);',
-      '  float t = mod(uTime, 1200.0);',
-      '  vec3 sunD = normalize(uSunDir);',
-      '  vec3 moonD = normalize(vec3(-sunD.x * 0.78, max(0.20, -sunD.y * 0.65 + 0.36), sunD.z));',
-      '',
-      '  // Rain/monsoon intensity (explicit uRain if >= 0, else derived from heavy cloud density)',
-      '  float rainAuto = smoothstep(0.64, 0.86, uCloudDensity);',
-      '  float rainFac = uRain >= 0.0 ? clamp(uRain, 0.0, 1.0) : rainAuto;',
-      '  float overcast = clamp(max(rainFac * 0.85, smoothstep(0.55, 0.95, uCloudDensity) * 0.65), 0.0, 1.0);',
-      '',
-      '  // Rayleigh vertical scattering gradient with optical-depth zenith contrast',
-      '  float midMix = pow(max(smoothstep(0.0, 0.30, h), 0.0001), 0.82);',
-      '  float topMix = smoothstep(0.12, 0.72, h);',
-      '  vec3 sky = mix(uSkyHor, uSkyMid, midMix);',
-      '  sky = mix(sky, uSkyTop, topMix);',
-      '  sky *= 1.0 - 0.10 * h * h * (1.0 - uNight);',
-      '',
-      '  // Warm monsoon desaturation tint on storm skies',
-      '  float skyLuma = dot(sky, vec3(0.299, 0.587, 0.114));',
-      '  vec3 stormBase = mix(vec3(skyLuma) * vec3(0.86, 0.93, 1.04), vec3(0.20, 0.25, 0.31), 0.38);',
-      '  sky = mix(sky, mix(stormBase, stormBase * 0.28, uNight), rainFac * 0.68);',
-      '',
-      '  // Azimuthal horizon sunset glow band (strongest near solar bearing)',
-      '  float cosTheta = max(dot(d, sunD), 0.0);',
-      '  float sunAbove = smoothstep(-0.18, 0.15, sunD.y);',
-      '  float sunFade = sunAbove * (1.0 - uNight * 0.84) * (1.0 - rainFac * 0.78);',
-      '  float horBelt = exp(-abs(d.y) * 9.5);',
-      '  float sunAzGlow = pow(max(cosTheta, 0.0001), 3.0) * exp(-max(d.y, 0.0) * 5.2);',
-      '  vec3 warmGlowCol = mix(uSkyHor, uSunColor, 0.55);',
-      '  sky += warmGlowCol * sunAzGlow * 0.28 * sunFade;',
-      '',
-      '  // Dual-lobe Mie forward scattering corona around the sun',
-      '  float mieBroad = pow(max(cosTheta, 0.0001), 7.0) * 0.14;',
-      '  float mieMid = pow(max(cosTheta, 0.0001), 38.0) * 0.26;',
-      '  float mieTight = pow(max(cosTheta, 0.0001), 160.0) * 0.58;',
-      '  sky += uSunColor * (mieBroad + mieMid + mieTight) * sunFade;',
-      '',
-      '  // Crisp sun disc with soft golden corona & subtle limb darkening',
-      '  float rawSunDot = dot(d, sunD);',
-      '  float sunDisc = smoothstep(0.9985, 0.99935, rawSunDot) * sunFade;',
-      '  float sunCore = smoothstep(0.99915, 0.9997, rawSunDot) * sunFade;',
-      '  vec3 discCol = mix(uSunColor * 1.65, vec3(1.0, 0.97, 0.90) * 2.8, sunCore);',
-      '  sky += discCol * sunDisc;',
-      '',
-      '  // Moon disc with subtle maria shading & soft multi-ring atmospheric halo',
-      '  float moonCos = dot(d, moonD);',
-      '  float moonClear = uNight * (1.0 - rainFac * 0.72);',
-      '  float moonDisc = smoothstep(0.99875, 0.99945, moonCos) * moonClear;',
-      '  vec2 moonLocal = (d.xy - moonD.xy) * 18.0;',
-      '  float maria = 0.80 + 0.20 * vnoise(moonLocal * 1.9 + 4.2);',
-      '  float moonHaloInner = pow(max(moonCos, 0.0001), 72.0) * 0.34 * moonClear;',
-      '  float moonHaloOuter = pow(max(moonCos, 0.0001), 14.0) * 0.10 * moonClear;',
-      '  vec3 moonTint = vec3(0.84, 0.90, 1.0);',
-      '  sky += moonTint * (moonDisc * 1.38 * maria + moonHaloInner + moonHaloOuter);',
-      '',
-      '  // Subtle horizon atmospheric haze',
-      '  vec3 hazeCol = mix(mix(uSkyHor, uSunColor, 0.18 * sunFade), mix(vec3(0.38, 0.44, 0.49), vec3(0.08, 0.11, 0.16), uNight), rainFac * 0.75);',
-      '  sky = mix(sky, hazeCol, horBelt * (0.36 + 0.18 * rainFac));',
-      '',
-      '  // Smooth below-horizon bounce so reflections/low angles never show a hard edge',
-      '  if (d.y < 0.0) {',
-      '    float groundDrop = 1.0 - smoothstep(-0.35, 0.0, d.y);',
-      '    vec3 bounceCol = mix(uSkyHor * 0.52, vec3(0.04, 0.05, 0.08), uNight * 0.85);',
-      '    sky = mix(sky, bounceCol, groundDrop * 0.78);',
-      '  }',
-      '',
-      '  // Night starfield (two-tier stars + faint Milky Way band) drawn behind clouds',
-      '  float starVis = smoothstep(0.08, 0.45, d.y) * smoothstep(0.46, 0.88, uNight) * (1.0 - overcast * 0.88);',
-      '  if (starVis > 0.005) {',
-      '    float az = atan(d.z, d.x);',
-      '    float el = asin(clamp(d.y, -1.0, 1.0));',
-      '    // Subtle diagonal Milky Way glow band',
-      '    float mwBand = exp(-abs(d.y * 0.9 - d.x * 0.48 + 0.12) * 5.6);',
-      '    float mwNoise = fbm3(vec2(az * 2.8, el * 3.4));',
-      '    sky += vec3(0.42, 0.50, 0.72) * mwBand * mwNoise * starVis * 0.13;',
-      '',
-      '    // Primary bright twinkling stars with warm/cool color temp',
-      '    vec2 sGrid1 = vec2(az, el) * 112.0;',
-      '    vec2 si1 = floor(sGrid1);',
-      '    vec2 sf1 = fract(sGrid1) - 0.5;',
-      '    float sr1 = hash21(si1);',
-      '    if (sr1 > 0.986) {',
-      '      float sjx = (hash21(si1 + 3.1) - 0.5) * 0.48;',
-      '      float sjy = (hash21(si1 + 7.7) - 0.5) * 0.48;',
-      '      float dist = length(sf1 - vec2(sjx, sjy));',
-      '      float core = 1.0 - smoothstep(0.04, 0.26, dist);',
-      '      float tw = 0.68 + 0.32 * sin(t * (1.8 + sr1 * 2.5) + sr1 * 50.0);',
-      '      vec3 sCol = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.91, 0.76), hash21(si1 + 11.4));',
-      '      sky += sCol * core * tw * starVis * 1.15;',
-      '    }',
-      '    // Dense faint dust stars',
-      '    vec2 si2 = floor(vec2(az, el) * 215.0);',
-      '    float sr2 = hash21(si2 + 19.3);',
-      '    if (sr2 > 0.992) {',
-      '      sky += vec3(0.84, 0.89, 0.98) * starVis * 0.42;',
-      '    }',
-      '  }',
-      '',
-      '  // Multi-layered drifting clouds (high wispy cirrus + mid cumulus / monsoon)',
-      '  if (d.y > 0.025) {',
-      '    float persp = 1.0 / (d.y + 0.14);',
-      '    float horFade = smoothstep(0.025, 0.17, d.y) * (1.0 - smoothstep(0.34, 0.99, h));',
-      '',
-      '    // Layer A: High-altitude wispy cirrus streaks',
-      '    vec2 cirUv = d.xz * persp * vec2(0.85, 2.15) + vec2(t * 0.008, -t * 0.003);',
-      '    float cirWarp = vnoise(cirUv * 0.8 + vec2(t * 0.002, 0.0));',
-      '    float cirN = fbm3(cirUv + vec2(cirWarp * 0.35, 0.0));',
-      '    float cirrus = smoothstep(0.56 - uCloudDensity * 0.18, 0.86, cirN) * horFade * (1.0 - rainFac * 0.6);',
-      '    vec3 cirDay = mix(vec3(0.96, 0.95, 0.93), uSunColor * 1.18, 0.42 + 0.35 * pow(max(cosTheta, 0.0001), 2.0));',
-      '    vec3 cirCol = mix(cirDay, vec3(0.16, 0.21, 0.32), uNight * 0.86);',
-      '    sky = mix(sky, cirCol, cirrus * 0.32);',
-      '',
-      '    // Layer B: Billowing cumulus / heavy monsoon stratocumulus with self-shadowing',
-      '    vec2 cuv = d.xz * persp * 1.32 + vec2(t * (0.014 + rainFac * 0.016), t * (0.006 + rainFac * 0.007));',
-      '    float warp = vnoise(cuv * 0.65 - vec2(t * 0.004, 0.0));',
-      '    vec2 wcuv = cuv + vec2(warp - 0.5, warp * 0.6 - 0.3) * 0.38;',
-      '    float n = fbm4(wcuv);',
-      '    float nSun = fbm3(wcuv + sunD.xz * 0.11);',
-      '    float litEdge = clamp((n - nSun) * 3.1 + 0.52, 0.0, 1.0);',
-      '    float covLow = mix(0.62 - uCloudDensity * 0.38, 0.24, rainFac);',
-      '    float covHigh = max(covLow + 0.08, mix(0.86 - uCloudDensity * 0.16, 0.62, rainFac));',
-      '    float cloud = smoothstep(covLow, covHigh, n) * horFade;',
-      '',
-      '    // Forward-scattering silver-gold lining near sun + crisp sunlit crowns',
-      '    float silverLine = pow(max(cosTheta, 0.0001), 5.0) * (1.0 - cloud * 0.45) * sunFade;',
-      '    vec3 dayLit = mix(vec3(0.97, 0.95, 0.92), uSunColor * 1.32, 0.35 + 0.45 * pow(max(cosTheta, 0.0001), 2.2));',
-      '    vec3 dayShadow = mix(uSkyMid * 0.68, vec3(0.30, 0.31, 0.38), 0.50);',
-      '    vec3 stormLit = vec3(0.46, 0.51, 0.57);',
-      '    vec3 stormShadow = vec3(0.14, 0.17, 0.23);',
-      '    vec3 cDay = mix(mix(dayShadow, dayLit, litEdge), mix(stormShadow, stormLit, litEdge * 0.85), rainFac);',
-      '    cDay += uSunColor * silverLine * 0.42;',
-      '',
-      '    // Night clouds catch cool moonlight rim',
-      '    float moonSilver = pow(max(moonCos, 0.0001), 8.0) * (1.0 - rainFac * 0.65);',
-      '    vec3 cNight = mix(vec3(0.05, 0.07, 0.12), vec3(0.15, 0.20, 0.31), litEdge * 0.72 + moonSilver * 0.5);',
-      '    vec3 cCol = mix(cDay, cNight, uNight * 0.90);',
-      '    float cAlpha = cloud * mix(0.72, 0.90, rainFac);',
-      '    sky = mix(sky, cCol, cAlpha);',
-      '  }',
-      '',
-      '  gl_FragColor = vec4(sky, 1.0);',
-      '}'
-    ].join('\n');
+    const fragmentShader = `
+      varying vec3 vWorldDir;
+      varying vec3 vDomeDir;
+      varying vec2 vLightXZ;
+      uniform sampler2D uCloudField;
+      uniform vec3 uSunDir;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyMid;
+      uniform vec3 uSkyHor;
+      uniform vec3 uSunColor;
+      uniform float uNight;
+      uniform float uTime;
+      uniform float uCloudDensity;
+      uniform float uRain;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(0.1031, 0.1137));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        vec3 localDir = normalize(vDomeDir);
+        float h = max(d.y, 0.0);
+        vec3 sun = normalize(uSunDir);
+        float rain = uRain >= 0.0 ? clamp(uRain, 0.0, 1.0) : smoothstep(0.64, 0.86, uCloudDensity);
+        float clearAir = 1.0 - rain;
+        float day = 1.0 - uNight;
+        float daylight = day * smoothstep(-0.085, 0.095, sun.y);
+        float twilight = 1.0 - smoothstep(0.01, 0.29, sun.y);
+        float facing = clamp(dot(d, sun), 0.0, 1.0);
+        float horizon = exp(-h * mix(9.0, 5.4, rain));
+
+        // A long optical path toward the horizon scatters warm light through
+        // the haze. The zenith retains a cool cast even at golden hour.
+        vec3 zenith = mix(uSkyTop, vec3(0.055, 0.225, 0.47), 0.44 * clearAir * day);
+        vec3 middle = mix(uSkyMid, vec3(0.205, 0.418, 0.67), 0.50 * clearAir * daylight);
+        vec3 sky = mix(middle, zenith, smoothstep(0.09, 0.66, h));
+        sky *= 1.0 - 0.65 * uNight;
+        vec3 storm = vec3(0.19, 0.24, 0.30) * (1.0 - h * 0.63) * mix(0.21, 1.0, day);
+        sky = mix(sky, storm, rain * 0.78);
+        vec3 haze = mix(uSkyHor, uSunColor, 0.32 * daylight * facing * facing * clearAir);
+        sky = mix(sky, haze, horizon);
+        sky += uSunColor * (0.22 + 0.42 * twilight) * exp(-9.0 * abs(h - 0.09))
+          * pow(facing, 5.0) * daylight * clearAir;
+
+        // Angular distances retain precision on mediump devices near the disc.
+        float sd = length(d - sun);
+        float visibility = daylight * clearAir * clearAir;
+        float aureole = 0.85 / (1.0 + 470.0 * sd * sd) + 0.19 * pow(facing, 11.0);
+        sky += uSunColor * aureole * visibility;
+        float disc = 1.0 - smoothstep(0.013, 0.017, sd);
+        sky += mix(vec3(3.6, 3.4, 3.0), uSunColor * 2.6, twilight) * disc * visibility;
+        vec3 moon = normalize(vec3(-sun.x * 0.74, 0.31 - sun.y * 0.46, sun.z));
+        float md = length(d - moon);
+        float moonGlow = 1.0 / (1.0 + 185.0 * md * md);
+        float maria = texture2D(uCloudField, (d.xy - moon.xy) * 4.2).g;
+        float moonDisc = (1.0 - smoothstep(0.015, 0.019, md)) * (0.84 + maria * 0.50);
+        sky += vec3(0.74, 0.86, 1.0) * uNight * clearAir * (moonDisc + moonGlow * 0.18);
+
+        float starVis = smoothstep(0.09, 0.41, h) * smoothstep(0.54, 0.95, uNight) * clearAir;
+        if (starVis > 0.001) {
+          vec2 grid = localDir.xz / (0.56 + h) * 123.0;
+          vec2 cell = floor(grid);
+          float seed = hash21(cell);
+          vec2 off = vec2(hash21(cell + 7.7), hash21(cell - 3.1)) - 0.5;
+          float dist = length(fract(grid) - 0.5 - off * 0.5);
+          float core = 1.0 - smoothstep(0.035, 0.23, dist);
+          float flicker = 0.84 + 0.16 * sin(uTime * 1.8 + seed * 30.0);
+          sky += vec3(0.78, 0.89, 1.0) * core * starVis * flicker * smoothstep(0.97, 1.0, seed);
+          float band = exp(-abs(localDir.y * 0.9 - localDir.x * 0.48 + 0.12) * 6.5);
+          sky += vec3(0.012, 0.018, 0.031) * band * starVis;
+        }
+
+        // Two cloud decks with different wind and apparent parallax. Curving
+        // the projection near the horizon avoids a dense band of tiny clouds.
+        vec2 plane = localDir.xz / sqrt(h * h + 0.037);
+        vec2 wind = vec2(0.0010, -0.0004) * uTime;
+        vec2 highUv = plane * vec2(0.071, 0.215) + wind;
+        vec3 high = texture2D(uCloudField, highUv).rgb;
+        float veil = smoothstep(0.51, 0.78, high.r + (high.g - 0.5) * 0.26);
+        vec3 veilTint = mix(vec3(0.085, 0.10, 0.15), mix(vec3(0.98), uSunColor, 0.56), day);
+        sky = mix(sky, veilTint, veil * smoothstep(0.04, 0.23, h) * clearAir * 0.31);
+
+        vec2 uv = plane * 0.158 + wind * (1.6 + 2.3 * rain);
+        vec2 warp = texture2D(uCloudField, uv * 0.61 - wind * 0.4).gb - 0.5;
+        uv += warp * 0.035;
+        vec3 field = texture2D(uCloudField, uv).rgb;
+        float shape = field.r + (field.g - 0.5) * 0.18 + (high.b - 0.5) * 0.06;
+        float threshold = mix(0.605 - 0.24 * uCloudDensity, 0.29, rain);
+        float thickness = max(shape - threshold, 0.0);
+        float density = 1.0 - exp(-thickness * mix(13.0, 9.0, rain));
+        // Sample toward the light twice to find shadowed pockets, bright
+        // crowns and a backlit rim along the thinner edge of each cloud.
+        float nearLight = texture2D(uCloudField, uv + vLightXZ * 0.011).r;
+        float farLight = texture2D(uCloudField, uv + vLightXZ * 0.036).r;
+        float occlusion = max(nearLight - threshold, 0.0) * 5.4
+                        + max(farLight - threshold, 0.0) * 2.7;
+        float light = clamp(exp(-occlusion) + (field.r - nearLight) * 1.9, 0.0, 1.0);
+        float rim = (1.0 - density) * pow(facing, 8.0) * visibility;
+        vec3 lit = mix(vec3(1.04, 1.02, 1.0), uSunColor, 0.32 + twilight * 0.56);
+        vec3 base = mix(middle * 0.60, vec3(0.22, 0.24, 0.30), 0.55);
+        vec3 clouds = mix(base, lit, 0.14 + 0.86 * light) + uSunColor * rim * 1.45;
+        clouds = mix(clouds, mix(vec3(0.083, 0.104, 0.145), vec3(0.54, 0.60, 0.68), light), rain);
+        vec3 nightClouds = mix(vec3(0.016, 0.023, 0.046), vec3(0.115, 0.15, 0.23), light);
+        nightClouds += vec3(0.20, 0.24, 0.35) * moonGlow * (1.0 - density);
+        clouds = mix(clouds, nightClouds, uNight);
+        sky = mix(sky, clouds, density * smoothstep(0.022, 0.175, h));
+        sky = mix(haze * 0.46, sky, smoothstep(-0.24, 0.0, d.y));
+        gl_FragColor = vec4(sky, 1.0);
+        #include <tonemapping_fragment>
+        #include <${THREE.ShaderChunk.colorspace_fragment ? "colorspace_fragment" : "encodings_fragment"}>
+      }
+    `;
 
     const mat = new THREE.ShaderMaterial({
       uniforms,
@@ -387,10 +347,12 @@
       depthWrite: false
     });
 
+    mat.addEventListener('dispose', () => uniforms.uCloudField.value.dispose());
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'nfsAtmosphericSky';
     mesh.frustumCulled = false;
-    mesh.renderOrder = -10;
+    // Let opaque geometry reject hidden sky samples before the transparent pass.
+    mesh.renderOrder = 1000;
     mesh.userData.isAtmosphericSky = true;
     return mesh;
   }
@@ -478,6 +440,7 @@
       uSunColor: { value: new THREE.Color(o.sunColor || '#ffd994') },
       uSunDir: { value: sunDir },
       uNight: { value: typeof o.night === 'number' ? o.night : 0.0 },
+      uWaveBasis: { value: new THREE.Vector4(1,0,0,0) },
       uWaveScale: { value: typeof o.waveScale === 'number' ? o.waveScale : base.waveScale },
       uWaveSpeed: { value: typeof o.waveSpeed === 'number' ? o.waveSpeed : base.waveSpeed },
       uWaveHeight: { value: typeof o.waveHeight === 'number' ? o.waveHeight : base.waveHeight },
@@ -500,8 +463,12 @@
       '',
       'void main() {',
       '  vUv = uv;',
-      '  vec4 wp = modelMatrix * vec4(position, 1.0);',
-      '  mat3 m3 = mat3(modelMatrix[0].xyz, modelMatrix[1].xyz, modelMatrix[2].xyz);',
+      '  mat4 world = modelMatrix;',
+      '  #ifdef USE_INSTANCING',
+      '    world *= instanceMatrix;',
+      '  #endif',
+      '  vec4 wp = world * vec4(position, 1.0);',
+      '  mat3 m3 = mat3(world[0].xyz, world[1].xyz, world[2].xyz);',
       '  vec3 wn = normalize(m3 * normal);',
       '  float t = mod(uTime, 1200.0) * uWaveSpeed;',
       '  float sc = uWaveScale;',
@@ -537,6 +504,7 @@
       'uniform float uWaveScale;',
       'uniform float uWaveSpeed;',
       'uniform float uFoamStrength;',
+      'uniform vec4 uWaveBasis;',
       'uniform float uEdgeFoam;',
       'uniform float uOpacity;',
       'uniform vec3 uFogColor;',
@@ -591,12 +559,14 @@
       '',
       'void main() {',
       '  float t = mod(uTime, 1200.0) * uWaveSpeed;',
-      '  vec2 p = vWorldPos.xz * uWaveScale;',
+      '  mat2 turn=mat2(uWaveBasis.x,uWaveBasis.y,-uWaveBasis.y,uWaveBasis.x);',
+      '  vec2 p = (turn * vWorldPos.xz + uWaveBasis.zw) * uWaveScale;',
       '',
       '  // Privateer-style 6-wavelet + FBM normal slopes (faded gently far out)',
       '  float dist = length(cameraPosition - vWorldPos);',
       '  float fade = 1.0 - smoothstep(85.0, 260.0, dist);',
       '  vec2 rg = sRipple(p, t) * (0.048 * (0.35 + 0.65 * fade));',
+      '  rg=rg*turn;',
       '  vec3 N = normalize(vec3(-rg.x, 1.0, -rg.y));',
       '  vec3 V = normalize(cameraPosition - vWorldPos);',
       '  float ndotv = clamp(dot(N, V), 0.0, 1.0);',
@@ -648,6 +618,8 @@
       '  col = mix(col, fogCol, clamp(fogF, 0.0, 0.92));',
       '',
       '  gl_FragColor = vec4(col, uOpacity);',
+      '  #include <tonemapping_fragment>',
+      THREE.ShaderChunk.colorspace_fragment ? '  #include <colorspace_fragment>' : '  #include <encodings_fragment>',
       '}'
     ].join('\n');
 
@@ -668,289 +640,130 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 3. 512px Procedural PBR Road Textures (Albedo + Normal + Roughness)
-   *    Seamlessly tileable aggregate, cracks, tar patches, tire tracks,
-   *    subtle oil-sheen iridescence & damp puddles.
+   * 3. Road surface. The race mesh supplies one UV repeat per eight segments.
+   *    Use a long strip, keeping the same texel density and dash cadence on
+   *    smaller devices. Bake all three maps from the same surface samples.
    * -------------------------------------------------------------------------- */
   function makeRoadPBR(THREE, stage) {
-    const isRain = !!(stage && stage.weather === 'rain');
-    const isDust = !!(stage && stage.weather === 'dust');
+    const rain = stage && stage.weather === 'rain';
+    const dust = stage && stage.weather === 'dust';
     const city = (stage && stage.city) || '';
-    const W = 512, H = 512;
+    const worn = city === 'Peshawar' || city === 'Quetta';
     const seed = hashSeed('road|' + ((stage && stage.id) || 'def'));
     const rng = makeRng(seed);
-    const nCoarse = makePeriodicNoise(seed + 11, 8);
-    const nMid = makePeriodicNoise(seed + 29, 32);
-
-    const TRACKS = [59, 111, 230, 282, 401, 453];
+    const lowMemory = typeof navigator !== 'undefined' &&
+      (navigator.deviceMemory <= 4 || /Android|iPhone|iPad/i.test(navigator.userAgent));
+    const tiles = lowMemory ? 2 : 4;
+    const W = 512, H = W * tiles;
+    const base = makePeriodicNoise(seed + 11, 8, 8 * tiles);
+    const gravel = makePeriodicNoise(seed + 29, 128, 128 * tiles);
+    const wear = makePeriodicNoise(seed + 39, 32, 16 * tiles);
+    const runoff = makePeriodicNoise(seed + 51, 16, 8 * tiles);
     const height = new Float32Array(W * H);
+    const repair = new Uint8Array(W * H);
+
+    // Patched utility trenches, worn joints and thin branching bitumen seals.
+    // Marking the same texels in all channels keeps highlights on the seams.
+    for (let i = 0; i < (worn ? tiles + 1 : city === 'Islamabad' ? 1 : tiles - 1); i++) {
+      const x0 = 26 + Math.floor(rng() * 370), y0 = Math.floor(rng() * H);
+      const w = 36 + Math.floor(rng() * 66), h = 38 + Math.floor(rng() * 115);
+      for (let dy = 0; dy <= h; dy++) {
+        const row = ((y0 + dy) % H) * W + x0;
+        const shift = Math.round(Math.sin(dy * 0.19) + rng() * 0.8);
+        for (let dx = 0; dx <= w; dx++) {
+          const seam = !dx || !dy || dx === w || dy === h;
+          repair[row + dx + shift] = seam ? 210 : 65;
+        }
+      }
+    }
+    function seal(x, y, angle, length, branch) {
+      let heading = angle;
+      for (let i = 0; i < length; i++) {
+        if (i % 5 === 0) heading = heading * 0.6 + angle * 0.4 + (rng() - 0.5) * 1.4;
+        x += Math.cos(heading);
+        y += Math.sin(heading);
+        if (x < 4 || x > W - 4) break;
+        repair[wrapCoord(Math.floor(y), H) * W + Math.floor(x)] = 100 + rng() * 145;
+        if (branch && i === (length >> 1)) seal(x, y, heading + 1.1, length >> 2, false);
+      }
+    }
+    for (let i = 0; i < tiles * (worn ? 5 : 2); i++) {
+      seal(rng() * W, rng() * H, rng() * Math.PI * 2, Math.floor(42 + rng() * 128), true);
+    }
+
+    const aCv = document.createElement('canvas'), rCv = document.createElement('canvas');
+    aCv.width = rCv.width = W;
+    aCv.height = rCv.height = H;
+    const ac = aCv.getContext('2d'), rc = rCv.getContext('2d');
+    const albedo = ac.createImageData(W, H), rough = rc.createImageData(W, H);
+    const a = albedo.data, r = rough.data;
+    const roadTone = rain ? 57 : dust ? 91 : city === 'Islamabad' ? 73 : 79;
     for (let y = 0; y < H; y++) {
       const v = y / H;
+      const phase = y % 256;
+      const drift = (base(0.5, v) - 0.5) * 12;
       for (let x = 0; x < W; x++) {
+        const i = y * W + x, j = i * 4;
         const u = x / W;
-        const agg = (rng() - 0.5) * 0.34;
-        const coarse = (nCoarse(u, v) - 0.5) * 0.22;
-        const micro = (nMid(u, v) - 0.5) * 0.14;
-        let rut = 0;
-        for (let k = 0; k < TRACKS.length; k++) {
-          const d = Math.abs(x - TRACKS[k]);
-          if (d < 16) rut -= (1 - d / 16) * 0.22;
+        const coarse = base(u, v) - 0.5;
+        const chip = gravel(u, v) - 0.5;
+        const stain = wear(u, v) - 0.5;
+        const grain = rng() - 0.5;
+        const tar = repair[i] / 255;
+        const edgeDist = Math.min(x, W - 1 - x);
+        const shoulder = clamp01(1 - edgeDist / 46 + stain * 0.52 + chip * 0.21);
+        // Lateral wander, feathered edges and intermittent polishing under wheels.
+        const lane = Math.abs((x + drift + W / 3) % (W / 3) - W / 6);
+        const rut = clamp01(1 - Math.abs(lane - 26) / 22);
+        const polish = rut * rut * (0.62 + stain * 0.62 + coarse * 0.38);
+        const water = runoff(u, v) + stain * 0.22 + chip * 0.085 + shoulder * 0.13;
+        const pool = clamp01((water - 0.69) * 5.2);
+        const wetness = pool * (rain ? 1 : 0.1);
+        const stone = chip * 18 + grain * 27 + (grain > 0.46 ? 11 : 0);
+        let tone = roadTone + coarse * 13 + stain * 9 + stone * (1 - wetness * 0.78)
+          - polish * 9 - tar * 34 - wetness * 17 + shoulder * (dust ? 34 : rain ? -9 : 14);
+        let glossLoss = (rain ? 164 : 210) + grain * 24 + chip * 24 + coarse * 14
+          - polish * 30 - tar * 52 - pool * (rain ? 104 : 12);
+        let relief = 0.5 + (grain * 0.24 + chip * 0.14 + stain * 0.1) *
+          (1 - polish * 0.31) * (1 - wetness * 0.94) - tar * 0.18;
+
+        // 15 cm thermoplastic with chipped edges and glass-bead road studs.
+        const divider = Math.min(Math.abs(x - 170.5), Math.abs(x - 340.5));
+        const lineDist = Math.abs(edgeDist - 14);
+        const solid = lineDist < 3.5;
+        const dash = divider < 3.5 && phase >= 72 && phase < 162;
+        let red = tone + (dust ? 9 : -1) + shoulder * 5;
+        let green = tone;
+        let blue = tone + (dust ? -11 : rain ? 4 : 1) - shoulder * 6;
+        if (solid || dash) {
+          const width = solid ? 3.4 - lineDist : 3.05 - divider;
+          const paint = clamp01(width + grain * 0.66) *
+            clamp01((worn ? 0.66 : 0.81) + stain * 0.31 + grain * 0.29 + chip * 0.32 - tar * 0.55);
+          red += (224 - red) * paint;
+          green += ((solid ? 210 : 221) - green) * paint;
+          blue += ((solid ? 164 : 211) - blue) * paint;
+          relief += paint * 0.09;
+          glossLoss -= paint * 35;
+        } else if (divider < 2 && phase >= 208 && phase < 212) {
+          const reflector = phase === 211 && divider < 1;
+          red = reflector ? 250 : 76;
+          green = reflector ? 215 : 73;
+          blue = reflector ? 139 : 68;
+          relief += 0.19;
+          glossLoss = reflector ? 65 : 140;
         }
-        height[y * W + x] = 0.5 + agg + coarse + micro + rut;
+        height[i] = relief;
+        a[j] = red; a[j + 1] = green; a[j + 2] = blue; a[j + 3] = 255;
+        r[j] = r[j + 1] = r[j + 2] = glossLoss;
+        r[j + 3] = 255;
       }
     }
-
-    // Tar-sealed asphalt repair patches stamped into height + albedo + roughness
-    const patches = [];
-    const patchCount = city === 'Islamabad' ? 1 : (city === 'Peshawar' || city === 'Quetta' ? 4 : 2);
-    for (let i = 0; i < patchCount; i++) {
-      const px = 44 + Math.floor(rng() * (W - 140));
-      const py = 20 + Math.floor(rng() * (H - 120));
-      const pw = 42 + Math.floor(rng() * 58);
-      const ph = 48 + Math.floor(rng() * 76);
-      patches.push({ px, py, pw, ph, darker: rng() > 0.32 });
-      for (let yy = py; yy < Math.min(H, py + ph); yy++) {
-        for (let xx = px; xx < Math.min(W, px + pw); xx++) {
-          const border = xx - px < 2 || yy - py < 2 || px + pw - xx <= 2 || py + ph - yy <= 2;
-          height[yy * W + xx] += border ? -0.24 : 0.09;
-        }
-      }
-    }
-
-    // Branching hairline asphalt cracks stamped into height + albedo
-    const cracks = [];
-    const crackCount = (isRain || city === 'Peshawar' || city === 'Quetta') ? 10 : 6;
-    for (let i = 0; i < crackCount; i++) {
-      let cx = rng() * W, cy = rng() * H;
-      const pts = [[cx, cy]];
-      const branchPts = [];
-      for (let s = 0; s < 18; s++) {
-        cx += (rng() - 0.5) * 26;
-        cy += (rng() - 0.5) * 26;
-        pts.push([cx, cy]);
-        const ix = wrapCoord(Math.round(cx), W);
-        const iy = wrapCoord(Math.round(cy), H);
-        height[iy * W + ix] = 0.04;
-        if (s === 6 && rng() > 0.45) {
-          let bx = cx, by = cy;
-          const b = [[bx, by]];
-          for (let bs = 0; bs < 6; bs++) {
-            bx += (rng() - 0.5) * 22;
-            by += (rng() - 0.5) * 22;
-            b.push([bx, by]);
-            height[wrapCoord(Math.round(by), H) * W + wrapCoord(Math.round(bx), W)] = 0.08;
-          }
-          branchPts.push(b);
-        }
-      }
-      cracks.push({ pts, branchPts });
-    }
-
-    // Glossy puddle descriptors (shared across albedo, roughness & flattened normal!)
-    const puddles = [];
-    const puddleCount = isRain ? 24 : (city === 'Karachi' || city === 'Lahore') ? 6 : 2;
-    for (let i = 0; i < puddleCount; i++) {
-      const px = 42 + rng() * (W - 84);
-      const py = rng() * H;
-      const rx = 24 + rng() * (isRain ? 68 : 34);
-      const ry = rx * (0.72 + rng() * 0.55);
-      puddles.push({ px, py, rx, ry });
-      // Calm micro-normal height inside puddles so sky/headlight reflections read glassy
-      const maxR = Math.max(rx, ry);
-      const x0 = Math.floor(px - maxR), x1 = Math.ceil(px + maxR);
-      const y0 = Math.floor(py - maxR), y1 = Math.ceil(py + maxR);
-      for (let yy = y0; yy <= y1; yy++) {
-        const dy = (yy - py) / ry;
-        const wy = wrapCoord(yy, H);
-        for (let xx = x0; xx <= x1; xx++) {
-          const dx = (xx - px) / rx;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < 0.85) {
-            const blend = 1 - Math.sqrt(d2 / 0.85);
-            const idx = wy * W + wrapCoord(xx, W);
-            height[idx] = height[idx] * (1 - blend * 0.72) + 0.36 * (blend * 0.72);
-          }
-        }
-      }
-    }
-
-    // Albedo map
-    const aCv = document.createElement('canvas');
-    aCv.width = W; aCv.height = H;
-    const ac = aCv.getContext('2d');
-    const baseAsphalt = isRain ? '#282e3b' : isDust ? '#564c42' : '#3d414b';
-    ac.fillStyle = baseAsphalt;
-    ac.fillRect(0, 0, W, H);
-
-    // Subtle wrapped tonal mottling so repeated road slabs never look flat
-    for (let i = 0; i < 38; i++) {
-      const mx = rng() * W, my = rng() * H, mr = 28 + rng() * 68;
-      const isLight = i % 2 === 0;
-      drawWrapped(W, mx, my, mr, (px, py) => {
-        const mg = ac.createRadialGradient(px, py, 4, px, py, mr);
-        mg.addColorStop(0, isLight ? 'rgba(255,250,240,0.048)' : 'rgba(8,10,14,0.085)');
-        mg.addColorStop(1, 'rgba(0,0,0,0)');
-        ac.fillStyle = mg;
-        ac.beginPath(); ac.arc(px, py, mr, 0, Math.PI * 2); ac.fill();
-      });
-    }
-
-    // Multi-mineral tarmac aggregate (basalt, pale silica, warm quartz grit)
-    for (let i = 0; i < 14000; i++) {
-      const x = rng() * W, y = rng() * H;
-      const lum = rng();
-      const sz = lum > 0.93 ? 2.6 : lum > 0.75 ? 1.8 : 1.4;
-      if (lum > 0.96 && !isDust) {
-        ac.fillStyle = 'rgba(220,214,200,0.16)';
-      } else if (lum > 0.52) {
-        ac.fillStyle = `rgba(255,250,240,${(0.032 + (lum - 0.5) * 0.095).toFixed(3)})`;
-      } else {
-        ac.fillStyle = `rgba(0,0,0,${(0.095 + (0.5 - lum) * 0.17).toFixed(3)})`;
-      }
-      ac.fillRect(x, y, sz, sz);
-    }
-
-    // Asphalt patches with tar-sealed borders
-    for (const pt of patches) {
-      ac.fillStyle = pt.darker ? 'rgba(18,20,26,0.46)' : 'rgba(92,94,104,0.22)';
-      ac.fillRect(pt.px, pt.py, pt.pw, pt.ph);
-      ac.strokeStyle = 'rgba(8,9,12,0.62)';
-      ac.lineWidth = 2.6;
-      ac.strokeRect(pt.px, pt.py, pt.pw, pt.ph);
-    }
-
-    // Feathered rubberized tire tracks + lane-center oil darkening
-    for (const tx of TRACKS) {
-      const tg = ac.createLinearGradient(tx - 17, 0, tx + 17, 0);
-      const a0 = isRain ? 0.46 : 0.30;
-      tg.addColorStop(0, 'rgba(6,8,12,0)');
-      tg.addColorStop(0.5, `rgba(6,8,12,${a0})`);
-      tg.addColorStop(1, 'rgba(6,8,12,0)');
-      ac.fillStyle = tg;
-      ac.fillRect(tx - 17, 0, 34, H);
-    }
-    for (const lc of [85, 256, 427]) {
-      const og = ac.createLinearGradient(lc - 11, 0, lc + 11, 0);
-      og.addColorStop(0, 'rgba(12,10,8,0)');
-      og.addColorStop(0.5, `rgba(10,8,6,${isRain ? 0.18 : 0.13})`);
-      og.addColorStop(1, 'rgba(12,10,8,0)');
-      ac.fillStyle = og;
-      ac.fillRect(lc - 11, 0, 22, H);
-    }
-
-    // Subtle iridescent oil-sheen spots along urban/wet center lanes
-    const oilCount = isRain ? 7 : (city === 'Karachi' || city === 'Lahore' ? 3 : 1);
-    for (let i = 0; i < oilCount; i++) {
-      const ox = [85, 256, 427][i % 3] + (rng() - 0.5) * 28;
-      const oy = rng() * H;
-      const or = 12 + rng() * 20;
-      drawWrapped(W, ox, oy, or, (px, py) => {
-        const og = ac.createRadialGradient(px, py, 2, px, py, or);
-        og.addColorStop(0, isRain ? 'rgba(62,108,136,0.16)' : 'rgba(54,84,104,0.08)');
-        og.addColorStop(0.45, isRain ? 'rgba(116,74,122,0.12)' : 'rgba(92,64,98,0.05)');
-        og.addColorStop(0.75, 'rgba(124,108,58,0.06)');
-        og.addColorStop(1, 'rgba(0,0,0,0)');
-        ac.fillStyle = og;
-        ac.beginPath(); ac.arc(px, py, or, 0, Math.PI * 2); ac.fill();
-      });
-    }
-
-    // Subtle darkening where puddles sit on dry/wet asphalt
-    for (const pd of puddles) {
-      drawWrapped(W, pd.px, pd.py, Math.max(pd.rx, pd.ry), (px, py) => {
-        ac.save();
-        ac.translate(px, py);
-        ac.scale(1, pd.ry / pd.rx);
-        const pg = ac.createRadialGradient(0, 0, 2, 0, 0, pd.rx);
-        pg.addColorStop(0, isRain ? 'rgba(8,12,20,0.34)' : 'rgba(12,14,18,0.18)');
-        pg.addColorStop(1, 'rgba(0,0,0,0)');
-        ac.fillStyle = pg;
-        ac.beginPath(); ac.arc(0, 0, pd.rx, 0, Math.PI * 2); ac.fill();
-        ac.restore();
-      });
-    }
-
-    // Edge grime + wind-blown dust drift along road shoulders
-    for (const sx of [0, W - 56]) {
-      const g = ac.createLinearGradient(sx, 0, sx === 0 ? 56 : W, 0);
-      const edgeCol = isDust ? 'rgba(192,154,106,0.46)' : isRain ? 'rgba(8,12,16,0.44)' : 'rgba(120,106,86,0.24)';
-      g.addColorStop(sx === 0 ? 0 : 1, edgeCol);
-      g.addColorStop(sx === 0 ? 1 : 0, 'rgba(0,0,0,0)');
-      ac.fillStyle = g;
-      ac.fillRect(sx, 0, 56, H);
-    }
-
-    // Branching tar-sealed cracks
-    ac.strokeStyle = 'rgba(7,8,11,0.62)';
-    for (const ck of cracks) {
-      ac.lineWidth = 1.9;
-      ac.beginPath();
-      ac.moveTo(ck.pts[0][0], ck.pts[0][1]);
-      for (let k = 1; k < ck.pts.length; k++) ac.lineTo(ck.pts[k][0], ck.pts[k][1]);
-      ac.stroke();
-      ac.lineWidth = 1.1;
-      for (const br of ck.branchPts) {
-        ac.beginPath();
-        ac.moveTo(br[0][0], br[0][1]);
-        for (let k = 1; k < br.length; k++) ac.lineTo(br[k][0], br[k][1]);
-        ac.stroke();
-      }
-    }
-
-    // Crisp Pakistani edge lines & weathered lane dashes
-    ac.fillStyle = isRain ? 'rgba(232,226,204,0.85)' : 'rgba(246,240,218,0.88)';
-    ac.fillRect(10, 0, 10, H);
-    ac.fillRect(W - 20, 0, 10, H);
-    ac.fillStyle = 'rgba(242,235,212,0.54)';
-    for (const oy of [0, 256]) {
-      ac.fillRect(168, oy + 12, 8, 126);
-      ac.fillRect(336, oy + 12, 8, 126);
-    }
-    // Aggregate scuffing chipped into painted road stripes
-    ac.fillStyle = baseAsphalt;
-    for (let i = 0; i < 280; i++) {
-      const lx = [12, 170, 338, W - 18][i % 4] + (rng() * 6 - 1);
-      ac.fillRect(lx, rng() * H, 2.4, 2 + rng() * 4.5);
-    }
-
-    const map = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(aCv)), true, 8);
-
-    // Roughness map (dark = glossy wet/worn specular reflection)
-    const rCv = document.createElement('canvas');
-    rCv.width = W; rCv.height = H;
-    const rc = rCv.getContext('2d');
-    rc.fillStyle = isRain ? '#626262' : '#c8c8c8';
-    rc.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2800; i++) {
-      const v = isRain ? 68 + Math.floor(rng() * 46) : 168 + Math.floor(rng() * 58);
-      rc.fillStyle = `rgb(${v},${v},${v})`;
-      rc.fillRect(rng() * W, rng() * H, 3, 3);
-    }
-    // Worn tire tracks are noticeably smoother/glossier
-    rc.fillStyle = isRain ? '#323232' : '#888888';
-    for (const tx of TRACKS) rc.fillRect(tx - 14, 0, 28, H);
-    // Tarred patches reflect slightly differently
-    for (const pt of patches) {
-      rc.fillStyle = isRain ? '#262626' : '#969696';
-      rc.fillRect(pt.px, pt.py, pt.pw, pt.ph);
-    }
-    // Mirror-like puddles aligned with albedo & flattened normal height
-    for (const pd of puddles) {
-      drawWrapped(W, pd.px, pd.py, Math.max(pd.rx, pd.ry), (px, py) => {
-        rc.save();
-        rc.translate(px, py);
-        rc.scale(1, pd.ry / pd.rx);
-        const g = rc.createRadialGradient(0, 0, 2, 0, 0, pd.rx);
-        g.addColorStop(0, isRain ? '#0c0c0c' : '#3a3a3a');
-        g.addColorStop(0.55, isRain ? '#242424' : '#686868');
-        g.addColorStop(1, 'rgba(110,110,110,0)');
-        rc.fillStyle = g;
-        rc.beginPath(); rc.arc(0, 0, pd.rx, 0, Math.PI * 2); rc.fill();
-        rc.restore();
-      });
-    }
+    ac.putImageData(albedo, 0, 0);
+    rc.putImageData(rough, 0, 0);
+    const map = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(aCv)), true, lowMemory ? 4 : 8);
     const roughnessMap = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(rCv)), false, 4);
-    const normalMap = heightToNormalTexture(THREE, height, W, H, isRain ? 1.85 : 2.9);
+    const normalMap = heightToNormalTexture(THREE, height, W, H, rain ? 1.45 : 1.9);
+    for (const texture of [map, roughnessMap, normalMap]) texture.repeat.y = 1 / tiles;
     return { map, normalMap, roughnessMap };
   }
 
@@ -1261,7 +1074,8 @@
       ctx.clearRect(0, 0, 256, 256);
       drawFn(ctx);
       const t = markOwned(new THREE.CanvasTexture(cv));
-      if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+      if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+    else t.encoding = THREE.sRGBEncoding;
       return t;
     };
 
