@@ -26,12 +26,24 @@ const frustum=new THREE.Frustum().setFromProjectionMatrix(
 const project=()=>({x:0,y:0,z:0,yaw:0,pitch:0});
 for(const id in GTRoutesData) {
   require('../vendor/tracks/'+id+'.js');
+  require('../vendor/infill/'+id+'.js');
   const stage={id,city:id}, route=GTRouteGeometry.get(stage);
   const segments=Array.from(route.junction,(junction,i)=>({
     junction, junctionGap:route.gap[i],clearanceLeft:route.left[i],clearanceRight:route.right[i],
     curve:5.4*Math.tanh(route.turn[i]*17)
   }));
   const track={route,stage,segments,N:route.N,traffic:[]};
+  const plan=Districts.layout(track,id);
+  assert.equal(plan.period.year,1997);
+  assert.equal(plan.period.verge.length,Math.ceil(route.N/6));
+  assert.ok(plan.sites.some(Boolean));
+  assert.equal(Districts.layout(track,id),plan);
+  plan.sites.forEach((kind,index)=>{
+    const n=index>>1, bit=index%2 ? 1 : 2;
+    for(let j=n-3;j<=n+3;j++)assert.equal(segments[j].junctionGap&bit,0,id+' '+kind);
+    const zone=NFSTracks[id].zones.find(z=>n/route.N>=z.startFrac && n/route.N<z.endFrac);
+    if(bit===1)assert.ok(!['hanna-lake','clifton','dodarya'].includes(zone.id));
+  });
   const race={stage,track,player:{x:0,z:0,speed:2,car:{}},rivals:[],fx:{rain:id==='murree'?1:0}};
   const used=new Set();
   let samples=0, before=0, after=0;

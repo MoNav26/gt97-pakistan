@@ -507,7 +507,7 @@
     ['F-7 JINNAH SUPER', 'CAFES · BOOKS · ART', '#5b3fa0', '#f59e0b'],
     ['MARGALLA HILLS', 'KEEP TRAIL CLEAN', '#1b5e38', '#86efac'],
     ['FAISAL AVENUE', 'CAPITAL CEREMONIAL DRIVE', '#0b4d34', '#e6c15a'],
-    ['SHAKARPARIAN PARK', 'MONUMENT OVERLOOK', '#1e3a5f', '#facc15'],
+    ['SHAKARPARIAN PARK', 'HILL VIEW', '#1e3a5f', '#facc15'],
     ['ISLAMABAD', 'CITY OF GARDENS', '#0e4c8a', '#38bdf8']
   ];
 
@@ -517,7 +517,7 @@
     ['MARGALLA HILLS', 'NATIONAL PARK'],
     ['FAISAL AVENUE', 'MOSQUE VISTA →'],
     ['ZERO POINT', 'ISLAMABAD'],
-    ['SHAKARPARIAN', 'MONUMENT RIDGE'],
+    ['SHAKARPARIAN', 'PARK ROAD'],
     ['F-6 SUPER MARKET', 'CAPITAL CIVIC CENTER']
   ];
 
@@ -593,12 +593,12 @@
     },
     {
       id: 'shakarparian',
-      name: 'Shakarparian & Pakistan Monument Ridge',
+      name: 'Shakarparian Hills',
       subtitle: 'Cedar slopes, park walls & scenic overlooks',
       startFrac: 0.84,
       endFrac: 1.0,
       props: ['pine', 'retainingWall', 'parkLamp', 'sign', 'flag', 'neem', 'foliageCluster', 'chaiCart', 'overheadBanner', 'paintedKerb'],
-      billboards: [['SHAKARPARIAN', 'MONUMENT RIDGE'], ['ZERO POINT', 'ISLAMABAD']],
+      billboards: [['SHAKARPARIAN', 'PARK ROAD'], ['ZERO POINT', 'ISLAMABAD']],
       sideBias: {
         left: ['pine', 'foliageCluster', 'parkLamp', 'sign', 'retainingWall', 'flag', 'paintedKerb'],
         right: ['retainingWall', 'pine', 'foliageCluster', 'parkLamp', 'chaiCart', 'neem', 'overheadBanner', 'sign']
@@ -609,10 +609,8 @@
   ];
 
   const landmarkPlacements = [
-    { id: 'centaurus', frac: 0.11, side: -1, offsetX: -42, offsetY: 0, scale: 1.0, yawOffset: 0.25 },
     { id: 'margalla', frac: 0.52, side: -1, offsetX: -54, offsetY: -1, scale: 1.15, yawOffset: 0.12 },
     { id: 'faisal', frac: 0.77, side: 1, offsetX: 38, offsetY: 0, scale: 1.05, yawOffset: -0.38 },
-    { id: 'monument', frac: 0.91, side: 1, offsetX: 34, offsetY: 0, scale: 1.0, yawOffset: -0.42 }
   ];
 
   const gantryStyle = {
@@ -1561,60 +1559,6 @@
       lookout.scale.set(6.5, 0.8, 3.8);
       lookout.position.set(2, 4.6, -9.2);
       g.add(lookout);
-    } else if (id === 'monument') {
-      const granite = new THREE.MeshStandardMaterial({ color: 0xeae6dc, roughness: 0.45, metalness: 0.08 });
-      const terrace = new THREE.Mesh(
-        new THREE.CylinderGeometry(11.5, 12.8, 1.5, 10),
-        new THREE.MeshLambertMaterial({ color: 0x9ca3af })
-      );
-      terrace.position.y = 0.75;
-      g.add(terrace);
-      const star = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.6, 2.8, 0.45, 5),
-        new THREE.MeshBasicMaterial({ color: 0x1e293b })
-      );
-      star.position.y = 1.65;
-      g.add(star);
-      const innerRim = new THREE.Mesh(
-        new THREE.TorusGeometry(2.2, 0.22, 6, 10),
-        new THREE.MeshBasicMaterial({ color: 0xd4af37 })
-      );
-      innerRim.rotation.x = Math.PI / 2;
-      innerRim.position.y = 1.92;
-      g.add(innerRim);
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-        const pivot = new THREE.Group();
-        pivot.position.y = 1.5;
-        pivot.rotation.y = a;
-        const petal = new THREE.Mesh(new THREE.BoxGeometry(3.8, 12.5, 0.9), granite);
-        petal.position.set(0, 5.8, -5.2);
-        petal.rotation.x = 0.42;
-        pivot.add(petal);
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 4), granite);
-        tip.position.set(0, 11.4, -2.1);
-        tip.rotation.x = 0.72;
-        tip.scale.set(1.0, 1.0, 0.35);
-        pivot.add(tip);
-        g.add(pivot);
-      }
-    } else if (id === 'centaurus' || id === 'parliament') {
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x5ea8d6, roughness: 0.22, metalness: 0.45 });
-      const concrete = cachedMat('isb_faisal_ter', () => new THREE.MeshLambertMaterial({ color: 0xd8dfe6 }));
-      const podium = new THREE.Mesh(unitBox, concrete);
-      podium.scale.set(18, 3.2, 10);
-      podium.position.y = 1.6;
-      g.add(podium);
-      for (const [tx, th] of [[-5.2, 22], [0, 27], [5.2, 20]]) {
-        const tower = new THREE.Mesh(unitBox, glassMat);
-        tower.scale.set(4.2, th, 4.2);
-        tower.position.set(tx, 3.2 + th * 0.5, 0);
-        g.add(tower);
-        const crown = new THREE.Mesh(unitBox, concrete);
-        crown.scale.set(4.4, 0.7, 4.4);
-        crown.position.set(tx, 3.2 + th + 0.35, 0);
-        g.add(crown);
-      }
     } else {
       const block = new THREE.Mesh(unitBox, cachedMat('isb_faisal_ter', () => new THREE.MeshLambertMaterial({ color: 0xd8dfe6 })));
       block.scale.set(8, 6, 8);

@@ -17,13 +17,13 @@ ${slice('window.NFS_CARS = [','window.NFS_TIPS = [')}
 const CARS=window.NFS_CARS, RIVALS=window.NFS_RIVALS;
 const findCar=id=>CARS.find(c=>c.id===id);
 const stage=window.NFS_STAGES.find(c=>c.id===city), car=findCar(carId);
-const save={settings:{traffic:true}}, mode='quick', SEG_LEN=200, TAU=Math.PI*2, LANES=[-.64,0,.64];
-const getEffectiveCar=c=>c, getCarUpgrades=()=>({});
+const save={settings:{traffic:true},upgrades:{}}, mode='quick', SEG_LEN=200, TAU=Math.PI*2, LANES=[-.64,0,.64];
+${slice('  function getCarUpgrades(', '  function applyUxSettings(')}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const route=GTRouteGeometry.get(stage), {N,step}=route;
 const track={N,length:N*SEG_LEN,metresPerSegment:step,segments:Array.from(route.turn,(t,i)=>({curve:5.4*Math.tanh(t*17),hill:route.pitch[i]*18}))};
 ${slice('    track.traffic = [];','    // deterministic road potholes')}
-${slice('  const RIVAL_PERSONALITIES','  const FALLBACK_ZONES')}
+${slice('  function gridSlot(','  const FALLBACK_ZONES')}
 ${slice('    const aiScale = difficulty','    // Ghost lap playback')}
 const player={car,lap:0,z:0,x:0,speed:0};
 const race={track,player,difficulty,rivals,laps:1,fx:{rain:stage.weather==='rain'?1:0,dust:0},time:0};

@@ -490,7 +490,7 @@
         right: ['gazebo', 'dhaba', 'tree', 'parkedCar', 'rock', 'wall']
       },
       accent: '#289aa6',
-      lampStyle: 'solar'
+      lampStyle: 'sodium'
     },
     {
       id: 'urak-valley',
@@ -550,7 +550,7 @@
         right: ['shrine', 'rock', 'cliffOutcrop', 'sign', 'parkedCar', 'flag']
       },
       accent: '#9c6340',
-      lampStyle: 'solar'
+      lampStyle: 'sodium'
     }
   ];
 
@@ -917,8 +917,7 @@
       // Recessed timber 2.1m door + Kandahari awning
       addBox(THREE, g, 1.1, 2.1, 0.14, darkWood, -2.0, 1.4, 2.22);
       addBox(THREE, g, 3.6, 0.18, 1.6, lamb(THREE, seed % 2 ? 0x1e6f84 : 0xc98a2c), 1.5, 2.62, 2.8, 0.22);
-      // Rooftop solar panel tilted south + blue water tank
-      addBox(THREE, g, 1.6, 0.08, 1.1, std(THREE, 0x183c6b, 0.28, 0.65), 1.8, 4.45, -0.4, 0.45);
+      // Rooftop water tank
       addCyl(THREE, g, 0.58, 0.58, 1.1, 8, std(THREE, 0x1d6896, 0.42, 0.06), -2.4, 6.85, -0.3);
 
       const winDark = basic(THREE, 0x362417);
@@ -1127,11 +1126,8 @@
     addBox(THREE, g, 0.56, 0.32, 0.56, lamb(THREE, 0x948776), 0, 0.16, 0);
     addCyl(THREE, g, 0.09, 0.13, 6.2, 8, poleMat, 0, 3.3, 0);
     addBox(THREE, g, 1.65, 0.13, 0.13, poleMat, 0.76, 6.3, 0);
-    const bulbColor = s === 'solar' ? 0xffe49c : s === 'bazaar' ? 0xffc668 : 0xffb35c;
+    const bulbColor = s === 'bazaar' ? 0xffc668 : 0xffb35c;
     markNight(addBox(THREE, g, 0.46, 0.16, 0.28, basic(THREE, bulbColor), 1.48, 6.18, 0));
-    if (s === 'solar') {
-      addBox(THREE, g, 1.1, 0.08, 0.72, std(THREE, 0x1c3a5e, 0.28, 0.55), -0.25, 6.65, 0, 0, 0, 0.36);
-    }
     g.userData.lampStyle = s;
     return g;
   }

@@ -27,6 +27,11 @@ for (const id in GTRoutesData) {
     assert.equal(extra.N,r.N);
     assert.equal(extra.start,r.start);
     assert.ok(extra.buildings.length>100);
+    for(const [indices,count] of [[extra.period.omit,r.buildings.length+extra.buildings.length],
+                                 [extra.period.distant,extra.skyline.length]]){
+      assert.equal(new Set(indices).size,indices.length);
+      assert.ok(indices.every(i=>Number.isInteger(i) && i>=0 && i<count));
+    }
     for(const [n,h,...ring] of extra.buildings) {
       assert.ok(n>=0 && n<r.N && h>=0 && h<=110);
       assert.ok(ring.length>=6 && !(ring.length%2));

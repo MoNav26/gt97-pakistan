@@ -1842,7 +1842,8 @@
     const infill=window.GTInfill?.[stage.id];
     const route=infill && window.GTRouteGeometry?.get(stage);
     const anchored=infill?.skyline?.length && route?.N===infill.N && route.start===infill.start;
-    const skyRows = anchored && infill.skyline;
+    const later=new Set(infill?.period?.distant);
+    const skyRows = anchored && infill.skyline.filter((row,i)=>!later.has(i));
     if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
       const THREE = window.THREE;
       const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
@@ -3085,12 +3086,12 @@
       if (Math.abs(lateral)>1.1 && !space((baseIdx+i-LOOK_BEHIND+track.N)%track.N,off,.35)) return null;
       return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
-    window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum);
+    const lots=window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum);
     window.GTRaceMarkers?.update(window.THREE, S.scene, race, BUF, baseIdx, LOOK_BEHIND);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     window.StreetLife?.update(window.THREE, S.scene, {
-      stage:race.stage, track: {length: track.length * metres},
+      stage:race.stage, track: {length: track.length * metres, lots},
       player: {x:p.x*.9, z:p.z*metres, speed:p.speed}
     }, now, (z,x)=>{
       const q=project(z/metres,x);
@@ -3245,6 +3246,9 @@
             const rightSpan = isSpanningProp(rightKind);
             const slot = (kind, side) => {
               if (retiredBuilding.test(kind)) return null;
+              // The district batch owns this plot. Keep overhead banners and
+              // wires, but never drop another ground prop through a kiosk.
+              if (lots?.sites[ws*2+(side>0?1:0)] && !/bunting|overheadbanner|wire/i.test(kind)) return null;
               const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj);
               optimizeProp(obj);
               obj.userData.assignedWs = ws;

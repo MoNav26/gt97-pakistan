@@ -11,7 +11,7 @@
     islamabad: ['BLUE AREA',    'FAISAL AVE', 'MARGALLA',    0xd6d4ca, 0x2c4b5c, 0x3d998b],
     peshawar:  ['QISSA KHWANI', 'G.T. ROAD',  'KHYBER',      0xc18a58, 0x38281d, 0xbe4a2a],
     quetta:    ['JINNAH ROAD',  'HANNA LAKE', 'BOLAN',       0xb58a62, 0x6a4b38, 0xd5a44e],
-    murree:    ['EXPRESSWAY',   'MALL ROAD',  'GALIYAT',     0xc4b59e, 0x274f3f, 0x8d3228]
+    murree:    ['LOWER TOPA',   'MALL ROAD',  'GALIYAT',     0xc4b59e, 0x274f3f, 0x8d3228]
   };
 
   const SHOPS = [
@@ -55,8 +55,6 @@
   const STONE_PLINTH_LIGHT   = 0x8f8779;
   const STONE_PLINTH_DARK    = 0x676058;
   const SHUTTER_STEEL        = 0x5c646a;
-  const SOLAR_PANEL          = 0x1a2d4c;
-  const SOLAR_FRAME          = 0xb8bec4;
   const CREAM_TRIM           = 0xebe0c6;
 
   // Pseudo-random deterministic integer hash in [0, 1008]
@@ -950,9 +948,11 @@
     function face(key, title, subtitle, bg) {
       if (pools[key]) return;
       const scv = document.createElement('canvas');
-      scv.width = 1024;
-      scv.height = 256;
+      const small=key==='pco'||key==='papers';
+      scv.width = small?256:1024;
+      scv.height = small?64:256;
       const ctx = scv.getContext('2d');
+      if(small)ctx.scale(.25,.25);
       const sg = ctx.createLinearGradient(0, 0, 0, 256);
       sg.addColorStop(0, bg);
       sg.addColorStop(1, '#0c1218');
@@ -991,6 +991,8 @@
     // Pre-build reusable shop sign textures once.
     for (let i = 0; i < SHOPS.length; i++) face('shop' + i, SHOPS[i][0], SHOPS[i][1], SHOPS[i][2]);
 
+    face('pco','P.C.O.','فون   •   LOCAL  /  N.W.D.  /  I.S.D.','#986020');
+    face('papers','AKHBAR','اخبارات    •    NEWS  &  DIGESTS','#176458');
     const seenCities = Object.create(null);
     return { pools, put, frame, face, seenCities, localBoards, setView };
   }
@@ -1310,7 +1312,7 @@
     for (const s of [-1,1]) bBox(put, -.23, 1.5, s*.34, .075, 1.04, .055, 0xdedacc);
   }
 
-  // Rooftop details: Pakistani plastic water tank on masonry plinth, satellite dish, solar panels, AC unit.
+  // Rooftop details: Pakistani plastic water tank on masonry plinth, satellite dish, TV aerials, AC unit.
   function drawRoofTank(put, back, roofY, along, col) {
     bBox(put, back, roofY + 0.32, along, 1.35, 0.64, 1.35, STONE_PLINTH_LIGHT);
     part(put, 'cyl', back, roofY + 1.24, along, 1.22, 1.20, 1.22, col);
@@ -1322,13 +1324,12 @@
     part(put, 'dish', back - 0.04, roofY + 0.80, along, 0.96, 0.80, 0.96, 0xdeddd8, B.side * 0.68, 0.25);
   }
 
-  function drawSolarArray(put, back, roofY, along, count) {
-    for (let i = 0; i < count; i++) {
-      const z = along + (i - (count - 1) * 0.5) * 1.48;
-      bBox(put, back, roofY + 0.26, z, 0.10, 0.52, 1.05, 0x525860);
-      bBox(put, back - 0.08, roofY + 0.56, z, 1.55, 0.06, 1.28, SOLAR_FRAME, B.side * 0.36);
-      bBox(put, back - 0.08, roofY + 0.59, z, 1.44, 0.05, 1.16, SOLAR_PANEL, B.side * 0.36);
-    }
+  function aerial(put,back,roof,along) {
+    if(B.low || B.far || B.seed%3===0) return;
+    const metal=0x868480;
+    bBox(put,back,roof+1.14,along,.049,2.31,.049,metal);
+    bBox(put,back,roof+2.18,along,.052,.05,1.68,metal);
+    for(let i=-2;i<=2;i++) bBox(put,back,roof+2.21,along+i*.37,1.12-.14*i,.038,.04,metal);
   }
 
   function drawACUnit(put, back, cy, along) {
@@ -1667,7 +1668,7 @@
         bBox(put, -0.46, fy + 2.86, 0, 0.82, 0.12, width + 0.05, 0x4b423a);
       }
       drawRoofTank(put, 4.5, totalH + 0.3, -2.0, TANK_COLORS[seed & 1]);
-      if (!B.low) drawSolarArray(put, 4.4, totalH + 0.3, 1.8, 2);
+      aerial(put, 4.4, totalH + 0.3, 1.8);
       return;
     }
 
@@ -1807,9 +1808,9 @@
         drawWindow(put, 0.04, fy + 1.72, cz, colW - 0.44, 2.02, frame, frame, seed + f * 7 + i * 3, glass);
       }
     }
-    // Modernist solar array & tucked HVAC chiller box
+    // Television aerial and HVAC chiller box
     bBox(put, 4.4, totalH + 1.12, -2.1, 2.0, 0.90, 2.2, 0x9aa2a8);
-    if (!B.low) drawSolarArray(put, 4.2, totalH + 0.72, 1.8, 2);
+    aerial(put, 4.2, totalH + 0.72, 1.8);
   }
 
   function buildPeshawar(put) {
@@ -1920,8 +1921,8 @@
         bBox(put,-.06,1.31,0,.15,2.26,1.47,TRIM_DARK_WOOD);
         bBox(put,-.26,2.56,0,.62,.24,1.95,0x704938);
       }
-      // Prominent angled solar panel arrays (Quetta rooftop signature!)
-      drawSolarArray(put, 3.8, totalH + 0.2, -1.8, B.low ? 2 : 3);
+      // Roof-mounted television antenna
+      aerial(put, 3.8, totalH + 0.2, -1.8);
       drawRoofTank(put, 5.2, totalH + 0.2, 3.0, TANK_COLORS[seed % 3]);
       if (!B.low) drawDish(put, 3.6, totalH + 0.2, 3.4);
     }
@@ -2039,6 +2040,163 @@
     attribute.needsUpdate=true;
   }
 
+  // Plan plots once in route coordinates. One plot fits between neighbouring
+  // shop bays, outside the 12.57 m pavement and inside the 37 m survey band.
+  const plans=new WeakMap();
+  const markets=new Set(['anarkali','walled_city','qissa_khwani','khyber_bazaar','chowk_yadgar','supermarket','jinnah-road','mall-road','boatbasin']);
+  const parks=new Set(['margalla','shakarparian','iqbal_park','faisalave']);
+  function layout(track,id) {
+    const {N,segments}=track, mod=window.NFSTracks[id];
+    const pack=window.GTInfill?.[id];
+    const period=pack?.N===N && pack.start===track.route?.start ? pack.period : null;
+    const prev=plans.get(track);
+    if(prev && prev.period===period)return prev;
+    const sites=new Array(N*2), stops=[], open=new Uint8Array(N*2);
+    for(let n=12;n<N-10;n+=6) {
+      const zone=mod.zones.find(a=>n/N>=a.startFrac && n/N<a.endFrac)?.id;
+      if(!zone || ((zone==='bolan-pass'||zone==='kashmir-point') && n%160<26))continue;
+      const rural=(id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
+      for(const side of [-1,1]){
+        const idx=n*2+(side>0?1:0), bit=side>0?1:2;
+        if(side>0 && ['hanna-lake','clifton','dodarya'].includes(zone))continue;
+        if(mod.landmarkPlacements.some(l=>Math.abs(l.frac*N-n)<18 &&
+          (!l.side || l.side===side || l.side===(side<0?'left':'right'))))continue;
+        const seed=hashSeed(n,side,49);
+        const sparse=!!(Number(period?.verge[n/6]) & (side>0?2:1));
+        // Keep market streets continuous and soften sparsely settled suburbs.
+        // The coarse map is evidence of neighbourhood density, not lot age.
+        if(n%12===6) {
+          if(!sparse || rural || markets.has(zone) || seed%4===0)continue;
+          open[idx]=1;
+        }
+        let clear=true;
+        for(let j=n-3;j<=n+3;j++){
+          const seg=segments[j], limit=side>0?seg.clearanceLeft:seg.clearanceRight;
+          if((seg.junctionGap&bit) || limit<26 || Math.abs(track.route?.turn[j]||0)>.043){clear=false;break;}
+        }
+        if(!clear)continue;
+        const grade=Math.abs(track.route?.pitch[n]||0);
+        let kind;
+        if(rural) {
+          if(n%12 || seed%3===0)continue;
+          kind=id==='murree'?'fern':zone==='urak-valley'?'orchard':'scrub';
+        } else if(sparse || parks.has(zone)) {
+          kind=seed%3===0 && grade<.065?'bench':'garden';
+        } else {
+          const roll=seed%12;
+          const commercial=markets.has(zone);
+          kind=roll<2?'bench':roll<(commercial?5:3)?'papers':
+            roll<(commercial?7:4)?'pco':roll<8?'gate':'garden';
+          if(grade>.065)kind='garden';
+        }
+        if(kind==='papers'||kind==='pco'||kind==='bench')stops.push({n,side});
+        sites[idx]=kind;
+      }
+    }
+    const plan={N,period,sites,stops,open};
+    plans.set(track,plan);
+    return plan;
+  }
+
+  // All pieces reuse district instance buffers. Only the two local sign faces
+  // have new textures. The low tier and distant plots use silhouettes.
+  function streetPlot(put,kind,side,y,seed,grade,low,far,sway,lights,id) {
+    const x=d=>d*side, close=!far&&!low;
+    const box=(d,h,z,w,a,b,col,roll=0)=>put('box',x(d),y+h,z,w,a,b,col,0,roll);
+    const dry=id==='quetta', coast=id==='karachi', hill=id==='murree';
+    const wood=seed%2?0x754633:0x583829, metal=0x394a44;
+    const wall=dry?0xac8054:id==='lahore'?0xab694b:0xc3ad89;
+    const green=dry?0xbab46e:coast?0xc4cc78:0x97bd68;
+    const pine=hill||kind==='fern';
+    const shrub=(d,z,h,tint)=>{
+      const base=y-.06-z*Math.tan(grade);
+      for(let j=0;j<(close?3:2);j++) put('spray',x(d),base+h*.39,z,
+        h*1.64,h,1,tint,seed+j*1.96,sway,j===0?.27:-.19);
+    };
+    const tree=(d,h)=>{
+      put(pine?'stem':'trunk',x(d),y+h*.28,0,.24,h*.66,.24,0x856348,seed);
+      const layers=close?5:3;
+      for(let j=0;j<layers;j++) {
+        const a=j/(layers-1), w=h*(pine?.46-a*.33:.68);
+        put(pine?'pine':'spray',x(d+.42*Math.sin(j*2.4)),y+h*(pine?.38+a*.62:.72+.13*a),
+          .58*Math.cos(j*2.4),w,pine?w*1.35:h*.64,pine?w:1,
+          pine?0x9db49f:j===2&&id==='islamabad'?0xdec5ec:green,seed+j*2.4,sway,pine?.06:.36*Math.cos(j));
+      }
+    };
+    if(kind==='scrub'||kind==='fern'||kind==='orchard') {
+      if(kind==='orchard')tree(19,4.4+seed%3);
+      if(far)return;
+      for(let j=-1;j<=1;j++){
+        const d=14.1+(seed+3*j+8)%5;
+        if(kind!=='scrub')shrub(d,j*1.37,1.12+.31*Math.cos(seed+j),green);
+        else put('tuft',x(d),y-.08-j*Math.tan(grade),j,1.5,.91,1.45,0xd4b276,seed+j,sway);
+      }
+      return;
+    }
+
+    if(kind==='garden'||kind==='gate'||kind==='bench') {
+      const h=kind==='gate'?1.82:.68;
+      if(kind!=='bench'||seed%2)tree(19+seed%3,5.6+seed%4);
+      if(kind==='gate') {
+        for(const s of [-1,1]){
+          box(15.86,.75,2.6*s,.38,2.13,2.45,wall);
+          box(15.8,1.03,s*1.47,.52,2.62,.42,wall);
+          if(!far)box(15.8,2.39,s*1.47,.64,.13,.56,0xd5bf97);
+        }
+        box(15.88,.83,0,.16,1.9,2.78,seed%2?0x326763:wood);
+        if(close)for(let j=-4;j<=4;j++)box(15.77,.89,j*.31,.055,1.78,.041,metal);
+      } else {
+        box(16,h*.5-.22,0,.41,h+.4,7.3,wall);
+        if(!far)box(16,h,0,.52,.12,7.52,0xd5c6a6);
+      }
+      if(!far) {
+        shrub(15.07,2.48,1.26,green);
+        shrub(15.24,-2.34,1.05,seed%3?green:0xc28972);
+      }
+      if(kind==='bench' && !far) {
+        box(13.89,.48,0,.65,.1,2.48,wood);
+        for(const s of [-1,1]) box(13.94,.18,s*.9,.5,.62,.12,metal);
+        box(14.19,.82,0,.096,.44,2.45,wood);
+        if(close){
+          box(14.14,.85,0,.025,.057,2.42,metal);
+          for(const s of [-1,1])box(13.89,.65,s*1.16,.67,.064,.064,metal);
+        }
+      }
+      return;
+    }
+
+    // Small roadside public call offices and newspaper stands. The outer
+    // sign faces approaching traffic, the open counter faces the footpath.
+    const phone=kind==='pco', paint=phone?0xd49d36:0x2c7067;
+    box(14.92,.02,0,3.76,.29,3.91,0x99846a);
+    box(16.24,1.4,0,.2,2.62,3.24,wood);
+    box(14.96,.59,0,2.62,.98,3.23,paint);
+    for(const s of [-1,1])box(14.94,1.84,s*1.53,2.7,1.68,.12,paint);
+    box(14.83,2.77,0,3.52,.18,3.78,0xbab7a1);
+    box(14.51,2.37,-1.63,3.11,.84,.1,paint);
+    put(phone?'pco':'papers',x(14.51),y+2.38,-1.692,3.02,.75,1,0xffffff,Math.PI);
+    if(far)return;
+    box(13.54,1.11,0,.86,.11,3.36,wood);
+    box(13.34,2.53,0,1.5,.1,3.57,paint,side*.19);
+    box(12.62,2.28,0,.075,.24,3.59,paint);
+    if(lights>.12)put('light',x(13.92),y+2.5,0,.09,.08,2.1,0xffdfad);
+    if(!close)return;
+    for(let j=-3;j<=3;j+=2)box(12.57,2.28,j*.45,.06,.24,.44,0xead5a6);
+    if(phone) {
+      for(let i=-1;i<=1;i++){
+        box(13.66,1.24,i,.32,.17,.42,0x252824);
+        box(13.67,1.36,i,.12,.09,.52,0x181a17);
+        if(i<1)box(13.89,1.61,i+.5,1.46,.98,.08,wood);
+      }
+    } else {
+      for(let j=-2;j<=2;j++){
+        box(13.5,1.24,j*.54,.54,.17,.46,j%2?0xeee0c7:0xe2cead);
+        box(13.21,1.27,j*.54,.05,.035,.42,metal);
+        box(13.51,1.66,j*.54,.15,.55,.46,j%2?0xc75932:0x317a90);
+      }
+    }
+  }
+
   function update(T, scene, race, path, behind, base, tier, night, project, smashed, frustum) {
     if (!scenes.has(scene)) scenes.set(scene, build(T, scene));
     const { pools, put, frame, face, seenCities, localBoards } = scenes.get(scene);
@@ -2046,6 +2204,7 @@
     for (const m of Object.values(pools)) m.count = 0;
 
     const id = race.stage.id;
+    const lots=layout(race.track,id);
     localBoards(id);
     B.city=id;
     for(let j=0;j<3;j++) pools['board'+j].material.emissiveIntensity=.12+.84*night;
@@ -2235,6 +2394,11 @@
         }
         if (junction || clearance < 12.6) continue;
 
+        const plot=n*2+(side>0?1:0);
+        const site=lots.sites[plot];
+        if (site && edge>23 && radius>26 && k<(low?32:70))
+          streetPlot(put,site,side,y,seed,grade,low,far,.022*Math.sin(time*1.4+seed),lights,id);
+
         // Coastal promenade railing or rural guardrail
         if (water || rural) {
           // At Hanna Lake and Clifton, let the path open onto the deck
@@ -2416,7 +2580,7 @@
         }
 
         // ---- Street-facing buildings, with junction and landmark clearances ----
-        const urbanBldg = !reserved && !water && !rural && (n % 12 === 6);
+        const urbanBldg = !lots.open[plot] && !reserved && !water && !rural && (n % 12 === 6);
         const murreeRuralLodge = lodgeSite && rural && !reserved && !water;
         const quettaRuralCompound = compoundSite && rural && !reserved && !water;
 
@@ -2501,7 +2665,8 @@
         upload(m.instanceColor,m.count);
       }
     }
+    return lots;
   }
 
-  window.Districts = { update };
+  window.Districts = { update, layout };
 })();

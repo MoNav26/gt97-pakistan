@@ -9,7 +9,7 @@
     if (pending.has(id)) return pending.get(id);
     const request=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='./vendor/infill/'+id+'.js?v=72';
+      script.src='./vendor/infill/'+id+'.js?v=73';
       script.onload=script.onerror=()=>{script.remove();pending.delete(id);resolve();};
       document.head.appendChild(script);
     });
@@ -217,7 +217,9 @@
       ? route.buildings.concat(extra.buildings) : route.buildings;
     // Index cheaply once. Allocate geometry only for the moving window.
     const byChunk=new Map();
+    const retired=new Set(rows===route.buildings ? [] : extra.period?.omit);
     for (const [index,row] of rows.entries()) {
+      if (retired.has(index)) continue;
       const chunk=Math.floor(row[0]/40);
       if (!byChunk.has(chunk)) byChunk.set(chunk,[]);
       byChunk.get(chunk).push(index);

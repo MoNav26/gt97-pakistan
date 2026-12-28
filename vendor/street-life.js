@@ -464,6 +464,30 @@
       }
     }
 
+    // Stage the existing walkers at counters and benches, without raising
+    // the rig budget. Keep pushcarts, bicycles and existing groups clear.
+    const lots=race.track.lots;
+    if(lots) {
+      const available=people.filter(e=>e.role==='walker');
+      // Both lists follow the route. Sample across each to keep walkers and
+      // customers spread around the entire lap, including the final sector.
+      const stops=lots.stops.filter(({n,side})=>
+        isSlotFree(occupied,n*length/lots.N,-side,2.8,length));
+      const count=Math.min(stops.length,Math.floor(available.length*.32));
+      for(let i=0;i<count;i++) {
+        const stop=stops[Math.floor((i+.5)*stops.length/count)];
+        const z=stop.n*length/lots.N, side=-stop.side;
+        const person=available[Math.floor((i+.5)*available.length/count)];
+        person.x=side*1.505;
+        person.side=side;
+        person.z=z;
+        person.facing=side;
+        person.yawOff=-side*Math.PI*.5;
+        person.counter=true;
+        person.travel=person.curSpeed=person.walkSpeed=person.moving=0;
+      }
+    }
+    s.lots=lots;
     s.people = people;
     s.carts = carts;
     s.dhabas = dhabas;
@@ -527,7 +551,7 @@
 
     const baseYaw = Number(p.yaw) || 0;
     const dir = e.moving ? e.walkDir : e.facing;
-    const targetYawOff = dir < 0 ? Math.PI : 0;
+    const targetYawOff = e.counter ? -e.side*Math.PI*.5 : dir < 0 ? Math.PI : 0;
     if (e.yawOff === undefined) e.yawOff = targetYawOff;
     let dYaw = targetYawOff - e.yawOff;
     while (dYaw > Math.PI) dYaw -= TWO_PI;
@@ -897,7 +921,7 @@
 
     const stage = String((race.stage && race.stage.id) || 'default').toLowerCase();
     const length = Math.max(400, Number(race.track && race.track.length) || Number(race.track && race.track.N) * 2.4 || 2400);
-    if (S.stage !== stage || Math.abs(S.length - length) > 1) layout(S, race);
+    if (S.stage !== stage || S.lots!==race.track.lots || Math.abs(S.length - length) > 1) layout(S, race);
 
     const playerZ = Number(race.player && race.player.z) || 0;
     let ps = 0, cs = 0, ds = 0, bs = 0, brs = 0;

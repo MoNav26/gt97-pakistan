@@ -18,7 +18,10 @@ Drag horizontally to rotate and vertically to tilt. Pinch, scroll or use the zoo
 - **Vehicle motion** includes body roll, suspension movement and four animated wheel pivots on all 32 local car models.
 - **Roadside detail** includes district architecture, pedestrians, traffic, local landmarks, and light reflections that respond to weather and time of day.
 - **Three cameras** include chase, close chase and cockpit. Use `C` or **CAM** to cycle views.
-
+- **Rear-view mirror** follows the mapped road behind you and shows live vehicle positions. It uses cached vehicle sprites and simplified scenery, refreshed at up to 24 Hz or 12 Hz on low quality.
+- **Starting grid** alternates sides with one car every 5.4 metres. With traffic enabled, Karachi and Lahore have 20 civilian vehicles each and the other circuits have 17 each. Time trials stay clear.
+- **Rival upgrades** follow each of your four parts separately. Elite matches your levels, Racer runs level or one step behind and Rookie trails by one or two steps, down to stock. AI drivers can hesitate when they catch slower traffic.
+- **NOS** starts empty. Build charge by driving above 12 km/h, drafting, drifting or earning driving bonuses. You need 16 units to start a burst. Each NOS level adds 25 units of capacity, 30% of the base charge rate and 12% of the base boost power. Rivals also charge as they drive and look for open straights to use it.
 - **Street Cred** — link drifts and near misses into a multiplier, earn a style bonus, and review the run in the post-race recap.
 - **Race assistant** considers speed, braking, grip and weather. It prioritizes closing traffic, braking rivals, potholes and rockfalls in your lane.
 - **Speed and corners** — camera shake, body roll, steering sensitivity and road curvature are wired into the driving model; steering at a standstill no longer slides the car sideways.
@@ -40,7 +43,7 @@ Time Trial removes traffic and random hazards. Watch for the braking guidance be
 | Brake | `↓` / `S` | ▼ pedal (hold) |
 | Steer | `←` `→` / `A` `D` | Drag wheel or hold steering buttons |
 | Handbrake / drift | `Shift` or `Space` | **DRIFT** (hold) |
-| Nitro boost | `N` / `X` / `Ctrl` | **NOS** button (hold) |
+| Nitro boost | `N` / `X` / `Ctrl` | Tap **NOS** to toggle |
 | Camera | `C` | **CAM** button |
 | Horn | `H` | — |
 | Restart race | `R` | Pause → Restart |
@@ -94,7 +97,11 @@ Crossings use selected road intersections from Overpass, with simplified angles,
 
 The generated files load offline. To refresh from the existing route samples, run `node tools/build-routes.cjs`, then `python tools/fetch-streets.py` and `node tools/build-streets.cjs`. The fetcher caches public Overpass responses in the system temporary directory under `gt97-osm`. The last command accepts a cache directory as its first argument.
 
-## Mapped scenery in v72
+## Mapped scenery in v73
+
+Newspaper stands, public call offices, benches, courtyard entrances and planting occupy gaps in the street frontage. Walkers stop at some of these sites. Orchards, scrub and hillside ferns vary with the district. The renderer reuses the existing pedestrian pool and batches nearby props.
+
+The counts below precede the 1997 scenery filter. The importer samples 3 × 3 neighbourhoods of the German Aerospace Center's [World Settlement Footprint Evolution](https://geoservice.dlr.de/web/datasets/wsf_evo) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A plot is hidden if at most one cell showed settlement by 1997 and at least three showed later settlement. Sparse roadsides favour planting. This approximates neighbourhood density. Individual construction dates and historical street layouts remain uncertain.
 
 The race uses district-specific balconies, sunshades, window recesses, shop interiors and glowing occupied rooms. The highest detail adds railings and fins to mapped blocks. Palm fronds, tree crowns, pine branches and understory plants vary by region. Karachi's wide-canopy street trees give way to palms along the waterfront.
 
@@ -117,6 +124,8 @@ The service worker caches all six compact datasets for offline use and selects t
 
 ### Rebuild a city
 
+The period filter needs NumPy and Pillow. The first rebuild downloads the relevant DLR tiles into `scratch/wsf-evolution/`. The game uses the derived flags bundled with each city and never downloads the source tiles.
+
 Use an urbn3d checkout at revision `806b9e4` with its Python requirements installed. From the game root, run these commands with that Python environment and Node on PATH. Replace `lahore` with the desired city ID.
 
 ```sh
@@ -130,6 +139,8 @@ For the original Karachi extract, run `python tools/make_city.py Karachi --at 24
 [City infill data](vendor/infill/) is offered under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source credits include [Overture Maps](https://docs.overturemaps.org/attribution/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Google Open Buildings and Microsoft. Heights are adapted from [World Settlement Footprint 3D](https://geoservice.dlr.de/web/maps/eoc:wsf3d) by the German Aerospace Center (DLR), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [urbn3d data credits](https://github.com/prabhat-gp/urbn3d/blob/main/DATA-LICENCES.md).
 
 ## Checks
+
+Run `node tests/grid.cjs` for the starting positions, traffic, rival parts, NOS and rear-view projection across the lap seam. Run `node tests/competition.cjs` for the AI pace, passing and braking tests.
 
 `npm test` checks orbital lighting, terrain at both detail levels, rooftop geometry, district scenery, route continuity, vehicle models and race state. Set the environment variable `GT_WEBGL1=1` to run the model and district checks on the compatibility engine.
 
