@@ -73,7 +73,43 @@ async function run() {
     assert.ok(Math.abs(size.z-spec.dims[0]) < .001,id+' length');
     assert.ok(Math.abs(box.min.y)<.001,id+' contact');
     assert.ok(Math.abs(box.min.x+box.max.x)<.001,id+' centering');
+    if (NFSCarModels.isPaintable(id)) {
+      let painted=0;
+      const expected=new THREE.Color('#e46622');
+      if (+THREE.REVISION<152 && THREE.ColorManagement?.legacyMode) expected.convertSRGBToLinear();
+      model.traverse(o=>{
+        if(!o.isMesh || !o.material.color?.equals(expected)) return;
+        painted++;
+        assert.ok(o.material.isMeshPhysicalMaterial,id+' clearcoat');
+        const n=o.geometry.attributes.normal;
+        assert.ok(n && n.count===o.geometry.attributes.position.count);
+        for(let i=0;i<n.count;i++) assert.ok(Number.isFinite(n.getX(i)+n.getY(i)+n.getZ(i)));
+      });
+      assert.ok(painted,id+' advertised paint should reach a panel');
+    }
+    if (id==='khyber') {
+      let panes=0;
+      model.traverse(o=>{if(o.isMesh && /^Side_Glass/.test(o.name) && o.material.transparent) panes++;});
+      assert.equal(panes,6);
+      assert.ok(car.userData.brakeMats.length && car.userData.headMats.length);
+    }
     const wheels=car.userData.wheels;
+    if (id==='alto2000') {
+      assert.equal(spec.hp,54);
+      assert.equal(spec.weight,720);
+      assert.ok(Math.abs(size.y-1.455)<.015);
+      const wheelbase=Math.max(...wheels.map(w=>w.position.z))-Math.min(...wheels.map(w=>w.position.z));
+      assert.ok(Math.abs(wheelbase-2.36)<.012,'Alto VXR wheelbase');
+      assert.ok(car.userData.brakeMats.length && car.userData.headMats.length);
+      for(const part of ['Plate_Front','Plate_Rear','Alto_Paint']) assert.ok(model.getObjectByName(part),part);
+    }
+    if (id==='bolan') {
+      for (const w of wheels.filter(w=>w.userData.front)) {
+        assert.ok(w.children.some(o=>/^Object_(9|61)$/.test(o.name)),'missing van rim');
+        const size=new THREE.Box3().setFromObject(w,true).getSize(new THREE.Vector3());
+        assert.ok(size.x<size.y*.5, 'baked steering was not undone');
+      }
+    }
     verifyWheels(id,model,wheels,scene);
     if (!process.argv.includes('--silhouettes')) continue;
     const lines=Array.from({length:6},()=>Array(39).fill(' '));

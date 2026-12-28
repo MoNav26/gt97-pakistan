@@ -1,0 +1,24 @@
+# Grand Trunk ’97 radio
+
+The game generates all six stations locally with Web Audio. Each 16-bar arrangement has a main phrase, a second voice, a quieter call and response, and a return with percussion fills. The arrangements are original game music. No song downloads, sampled performances, or remote streaming are needed.
+
+## Listening guide
+
+| Stage | BPM | Arrangement | Candidate recordings for future production |
+| --- | ---: | --- | --- |
+| Karachi | 112 | Swinging synth bass, clipped chords and a high plucked answer | [Raw Sitar Hits by jonsept](https://freesound.org/people/jonsept/sounds/418063/) |
+| Lahore | 133 | Low and high dhol patterns, tumbi and an answering reed | [Dholak bass](https://freesound.org/people/curesforbrokenhearts/sounds/536872/) and [treble](https://freesound.org/people/curesforbrokenhearts/sounds/536871/) by curesforbrokenhearts for a lighter percussion layer |
+| Islamabad | 100 | Bell arpeggios make room for sustained flute phrases | [Bansuri set by PhonosUPF](https://freesound.org/people/PhonosUPF/sounds/490809/) |
+| Peshawar | 86 | Reeds, claps and a short rubab-inspired pluck | [Tabla na by Ninad_P](https://freesound.org/people/Ninad_P/sounds/418377/) for the percussion |
+| Quetta | 72 | Wind, low drones and spaced plucks against a deeper drum | [Dholak bass by curesforbrokenhearts](https://freesound.org/people/curesforbrokenhearts/sounds/536872/) |
+| Murree | 84 | Rain, worn electric keys and a soft flute response | [Low Bamboo Flute by PanPiper5](https://freesound.org/people/PanPiper5/sounds/659915/) |
+
+The sources above are instrument recordings marked CC0 by their uploaders. None are included. The arrangements are creative interpretations for the stages. They do not claim to document a particular regional performance.
+
+The most directly local find was [Damal drumming in Pakistan by nickcase](https://freesound.org/people/nickcase/sounds/553179/), recorded in Lahore. The uploader marks it CC0 and describes chanting and crowd noise. Keep it as a listening reference pending review of performer and third-party rights. The [CC0 deed](https://creativecommons.org/publicdomain/zero/1.0/deed.en) explains what the waiver covers. No claim of public-domain status is made for underlying compositions or third-party performances.
+
+## Development
+
+In `index.html`, stage IDs select entries in `TRACKS` and `RESPONSES`. Keep matching keys. Phrase entries contain the sixteenth-note offset, semitones above the chord root, duration in sixteenths and velocity. The radio runs on a timer independent of rendering. The Music bus slider adjusts the station before its echo send.
+
+Run `python tests/radio.py` with Playwright and Chrome installed. It schedules all 256 steps for each station in an offline audio context, checks the peak in each four-bar section and verifies that the music slider mutes the output.

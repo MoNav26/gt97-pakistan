@@ -46,8 +46,8 @@ Sketchfab Era-Matched Additions (17 cars — aligned & optimized in Blender 4.5.
                  https://sketchfab.com/3d-models/toyota-corolla-1995-white-dd8291114c2444ff8e234b67bbe1952c
 
 1997-2005 Expansion (12 cars — aligned, cleaned & optimized in Blender 4.5.10 LTS):
-- alto2000.glb   : "2000 Suzuki Alto" by zairiqzairiqpixarcarsbfdi (@zairiqzairiqpixarcarsbfdi) — CC Attribution
-                   https://sketchfab.com/3d-models/2000-suzuki-alto-58c2038df82a40809a7d5101103834e4
+- alto2000.glb   : Original Pakistan-market 2000 VXR model. Rebuild with node tools/build-alto.mjs.
+                   Dimensions reference https://www.pakwheels.com/new-cars/suzuki/alto/2000-2012/
 - cultus2000.glb : "Suzuki Cultus 3D Car Model – Game Ready" by Saad Khalid (@xaadxhaudhary) — CC Attribution
                    https://sketchfab.com/3d-models/suzuki-cultus-3d-car-model-game-ready-54c710029ecb47e19615d0bab019c9e2
 - cuore2000.glb  : "1997 Daihatsu Mira TR-XX Avanzato R L502S" by Game_mode (@Game_mode) — CC BY-NC
@@ -83,7 +83,6 @@ Wave 2 Fidelity Upgrade (v51 — 13 cars upgraded + lossless meshopt across all 
 - audi100.glb    : "Audi 100 C4" by Nieve5677 (@niev) — CC Attribution
 - civic01.glb    : "Honda Civic Mk7 Sedan 2001" by Nieve5677 (@niev) — CC Attribution
 - city03.glb     : "Honda Jazz 1.4 DSi SE Sport '01" — upgraded w/ dedicated carpaint
-- alto2000.glb   : "Suzuki Alto Works HA36S" — upgraded from 436-tri placeholder
 - cuore2000.glb  : "1998 Daihatsu Mira 3-door L700" by Game_mode (@Game_mode) — CC BY-NC
 
 Pedestrian Character Models (`assets/models/people/*.glb`):

@@ -149,7 +149,6 @@
     billboardCache: new Map(),
     // Smooth dt-damped state
     skyYaw: 0,
-    wheelSpin: 0,
     rig: null,
     tyreFX: null,
     lastCamMode: '',
@@ -3003,10 +3002,10 @@
 
     // Spin wheels proportionally to speed * dt!
     const wr = S.playerGroup.userData.wheelR || 0.33;
-    S.wheelSpin += ((p.speed || 0) / 3.6) * stepDt / Math.max(0.15, wr);
+    const roll = ((p.speed || 0) / 3.6) * stepDt / Math.max(0.15, wr);
     if (S.playerGroup.userData.wheels) {
       for (const wg of S.playerGroup.userData.wheels) {
-        wg.rotation.x = S.wheelSpin;
+        wg.rotation.x += roll * ((wg.userData.front ? p.axles?.frontRate : p.axles?.rearRate) ?? 1);
         if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * (.38 - .19 * Math.min(1,p.speed/140));
       }
     }
@@ -3499,7 +3498,8 @@
       if (rbm) for (const lens of rbm) lens.emissiveIntensity = r.braking ? 3.2 : 0.42;
       if (entry.mesh.userData.wheels) {
         for (const wg of entry.mesh.userData.wheels) {
-          wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / (entry.mesh.userData.wheelR || .33);
+          wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / (entry.mesh.userData.wheelR || .33) *
+            ((wg.userData.front ? r.axles?.frontRate : r.axles?.rearRate) ?? 1);
           if (wg.userData.front) wg.rotation.y = -(r.bodyYaw || 0) * .5;
         }
       }

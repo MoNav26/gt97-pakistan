@@ -1364,12 +1364,139 @@
       disposeModelResources(obj);
     }
   }
+  const CAR_BODY_MATS = {
+    bolan:      ['S_Boya'],
+    alto2000:   ['Alto_Paint'],
+    starlet:    ['Material.001','Material.016'],
+    cultus2000: ['tripo_mat_889a1a38'],
+    mehran:     ['0031_PapayaWhip'],
+    baleno99:   ['paint_low'],
+    civic95:    ['MI_CarPaint_LightBlue_CC_FinalCar_Combined_v4'],
+    civic96:    ['Body_MAT'],
+    e30:        ['BMWM_CarPaint_Max1', 'BMWM_CarPaintNormal_Max1'],
+    fx:         ['carpaint'],
+    hilux:      ['material_2_16'],
+    khyber:     ['Body_Rusty'],
+    lancer:     ['LancerMI_1220040001_170'],
+    merc70:     ['carpaint'],
+    potohar:    ['bleu'],
+    sunny:      ['carpaint'],
+    w123:       ['carpaint'],
+    corolla:    ['RED_STOP_LIGHT'],
+    audi100:    ['carpaint.065'],
+    // 1997-2005 expansion (exact verified solid-color paint mats only)
+    cuore2000:  ['carpaint'],
+    santro2000: ['Carpaint'],
+    civic01:    ['carpaint'],
+    corolla02:  ['Super_White_II_040', 'Paint1', '0131_Silver2'],
+    city03:     ['carpaint'],
+    lancer03:   ['mM_CarPaint_Max_002', 'mM_CarPaintNormal_Max1'],
+    accord03:   ['carpaint'],
+    e46:        ['bM_CarPaint_Max1', 'bM_CarPaintNormal_Max1'],
+    w210:       ['mMAT_E320_W210_4matic_Sedan_2001_Metallic_Grey1']
+  };
+
+  // Some exporters reused a trim or lens material on separate painted parts.
+  // Identify these by *both* object and material before cloning a paint finish.
+  function bodyPanel(id,mesh,material) {
+    if (!material || !CAR_BODY_MATS[id]?.includes(material.name)) return false;
+    if (id==='cultus2000') return mesh.name.startsWith('Body_');
+    if (id==='corolla') return /^Object_2[56]$/.test(mesh.name);
+    if (id==='hilux') return mesh.name.startsWith('material_8_16');
+    return true;
+  }
+
+  const repairPaint = new Set(['fx','cuore2000','bolan','starlet','sunny','merc70',
+    'w123','khyber','audi100','accord03','civic01','santro2000','hilux','corolla','mehran']);
+  const repaired = new WeakSet();
+  // Rebuild just the shading normals, once per loaded panel. Connect duplicate
+  // positions at UV seams, but retain separate normal fans along sharp folds.
+  function panelNormals(g) {
+    const THREE = window.THREE;
+    const pos = g.attributes.position;
+    if (!pos || pos.count<36 || repaired.has(g)) return;
+    repaired.add(g);
+    if (!g.boundingBox) g.computeBoundingBox();
+    const scale = 100000 / Math.max(1e-6,g.boundingBox.getSize(new THREE.Vector3()).length());
+    const byPoint = new Map(), fans = [], strongest = [];
+    const vec = new THREE.Vector3();
+    for(let i=0;i<pos.count;i++) {
+      vec.fromBufferAttribute(pos,i).multiplyScalar(scale).round();
+      const key = vec.x+','+vec.y+','+vec.z;
+      if(!byPoint.has(key)) byPoint.set(key,[]);
+      fans.push(byPoint.get(key));
+    }
+    const index = g.index, count = (index || pos).count;
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for(let i=0;i<count;i+=3) {
+      const x=index?index.getX(i):i, y=index?index.getX(i+1):i+1, z=index?index.getX(i+2):i+2;
+      a.fromBufferAttribute(pos,x);
+      b.fromBufferAttribute(pos,y).sub(a);
+      const normal = new THREE.Vector3().fromBufferAttribute(pos,z).sub(a);
+      normal.crossVectors(b,normal);
+      const area = normal.length();
+      if(!area) continue;
+      normal.divideScalar(area);
+      const face={normal,area};
+      for(const v of [x,y,z]) {
+        fans[v].push(face);
+        if(!strongest[v] || area>strongest[v].area) strongest[v]=face;
+      }
+    }
+    const out = new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+    for(let i=0;i<pos.count;i++) {
+      vec.set(0,0,0);
+      const anchor=strongest[i];
+      if(anchor) {
+        for(const face of fans[i]) {
+          if(face.normal.dot(anchor.normal)>.80) vec.addScaledVector(face.normal, Math.sqrt(face.area));
+        }
+      } else if(g.attributes.normal) vec.fromBufferAttribute(g.attributes.normal,i);
+      vec.normalize();
+      out.setXYZ(i,vec.x,vec.y,vec.z);
+    }
+    g.setAttribute('normal',out);
+  }
+
+  // The Cultus has a single white texture over its whole shell, including
+  // the windows. Mask the cabin on the actual surface in car coordinates.
+  // Keep the original ink lines, badges and trim underneath the finish.
+  function finishCultus(mesh,inner) {
+    const THREE=window.THREE, box=new THREE.Box3().setFromObject(inner,true);
+    const size=box.getSize(new THREE.Vector3());
+    const local=new THREE.Matrix4().makeScale(1/size.x,1/size.y,1/size.z)
+      .multiply(new THREE.Matrix4().makeTranslation(-box.min.x,-box.min.y,-box.min.z))
+      .multiply(mesh.matrixWorld);
+    const mat=mesh.material;
+    mat.customProgramCacheKey=()=>'cultus-cabin';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.cabinSpace={value:local};
+      shader.vertexShader='uniform mat4 cabinSpace; varying vec3 cabinPos;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\ncabinPos = (cabinSpace * vec4(position,1.)).xyz;');
+      shader.fragmentShader='varying vec3 cabinPos;\n'+
+        shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          float y=cabinPos.y, z=cabinPos.z, side=abs(cabinPos.x-.5);
+          float sidePane = min(z-(.075+.26*(y-.65)), .709-.62*(y-.65)-z);
+          sidePane = min(sidePane,min(abs(z-.423)-.016,abs(z-.236+.13*(y-.65))-.015));
+          float windscreen = min(.438-.20*(y-.65)-side,max(z-.53,.14-z));
+          float glass = min(min(y-.651,.957-y),max(sidePane,windscreen));
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.012,.022,.038),smoothstep(-.004,.004,glass));
+          if (y<.35 && (z<.07 || z>.92)) diffuseColor.rgb *= .18;
+        `);
+    };
+  }
+
   function registerExternalModel(carId, obj3d) {
     if (!carId || !obj3d) return;
     const k = String(carId);
     // Mark all geometries/materials/textures shared so scene disposal never corrupts cached GLBs
     obj3d.traverse((o) => {
-      if (o.geometry) markShared(o.geometry);
+      if (o.geometry) {
+        if (o.isMesh && repairPaint.has(k) && bodyPanel(k,o,o.material)) panelNormals(o.geometry);
+        markShared(o.geometry);
+      }
       if (o.material) {
         const list = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of list) {
@@ -1410,7 +1537,7 @@
     const loader = getGLTFLoader();
     if (!loader) return Promise.resolve(null);
     TRIED_LOADS.add(k);
-    const target = url || ('./assets/models/' + encodeURIComponent(k) + '.glb');
+    const target = url || ('./assets/models/' + encodeURIComponent(k) + '.glb' + (k==='alto2000' ? '?v=74' : ''));
     const p = new Promise((resolve) => {
       try {
         loader.load(target, (gltf) => {
@@ -1513,54 +1640,24 @@
     // verified body-paint material (exact material-name whitelist) so bumpers,
     // trim, leather cabins, glass, tyres, chrome, lamps, plates, and full-car
     // photo-atlas textures NEVER get tinted when picking a paint swatch.
-    const CAR_BODY_MATS = {
-      bolan:      ['S_Boya'],
-      city95:     ['Body'],
-      civic95:    ['MI_CarPaint_LightBlue_CC_FinalCar_Combined_v4'],
-      civic96:    ['Body_MAT'],
-      e30:        ['BMWM_CarPaint_Max1', 'BMWM_CarPaintNormal_Max1'],
-      fx:         ['carpaint'],
-      hilux:      ['material_8_16'],
-      khyber:     ['Body_Rusty'],
-      lancer:     ['LancerMI_1220040001_170'],
-      merc70:     ['carpaint'],
-      potohar:    ['bleu'],
-      sunny:      ['carpaint'],
-      w123:       ['carpaint'],
-      corolla:    ['TOYOTA_RED_PRIMARY_COLOR'],
-      audi100:    ['carpaint.065'],
-      // 1997-2005 expansion (exact verified solid-color paint mats only)
-      cuore2000:  ['carpaint'],
-      santro2000: ['Carpaint'],
-      civic01:    ['carpaint'],
-      corolla02:  ['Super_White_II_040', 'Paint1', '0131_Silver2'],
-      city03:     ['carpaint'],
-      lancer03:   ['mM_CarPaint_Max_002', 'mM_CarPaintNormal_Max1'],
-      accord03:   ['carpaint'],
-      e46:        ['bM_CarPaint_Max1', 'bM_CarPaintNormal_Max1'],
-      w210:       ['mMAT_E320_W210_4matic_Sedan_2001_Metallic_Grey1']
-    };
-    const isPaintableCar = (id) => Boolean(CAR_BODY_MATS[String(id || '')]);
     // Clear baked colored albedo map on cars whose body material has a strong
     // non-white base tint (e.g. civic95 light-blue) so Red/Gold/Green stay pure.
-    const CLEAR_MAP_ON_PAINT = new Set(['civic95']);
+    const CLEAR_MAP_ON_PAINT = new Set(['civic95','baleno99']);
     const paintHex = colorHex || (car && car.colors && car.colors[0]);
     const carIdStr = String(car && car.id || '');
     const allowedMats = paintHex ? CAR_BODY_MATS[carIdStr] : null;
     if (paintHex && allowedMats && allowedMats.length) {
       const paint = new THREE.Color(paintHex);
-      if (paint.convertSRGBToLinear) paint.convertSRGBToLinear();
-      const matSet = new Set(allowedMats);
-      // Note: cars with single-atlas/photo-mapped bodies (audi100, corolla, starlet,
-      // mehran, margalla, swift, pajero) are intentionally excluded so picking a
-      // swatch never tints their windows, tyres, plates, or grille.
+      // Color takes CSS swatches in sRGB and linearizes them in modern Three.
+      if (+THREE.REVISION<152 && THREE.ColorManagement?.legacyMode === true) paint.convertSRGBToLinear();
+      const restored = repairPaint.has(carIdStr);
       inner.traverse((o) => {
         if (!o.isMesh || !o.material) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         let touched = false;
         const painted = mats.map((mat) => {
           if (!mat || !mat.color || !mat.clone) return mat;
-          if (!matSet.has(mat.name)) return mat;
+          if (!bodyPanel(carIdStr,o,mat)) return mat;
           touched = true;
           let clone = mat.clone();
           if (CLEAR_MAP_ON_PAINT.has(carIdStr) && clone.map) clone.map = null;
@@ -1574,16 +1671,17 @@
               roughnessMap: clone.roughnessMap || null,
               metalness: Math.max(0.32, Math.min(0.68, clone.metalness || 0.35)),
               roughness: Math.min(0.28, Math.max(0.12, clone.roughness || 0.20)),
-              clearcoat: 0.90,
-              clearcoatRoughness: 0.08,
-              envMapIntensity: 1.25
+              side: clone.side,
+              clearcoat: restored ? .65 : .90,
+              clearcoatRoughness: restored ? .24 : .12,
+              envMapIntensity: restored ? 1 : 1.25
             });
             clone = pMat;
           } else {
             clone.color.copy(paint);
             if (clone.metalness !== undefined) clone.metalness = carIdStr === 'corolla02' ? 0.44 : Math.max(0.32, Math.min(0.68, clone.metalness || 0.35));
             if (clone.roughness !== undefined) clone.roughness = carIdStr === 'corolla02' ? 0.20 : Math.min(0.28, Math.max(0.12, clone.roughness || 0.20));
-            if (clone.clearcoat !== undefined) { clone.clearcoat = 0.90; clone.clearcoatRoughness = 0.08; }
+            if (clone.clearcoat !== undefined) { clone.clearcoat = restored ? .65 : .90; clone.clearcoatRoughness = restored ? .24 : .12; }
           }
           return clone;
         });
@@ -1625,6 +1723,9 @@
         const isTinyVerts = st.verts <= 64;
         const isOutlier = isTinyVerts && refMaxDim > 0 && st.maxDim > refMaxDim * 2.4;
         const isJunk = isTinyVerts && junkNameRE.test(st.mesh.name || '');
+        // Keep low-poly windscreens, side windows and painted panels.
+        if (/glass|windscreen/i.test(st.mesh.material?.name) || bodyPanel(carIdStr,st.mesh,st.mesh.material)
+            || (carIdStr==='hilux' && st.mesh.material?.name==='material_6_16')) continue;
         if ((isOutlier || isJunk) && st.mesh.parent) {
           st.mesh.visible = false;
           st.mesh.parent.remove(st.mesh);
@@ -1675,6 +1776,24 @@
       inner.updateMatrixWorld(true);
     }
 
+    // Only the right-hand side panes were exported on the Khyber. Reflect
+    // their full transforms across the centred car, sharing the glass geometry.
+    if (carIdStr==='khyber') {
+      const panes=[];
+      inner.traverse(o=>{if(o.isMesh && /^Side_Glass/.test(o.name)) panes.push(o);});
+      if (panes.length===3) {
+        for (const pane of panes) {
+          const copy=pane.clone(false);
+          copy.name+='_mirrored';
+          copy.matrixAutoUpdate=false;
+          copy.matrix.copy(inner.matrixWorld).invert()
+            .multiply(new THREE.Matrix4().makeScale(-1,1,1)).multiply(pane.matrixWorld);
+          inner.add(copy);
+        }
+        inner.updateMatrixWorld(true);
+      }
+    }
+
     // Upgrade ALL existing window/glass meshes across international naming conventions
     // strictly matching MATERIAL NAMES (never mesh names, which corrupted body/cabin/trim!).
     // Also ensure mirrored artist meshes (negative world determinant — e.g. corolla02)
@@ -1695,8 +1814,36 @@
       }
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const matLbl = mats.map(m => m && m.name || '').join(' ');
+      if (carIdStr==='cultus2000' && bodyPanel(carIdStr,o,o.material)) {
+        finishCultus(o,inner);
+        return;
+      }
+      if ((carIdStr==='hilux' && /^material_9_16/.test(o.name)) ||
+          (carIdStr==='starlet' && matLbl==='Material.005')) {
+        o.material = new THREE.MeshStandardMaterial({color:0x232529,roughness:.82});
+        return;
+      }
+      if ((carIdStr==='santro2000' && /_Rim_/.test(o.name)) ||
+          (carIdStr==='mehran' && matLbl==='Color_M02_1') ||
+          (carIdStr==='hilux' && matLbl==='material_0_16') ||
+          (carIdStr==='audi100' && matLbl==='rim.062') ||
+          (carIdStr==='bolan' && /^Rims/.test(matLbl))) {
+        o.material = new THREE.MeshStandardMaterial({color:0x9299a0,metalness:.68,roughness:.31});
+        return;
+      }
+      if (carIdStr==='alto2000' && /^Plate_/.test(o.name) && typeof document!=='undefined') {
+        o.material = getPlateMaterial(makePlateText(car));
+        return;
+      }
       const isCivic01Win = carIdStr === 'civic01' && /^Windows_Material/i.test(o.name || '');
-      const isNamedGlass = isCivic01Win || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
+      // Shared lens atlases include the brake/indicator colours. Replacing
+      // them with the window tint turns complete lamp assemblies black.
+      if (matLbl==='GlassLights' || matLbl==='Light_glass' ||
+          (carIdStr==='baleno99' && /light/i.test(o.name)) ||
+          (carIdStr==='w210' && /Kit/i.test(o.name) && /Glass/i.test(matLbl))) return;
+      const isNamedGlass = isCivic01Win ||
+        (carIdStr==='starlet' && matLbl==='Material.002') ||
+        (carIdStr==='hilux' && matLbl==='material_6_16') || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
       const isExistingTrans = mats.some(m => m && m.transparent && m.opacity < 0.92) && !glassExcludeRE.test(matLbl);
       if (isNamedGlass || isExistingTrans) {
         o.material = Array.isArray(o.material) ? mats.map(() => glbGlassMat) : glbGlassMat;
@@ -1727,7 +1874,6 @@
             const luma = c.color.r * 0.299 + c.color.g * 0.587 + c.color.b * 0.114;
             if (luma > 0.04) {
               c.color.setHex(0x0b0c10);
-              if (c.color.convertSRGBToLinear) c.color.convertSRGBToLinear();
             }
           }
           if (c.metalness !== undefined) c.metalness = 0.03;
@@ -1756,7 +1902,7 @@
     // transforms, anonymous meshes, or dozens of parts for a single alloy wheel.
     // Some exports pack several disconnected wheels into a single mesh.
     // Separate only parts that never cross the centre planes of the car.
-    const splitIds = ['alto2000','audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
+    const splitIds = ['audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
     const profile=wheelEnvelopes[carIdStr];
     const packed=new Map();
     if (profile || splitIds.includes(carIdStr)) {
@@ -1851,6 +1997,8 @@
       const c=bounds.getCenter(new THREE.Vector3()), d=bounds.getSize(new THREE.Vector3());
       if(d.y>targetL*.10 && Math.abs(bounds.min.y)<.05) tyres.set(key,{key,c,d});
     }
+    // Bolan front hubs have a baked steering angle. The outer rim centres
+    // are offset along the angled axle, so attach them before squaring it up.
     // Re-parent only complete sets. Leave fused body/wheel meshes intact.
     if (tyres.size === 4) {
       const axles = new THREE.Group();
@@ -1866,21 +2014,23 @@
         axles.add(pivot);
         for (const part of parts) {
           if (part.key !== key) continue;
-          if (part.c && (Math.abs(part.c.x-c.x) > .24 ||
+          const bolanRim = carIdStr==='bolan' && c.z>0 && /^Object_(9|12|58|61)$/.test(part.o.name);
+          if (!bolanRim && part.c && (Math.abs(part.c.x-c.x) > .24 ||
               Math.hypot(part.c.y-c.y,part.c.z-c.z) > .043 ||
               part.d.y > d.y+.025 || part.d.z > d.z+.025)) continue;
           const node = part.o;
           node.matrixAutoUpdate = false;
           node.matrix.makeTranslation(-c.x,-c.y,-c.z).multiply(node.matrixWorld);
           // Undo the artist's steering pose before applying live spin and yaw.
-          if(profile?.yaw && c.z>0) node.matrix.premultiply(new THREE.Matrix4().makeRotationY(-profile.yaw));
+          const pose = carIdStr==='bolan' ? (c.x>0 ? -.588 : -.636) : profile?.yaw;
+          if(pose && c.z>0) node.matrix.premultiply(new THREE.Matrix4().makeRotationY(-pose));
           pivot.add(node);
         }
         wheels.push(pivot);
       }
       inner.updateMatrixWorld(true);
       // Straightening the front tyres changes the widest point of the car.
-      if(profile?.yaw){
+      if(profile?.yaw || carIdStr==='bolan'){
         box.setFromObject(inner,true);
         inner.position.x-=box.getCenter(center).x;
         box.getSize(size);
@@ -1898,18 +2048,46 @@
       const lbl = String(o.name || '') + ' ' + mats.map(m => m && m.name || '').join(' ');
       if (/^Headlights|clearglass/i.test(lbl) || mats.some(m => m && /clearglass|headlight/i.test(m.name || ''))) {
         const cloned = mats.map(m => (m && m.clone) ? m.clone() : m);
-        cloned.forEach(m => { if (m && m.emissive && !nativeHeadMats.includes(m)) { m.emissive.setHex(0xffe3a8); m.emissiveIntensity = 0.25; nativeHeadMats.push(m); } });
+        cloned.forEach(m => { if (m && m.emissive && !nativeHeadMats.includes(m)) { m.emissive.setHex(0xffe3a8); m.emissiveIntensity = carIdStr==='alto2000' ? .075 : .25; nativeHeadMats.push(m); } });
         o.material = Array.isArray(o.material) ? cloned : cloned[0];
-      } else if (/^BrakeLights|redglass/i.test(lbl) || mats.some(m => m && /redglass|brakelights|taillight/i.test(m.name || ''))) {
+      } else if ((carIdStr==='corolla' && o.name==='Object_20') ||
+                 (carIdStr==='hilux' && mats[0]?.name==='material_7_16') ||
+                 (carIdStr==='bolan' && mats[0]?.name==='Stop') ||
+                 (carIdStr==='starlet' && mats[0]?.name==='Material.017') ||
+                 /^BrakeLights|redglass/i.test(lbl) || mats.some(m => m && /redglass|brakelights|taillight/i.test(m.name || ''))) {
         const cloned = mats.map(m => (m && m.clone) ? m.clone() : m);
         cloned.forEach(m => { if (m && m.emissive && !nativeBrakeMats.includes(m)) { m.emissive.setHex(0xff1e18); m.emissiveIntensity = 0.25; nativeBrakeMats.push(m); } });
         o.material = Array.isArray(o.material) ? cloned : cloned[0];
       }
     });
 
+    // The Khyber shell has open lamp recesses at both ends.
+    if (carIdStr==='khyber') {
+      const kit=new THREE.Group();
+      kit.scale.setScalar(targetL/3.67);
+      root.add(kit);
+      const red = new THREE.MeshStandardMaterial({color:0x9a1016,emissive:0xff1711,emissiveIntensity:.3,roughness:.24});
+      const amber = new THREE.MeshStandardMaterial({color:0xe68a14,roughness:.25});
+      const glass = new THREE.MeshStandardMaterial({color:0xe0daca,emissive:0xffdfaa,emissiveIntensity:.45,roughness:.18});
+      const trim = new THREE.MeshStandardMaterial({color:0x181c20,roughness:.55});
+      nativeHeadMats.push(glass);
+      nativeBrakeMats.push(red);
+      for(const side of [-1,1]) {
+        addBox(kit,.286,.19,.13,side*.565,.6,-1.683,trim).rotation.y=side*.13;
+        addBox(kit,.264,.11,.022,side*.562,.566,-1.749,red).rotation.y=side*.13;
+        addBox(kit,.264,.05,.022,side*.562,.652,-1.749,amber).rotation.y=side*.13;
+        addBox(kit,.33,.157,.088,side*.527,.478,1.625,trim).rotation.y=side*.22;
+        addBox(kit,.235,.124,.022,side*.483,.48,1.682,glass).rotation.y=side*.22;
+        addBox(kit,.062,.124,.022,side*.638,.48,1.648,amber).rotation.y=side*.22;
+      }
+      addBox(kit,.74,.126,.036,0,.48,1.716,trim);
+      if(typeof document!=='undefined') {
+        addBox(kit,.39,.119,.014,0,.605,-1.774,getPlateMaterial(makePlateText(car))).rotation.y=Math.PI;
+      }
+    }
+
     // Real artist/Sketchfab GLBs already have sculpted lamps, bumpers, and plates —
-    // never stamp clunky floating white/red boxes over them! Only fall back to
-    // thin emissive overlay lenses on bare untextured shells (civic95/corolla).
+    // Reserve generic overlays for unknown, bare shells.
     const bakedDetailIDs = new Set([
       'mehran', 'fx', 'khyber', 'starlet', 'margalla', 'accord', 'bolan', 'potohar',
       'merc70', 'w123', 'e30', 'civic95', 'civic96', 'corolla', 'pajero', 'hilux',
@@ -2012,12 +2190,6 @@
     return buildCar(car, colorHex, opts);
   }
 
-  const PAINTABLE_IDS = new Set([
-    'bolan', 'civic95', 'civic96', 'e30', 'fx',
-    'hilux', 'khyber', 'lancer', 'merc70', 'potohar', 'sunny', 'w123',
-    'corolla', 'audi100', 'cuore2000', 'santro2000', 'civic01',
-    'corolla02', 'city03', 'lancer03', 'accord03', 'e46', 'w210'
-  ]);
   window.NFSCarModels = {
     buildCar: buildCarWithExternal,
     buildTrafficBox,
@@ -2027,7 +2199,7 @@
     isLoading: id => PENDING_LOADS.has(String(id)),
     getModelVersion,
     hasExternalModel: (id) => EXTERNAL_MODELS.has(String(id || '')),
-    isPaintable: (id) => PAINTABLE_IDS.has(String(id || '')),
+    isPaintable: (id) => Object.prototype.hasOwnProperty.call(CAR_BODY_MATS,id),
     setProtectedModels: (ids) => {
       PROTECTED_CACHE_IDS.clear();
       if (Array.isArray(ids)) ids.forEach(x => { if (x) PROTECTED_CACHE_IDS.add(String(x)); });

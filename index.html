@@ -8209,15 +8209,15 @@ window.NFS_CARS = [
     maker: 'Suzuki',
     klass: 'Street',
     body: 'hatch',
-    hp: 39,
-    weight: 690,
+    hp: 54,
+    weight: 720,
     topSpeed: 140,
     accel: 15.6,
     handling: 66,
     braking: 50,
     price: 395000,
     colors: ['#f2efe4', '#c9d2db', '#e2c44d', '#8e1f27', '#203b5a', '#35604d'],
-    dims: [3.39, 1.47, 1.45],
+    dims: [3.495, 1.475, 1.455],
     tagline: 'The new-century city hopper that replaced every Mehran dream.',
     blurb: 'Sharp corners, featherweight steering, and a 970 cc four that actually keeps pace on Shahrah-e-Faisal. The 2000 Alto VXR graduated a whole generation from four-speed boxes into modern commuter life.',
     specs: { engine: '970 cc I4', gearbox: '5-speed manual', drive: 'FWD' },
@@ -9434,7 +9434,7 @@ window.NFS_TIPS = [
   var echoSend, echoDelay, echoDamp, echoFb, echoWet;
   var noiseBuf = null;
 
-  var settings = { music: true, sfx: true, volume: 0.8 };
+  var settings = { music: true, musicVol: .8, sfx: true, volume: 0.8 };
 
   var radio = null;          // currently audible Radio instance
   var radioWanted = null;    // last requested city key (survives muting)
@@ -9503,7 +9503,7 @@ window.NFS_TIPS = [
     var tc = immediate ? 0.005 : 0.06;
     var vol = clamp(settings.volume, 0, 1);
     master.gain.setTargetAtTime(vol * 0.9, t, tc);
-    musicBus.gain.setTargetAtTime(settings.music ? 0.34 : 0.0001, t, tc);
+    musicBus.gain.setTargetAtTime(settings.music ? .425 * settings.musicVol : 0, t, tc);
     sfxBus.gain.setTargetAtTime(settings.sfx ? 0.75 : 0.0001, t, tc);
   }
 
@@ -10029,7 +10029,31 @@ window.NFS_TIPS = [
     var scale = gainScale || 1;
     var i, o, o2, f, g, g2, lfo, lg;
 
-    if (kind === 'bell') {
+    if (kind === 'rubab' || kind === 'flute') {
+      // Original synthesized voices. A short skin-resonator attack for the
+      // pluck and a breath transient with a slower pitch approach for flute.
+      var pluck = kind === 'rubab';
+      var attack = pluck ? .004 : .055;
+      var release = pluck ? .16 : .09;
+      var end = t + Math.max(.12,dur) + release;
+      o = ctx.createOscillator(); o.type = pluck ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(freq*(pluck ? 1.023 : .976),t);
+      o.frequency.exponentialRampToValueAtTime(freq,t+attack+.018);
+      o2 = ctx.createOscillator(); o2.type = 'sine';
+      o2.frequency.value = freq*(pluck ? 2.012 : 2);
+      g2 = ctx.createGain();
+      g2.gain.setValueAtTime(pluck ? .54 : .16,t);
+      g2.gain.exponentialRampToValueAtTime(.04,pluck ? t+.095 : end);
+      g = ctx.createGain();
+      var peak = .105*v*scale;
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.linearRampToValueAtTime(peak,t+attack);
+      g.gain.exponentialRampToValueAtTime(peak*(pluck ? .13 : .82),t+dur*.86);
+      g.gain.exponentialRampToValueAtTime(.0001,end);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(dest);
+      noiseBurst(t,pluck ? .025 : .105,'bandpass',pluck ? 1350 : 3050,.025*v*scale,1.4,dest);
+      o.start(t); o.stop(end); o2.start(t); o2.stop(end);
+    } else if (kind === 'bell') {
       o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
       o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2.76;
       g = ctx.createGain();
@@ -10241,6 +10265,24 @@ window.NFS_TIPS = [
     }
   };
 
+  // Each station has a second lead and its own pickup rhythm. Notes are
+  // [sixteenth, semitones above chord root, length in sixteenths, velocity].
+  // They replace the main line during the response, keeping polyphony low.
+  var RESPONSES = {
+    karachi: {voice:'tumbi', octave:24, drum:'dholHigh', fill:'...g..x....g..x.',
+      notes:[[1,7,1,.8],[4,12,2,.93],[7,10,1,.6],[9,7,1,.7],[11,3,2,.8],[15,5,1,.6]]},
+    lahore: {voice:'reed', octave:12, drum:'dholHigh', fill:'.g..x.g..g.xx.gx',
+      notes:[[0,12,3,.86],[4,7,1,.8],[6,8,2,.65],[9,7,2,.86],[12,3,1,.7],[13,5,3,.8]]},
+    islamabad: {voice:'flute', octave:24, drum:'dholLow', fill:'x......g..g.....',
+      notes:[[0,7,4,.83],[5,9,2,.75],[7,12,4,.9],[12,7,3,.72]]},
+    peshawar: {voice:'rubab', octave:12, drum:'dholHigh', fill:'..x..x.g..x..x.g',
+      notes:[[0,0,2,1],[2,7,1,.6],[3,12,2,1],[6,11,1,.74],[8,7,2,.92],[10,5,1,.72],[11,4,2,.85],[14,0,2,.95]]},
+    quetta: {voice:'rubab', octave:12, drum:'dholLow', fill:'x..g..x...x..g..',
+      notes:[[0,0,3,1],[3,7,2,.86],[6,3,2,.8],[10,5,3,.9],[13,7,2,.7]]},
+    murree: {voice:'flute', octave:24, drum:'shaker', fill:'..g....g..g.g...',
+      notes:[[2,3,3,.82],[6,7,3,.7],[9,5,2,.78],[12,0,4,.8]]}
+  };
+
   var BASS_OFF = { r: 0, o: 12, f: 7, h: 19, s: 10 };
 
   function patternVel(str, step) {
@@ -10294,7 +10336,7 @@ window.NFS_TIPS = [
   function Radio(id) {
     this.id = id;
     this.track = TRACKS[id];
-    this.totalSteps = this.track.bars * 16;
+    this.totalSteps = this.track.bars * 16 * 4;
     this.stepDur = 60 / this.track.bpm / 4;
     this.barDur = this.stepDur * 16;
     this.swing = this.track.swing || 0;
@@ -10344,6 +10386,10 @@ window.NFS_TIPS = [
     var bar = Math.floor(step / 16) % tr.bars;
     var s = step % 16;
     var chord = tr.chords[bar];
+    var section = Math.floor(step / (16*tr.bars));
+    var response = RESPONSES[this.id];
+    var answering = section===1 || (section===2 && bar%2===1) || (section===3 && bar===2);
+    var breakdown = section===2 && bar<2;
     var dest = this.out;
     var stepDur = this.stepDur;
     var trim = this.trim;
@@ -10352,8 +10398,16 @@ window.NFS_TIPS = [
     if (tr.drums) {
       for (var name in tr.drums) {
         if (!tr.drums.hasOwnProperty(name)) continue;
+        if (breakdown && (name==='kick' || name==='snare' || name==='dholLow')) continue;
         var vel = patternVel(tr.drums[name], s);
         if (vel > 0 && DRUMS[name]) DRUMS[name](t, vel * trim, dest);
+      }
+    }
+
+    if (section>0 && !breakdown && (bar%2===1 || section===3)) {
+      var fill = patternVel(response.fill,s);
+      if (fill && !(tr.drums[response.drum] && patternVel(tr.drums[response.drum],s))) {
+        DRUMS[response.drum](t,.69*fill*trim,dest);
       }
     }
 
@@ -10374,7 +10428,7 @@ window.NFS_TIPS = [
     }
 
     // broken-chord arpeggio
-    if (tr.arp) {
+    if (tr.arp && !answering) {
       var av = patternVel(tr.arp, s);
       if (av > 0) {
         var tones = chord.pad;
@@ -10383,15 +10437,17 @@ window.NFS_TIPS = [
       }
     }
 
-    // hook line (+ optional qawwali / lofi echo)
-    var lift = tr.hookLiftLast && bar === tr.bars - 1 ? 12 : 0;
-    for (var i = 0; i < tr.hook.length; i++) {
-      var ev = tr.hook[i];
-      if (ev[0] !== s) continue;
-      var freq = midiFreq(chord.root + tr.hookOct + lift + ev[1]);
-      var dur = ev[2] * stepDur;
-      hookNote(t, dest, freq, dur, ev[3] * trim, tr.hookInst, 1);
-      if (tr.echo) hookNote(t + tr.echo * stepDur, dest, freq, dur * 0.9, ev[3] * 0.34 * trim, tr.hookInst, 1);
+    var line = answering ? response.notes : tr.hook;
+    var voice = answering ? response.voice : tr.hookInst;
+    var lift = !answering && tr.hookLiftLast && bar===tr.bars-1 ? 12 : 0;
+    var octave = answering ? response.octave : tr.hookOct;
+    for (var i=0; i<line.length; i++) {
+      var ev = line[i];
+      if (ev[0] !== s || (breakdown && !answering && s>=8)) continue;
+      var freq = midiFreq(chord.root + octave + lift + ev[1]);
+      var dur = ev[2]*stepDur;
+      hookNote(t, dest, freq, dur, ev[3]*trim, voice, 1);
+      if (tr.echo && !answering) hookNote(t+tr.echo*stepDur, dest, freq, dur*.9, ev[3]*.34*trim, voice, 1);
     }
   };
 
@@ -10469,6 +10525,7 @@ window.NFS_TIPS = [
       if (!o) return;
       var wasMusic = settings.music;
       if (typeof o.music === 'boolean') settings.music = o.music;
+      if (o.musicVol !== undefined) settings.musicVol = clamp(num(o.musicVol,settings.musicVol),0,1);
       if (typeof o.sfx === 'boolean') settings.sfx = o.sfx;
       if (o.volume !== undefined) {
         var v = num(o.volume, settings.volume);
@@ -13161,7 +13218,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=73"></script>
 <script src="./vendor/three-shaders.js?v=73"></script>
 <script src="./vendor/three-postfx.js?v=73"></script>
-<script src="./vendor/car-models.js?v=73"></script>
+<script src="./vendor/car-models.js?v=74"></script>
 <script src="./vendor/three-showroom.js?v=73"></script>
 <script src="./vendor/tracks/karachi.js?v=73"></script>
 <script src="./vendor/tracks/lahore.js?v=73"></script>
@@ -13186,7 +13243,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/intersections.js?v=73"></script>
 <script src="./vendor/race-markers.js?v=73"></script>
 <script src="./vendor/rear-view.js?v=73"></script>
-<script src="./vendor/three-race.js?v=73"></script>
+<script src="./vendor/three-race.js?v=74"></script>
   <script>
 
 /* ============================================================
@@ -13469,7 +13526,7 @@ window.NFS_CAR_PHOTOS = {};
     if (audioReady) return;
     try {
       window.NFSAudio.init();
-      window.NFSAudio.setSettings({ music: save.settings.music, sfx: save.settings.sfx, volume: save.settings.volume });
+      window.NFSAudio.setSettings(save.settings);
       audioReady = true;
       if (save.settings.music) window.NFSAudio.playRadio('karachi');
     } catch (e) { /* audio is optional */ }
@@ -13477,7 +13534,7 @@ window.NFS_CAR_PHOTOS = {};
   function applyAudioSettings() {
     ensureAudio();
     try {
-      window.NFSAudio.setSettings({ music: save.settings.music, sfx: save.settings.sfx, volume: save.settings.volume });
+      window.NFSAudio.setSettings(save.settings);
       if (!save.settings.music) window.NFSAudio.stopRadio();
       else if (currentScreen === 'race' && race) window.NFSAudio.playRadio(race.stage.radio || race.stage.id);
       else window.NFSAudio.playRadio('karachi');
@@ -13727,6 +13784,38 @@ window.NFS_CAR_PHOTOS = {};
   function rollingCharge(speed,eff) {
     return clamp((speed-12)/48,0,1)*2.65*eff.nitroRate;
   }
+  function roadGrip(rain,dust) {
+    return (1 - (rain > .25 ? rain*.18 : 0)) * (1 - (dust > .25 ? dust*.10 : 0));
+  }
+
+  // Acceleration is in game km/h per second. Each axle spends the same grip
+  // budget on lateral and driving force. Only the latter is torque limited.
+  function driveForces(v, demand, grip, corner, brake, hand, dt) {
+    const drive = v.car.specs?.drive || 'RWD';
+    const a = v.axles || (v.axles = {accel:0, frontSlip:0, rearSlip:0});
+    const balance = drive==='FWD' ? .61 : drive==='AWD' ? .56 : drive==='4WD' ? .53 : .51;
+    const front = clamp(balance - .0033*a.accel + .085*brake, .36, .72);
+    const lateral = clamp(corner * Math.min(1,v.speed/100) / Math.max(.5,grip), 0, .94);
+    const traction = 49 * grip * Math.sqrt(1-lateral*lateral);
+    const fMax = traction * front;
+    const rMax = traction * (1-front) * (hand ? .15 : 1);
+    // A centre differential can bias torque toward the loaded axle. The
+    // part-time 4WD trucks use a fixed split in this approximation.
+    a.split = drive==='FWD' ? 1 : drive==='RWD' ? 0 : drive==='4WD' ? .5 :
+      clamp(fMax / Math.max(.01,fMax+rMax), .32, .68);
+    const f = demand*a.split, r = demand-f;
+    a.accel = Math.min(f,fMax) + Math.min(r,rMax);
+    a.frontSlip = damp(a.frontSlip,brake || f<=fMax ? 0 : 1-fMax/f,14,dt);
+    a.rearSlip = damp(a.rearSlip,brake || hand || r<=rMax ? 0 : 1-rMax/r,14,dt);
+    a.frontRate = 1 + 1.6*a.frontSlip;
+    a.rearRate = hand ? .08 : 1 + 1.6*a.rearSlip;
+    const fUse = Math.min(1,f/Math.max(.01,fMax));
+    const rUse = hand ? 0 : Math.min(1,r/Math.max(.01,rMax));
+    a.yaw = lateral * (.055*(rUse*rUse-fUse*fUse) + .16*(a.rearSlip-a.frontSlip));
+    a.turn = clamp(1+a.yaw, .82, 1.16);
+    return a;
+  }
+
   const RIVAL_PERSONALITIES = ['aggressive', 'smooth', 'blocker', 'lateBraker', 'chaotic', 'steady', 'underdog'];
   const FALLBACK_ZONES = {
     karachi: [
@@ -14539,7 +14628,7 @@ window.NFS_CAR_PHOTOS = {};
     // Weather & surface multipliers
     const wet = race.fx.rain > 0.25 ? race.fx.rain : 0;
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
-    const surfaceGrip = (1 - wet * 0.18) * (1 - dusty * 0.10) * (p.offroad ? 0.56 : 1);
+    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : 1);
     const brakeGrip = (1 - wet * 0.20) * (p.offroad ? 0.72 : 1);
 
     // Nitro boost logic
@@ -14637,12 +14726,17 @@ window.NFS_CAR_PHOTOS = {};
 
     // Longitudinal: balanced arcade launch acceleration, hill slope, brake, softer drift drag
     const hillForce = -(seg.hill || 0) * 0.35; // uphill slows, downhill boosts
+    let demand = 0;
     if (throttle > 0.02 && p.speed < topCap) {
       const a = (100 / Math.max(4.5, eff.accel)) * 2.45 * throttle * Math.pow(Math.max(0.08, 1 - speedPct), 0.62);
       const boostMul = p.nitroActive ? (1.42 * (eff.nitroPower || 1)) : (p.driftBoostTimer > 0 ? 1.32 : (p.slingshotTimer > 0 ? 1.18 : 1));
-      p.speed += a * dt * (hand ? 0.80 : 1) * boostMul;
+      demand = a * (hand ? .80 : 1) * boostMul;
     }
-    if (p.driftBoostTimer > 0) p.speed += 16 * dt;
+    if (p.driftBoostTimer > 0) demand += 16;
+    const axles = driveForces(p, demand, surfaceGrip,
+      Math.abs(p.steer)*.67 + Math.abs(seg.curve)*.09, brake, hand, dt);
+    p.speed += axles.accel * dt;
+    p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip);
     if (brake > 0.02) {
       const b = (50 + eff.braking * 1.18) * brake * brakeGrip * dt;
       p.speed = Math.max(0, p.speed - b);
@@ -14667,7 +14761,7 @@ window.NFS_CAR_PHOTOS = {};
     const committed=clamp(Math.sign(seg.curve)*p.steer,0,1);
     const load=over*clamp((severity-.9)/2.6,0,1);
     const slide=hand ? .48 : brake > .15 ? .64 : 1;
-    const steerRate=(.76+1.05*speedPct)*grip*weightTransfer*steerSpeedFac*
+    const steerRate=(.76+1.05*speedPct)*grip*weightTransfer*axles.turn*steerSpeedFac*
       (hand ? 1.35*driftSlip : 1)*(1-load*.18*slide);
     p.x+=p.steer*steerRate*dt;
     const push=(race.difficulty==='rookie' ? .80:1)*(1+.58*load*slide);
@@ -14708,7 +14802,7 @@ window.NFS_CAR_PHOTOS = {};
     p.squat = damp(p.squat, p.nitroActive ? 0.022 : throttle > 0.2 ? 0.013 : brake > 0.2 ? -0.016 : 0, 6.5, dt);
     const dynLean = clamp(p.speed / 55, 0.3, 1.15) * (klass === 'GT' ? 1.15 : 1);
     p.lean = damp(p.lean, (p.steer * 0.075 + clamp(seg.curve * 0.011, -0.06, 0.06)) * dynLean, 5.5, dt);
-    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer * 0.32 + p.drift * 0.42) * clamp(p.speed / 55, 0.3, 1.15), -0.55, 0.55), 8, dt);
+    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer * (.32 + axles.yaw) + p.drift * .42) * clamp(p.speed / 55, 0.3, 1.15), -0.55, 0.55), 8, dt);
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
@@ -14971,6 +15065,7 @@ window.NFS_CAR_PHOTOS = {};
   function updateRivals(dt) {
     const track = race.track;
     const pTop = (race.player.eff || race.player.car).topSpeed;
+    const surface = roadGrip(race.fx.rain,race.fx.dust);
     for (const r of race.rivals) {
       if (r.ghost) continue;
       r.collisionCd = Math.max(0, (r.collisionCd || 0) - dt);
@@ -15013,15 +15108,18 @@ window.NFS_CAR_PHOTOS = {};
       const laneRate = clamp(r.speed/38,0,1)*(r.personality==='smooth'?1.04:1.25);
       const wiggle = r.personality==='chaotic' ? .054*Math.sin(race.time*2.7+r.wobble) : 0;
       const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
-      r.x += clamp(desired-r.x,-laneRate*dt,laneRate*dt);
-      const latVel = (r.x-prevRx)/Math.max(.004,dt);
       const rPct = clamp(r.speed / Math.max(40, r.cap), 0, 1.25);
-      const rAccel = target > r.speed
+      const demand = target > r.speed
         ? (100 / Math.max(4.5, spec.accel || 14)) * 2.3 * (r.nitroActive?1.42*spec.nitroPower:1) * Math.pow(Math.max(0.08, 1 - rPct), 0.62)
-        : r.decel;
+        : 0;
       r.braking = target < r.speed - 4;
+      const axles = driveForces(r, demand, surface, Math.min(.67,Math.abs(desired-r.x)*32) +
+        Math.abs(look.curve)*.09, r.braking ? 1 : 0, false, dt);
+      const rAccel = target > r.speed ? axles.accel : r.decel;
+      r.x += clamp(desired-r.x,-laneRate*dt*axles.turn,laneRate*dt*axles.turn);
+      const latVel = (r.x-prevRx)/Math.max(.004,dt);
       r.lean = damp(r.lean || 0, clamp(latVel * 0.08 + look.curve * 0.008, -0.14, 0.14), 6, dt);
-      r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * 0.18, -0.35, 0.35), 7, dt);
+      r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * (.18+axles.yaw), -0.35, 0.35), 7, dt);
       r.squat = damp(r.squat || 0, r.braking ? -0.015 : (target > r.speed + 6 ? 0.012 : 0), 6, dt);
       r.speed += clamp(target - r.speed, -rAccel * dt, rAccel * dt);
       r.z += r.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
@@ -16481,7 +16579,7 @@ window.NFS_CAR_PHOTOS = {};
         const lab = el.parentElement.querySelector('.range-val');
         if (lab) lab.textContent = fmt ? fmt(+el.value) : el.value;
         persist();
-        if (audioReady) try { window.NFSAudio.setSettings({ music: save.settings.music, sfx: save.settings.sfx, volume: save.settings.volume }); } catch (e) {}
+        if (audioReady) try { window.NFSAudio.setSettings(save.settings); } catch (e) {}
         applyUxSettings();
       });
     };
