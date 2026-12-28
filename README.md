@@ -10,7 +10,7 @@ Localhost and HTTPS support the offline cache. Open stages and cars while online
 
 ## Garage
 
-Drag horizontally to rotate and vertically to tilt. Pinch, scroll or use the zoom buttons for a closer look. The Orbit button cycles through front, side, rear and elevated views. Fit restores the starting view. Paintable models accept swatches. Cars with baked textures keep their factory livery.
+Swipe sideways to rotate the car and vertically to scroll the garage. With a mouse, drag horizontally to rotate or vertically to tilt. Pinch, use the mouse wheel or tap the zoom buttons for a closer look. The Orbit button cycles through front, side, rear and elevated views. Fit restores the starting view. Paintable models accept swatches. Cars with baked textures keep their factory livery.
 
 ## Race
 
@@ -140,6 +140,8 @@ For the original Karachi extract, run `python tools/make_city.py Karachi --at 24
 [City infill data](vendor/infill/) is offered under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source credits include [Overture Maps](https://docs.overturemaps.org/attribution/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Google Open Buildings and Microsoft. Heights are adapted from [World Settlement Footprint 3D](https://geoservice.dlr.de/web/maps/eoc:wsf3d) by the German Aerospace Center (DLR), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [urbn3d data credits](https://github.com/prabhat-gp/urbn3d/blob/main/DATA-LICENCES.md).
 
 ## Checks
+
+Run `python tests/mobile-scroll.py` with Python Playwright and Chrome installed to test swipes, city taps, menu controls and keyboard navigation. It serves the game temporarily on loopback and uses an isolated browser session.
 
 Run `node tests/grid.cjs` for the starting positions, traffic, rival parts, NOS and rear-view projection across the lap seam. Run `node tests/competition.cjs` for the AI pace, passing and braking tests.
 

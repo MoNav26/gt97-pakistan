@@ -132,7 +132,7 @@
       s.textContent =
         ':root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}' +
         'html.nfs-touch,html.nfs-touch body,html.nfs-racing,html.nfs-racing body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}' +
-        'html.nfs-touch canvas,html.nfs-racing canvas{touch-action:none}' +
+        '#threeRaceCanvas,#threeRaceOverlay{touch-action:none}' +
         '.tbtn,.twheel,#tAccel,#tBrake,#tHand,#tWheel{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}' +
         'html.nfs-reduced-motion *,html.nfs-reduced-motion *::before,html.nfs-reduced-motion *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}' +
         'html.nfs-colorblind{--cb-good:#0072b2;--cb-warn:#e69f00;--cb-bad:#d55e00}' +
