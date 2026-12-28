@@ -1,15 +1,31 @@
 NFS II: Pakistan — 3D Car Models (`assets/models/*.glb`)
 
-All 33 cars use real 3D artist `.glb` models normalized at load time by
-`vendor/car-models.js`.
+All 32 roster cars use GLBs normalized by vendor/car-models.js.
 
-Community Pack (4 remaining cars — from pedrosoandre/carros):
-- city95.glb  (no free 1995-99 Honda City SX8 on Sketchfab yet)
+Original 1990 Suzukis (v75)
+Run npm ci and node tools/build-suzukis.mjs from the project root.
+The script builds both files from local geometry and compresses them with gltfpack.
+The renderer supplies the regional plates, glass, and selected paint colour.
+- swift.glb     Three-door sport hatch, ICT-90, 2.265 m wheelbase
+- margalla.glb  Four-door saloon, LHR-90, 2.365 m wheelbase
+
+Photo references for the shapes and trim, excluded from the models
+https://commons.wikimedia.org/wiki/File:Suzuki_Swift_1.3_GTi_1990_(14477887076).jpg
+https://www.pakwheels.com/used-cars/suzuki-margalla-1995-for-sale-in-abbottabad-6583503
+https://www.pakwheels.com/used-cars/suzuki-margalla-1990-for-sale-in-lahore-4061126
+
+Previous versions of these cars through v74
+- swift.glb    : "Chevrolet OLD Geo Metro" (Suzuki Swift EA) by zairiq zairiq (@zairiqzairiq) — CC Attribution
+                 https://sketchfab.com/3d-models/chevrolet-old-geo-metro-164fcdf845d5452297e0b2369423af0e
+- margalla.glb : "Suzuki Esteem 1993" by BML Palms Authority (@arjun.sajin28) — CC Attribution
+                 https://sketchfab.com/3d-models/suzuki-esteem-1993-f6b4a325e36347e48c9bbc26aa88c4b6
+
+Community Pack (from pedrosoandre/carros):
 - civic96.glb (Civic EK)
 - e30.glb     (BMW E30)
 - pajero.glb  (Mitsubishi Pajero)
 
-Sketchfab Era-Matched Additions (17 cars — aligned & optimized in Blender 4.5.10 LTS):
+Sketchfab Era-Matched Additions (aligned & optimized in Blender 4.5.10 LTS):
 - mehran.glb   : "PS1-Style Maruti 800 - Game Ready" by PROJEKTSANSSTUDIOS (@projektsansstudios) — CC Attribution
                  https://sketchfab.com/3d-models/ps1-style-maruti-800-game-ready-07af5bfb6f484e3d93d97743ef04dfd0
 - fx.glb       : "Low poly old maruti800 car" by sujoypaul5 (@sujoypaul5) — Free Standard
@@ -18,8 +34,6 @@ Sketchfab Era-Matched Additions (17 cars — aligned & optimized in Blender 4.5.
                  https://sketchfab.com/3d-models/suzuki-khyber-swift-mk1-game-ready-3d-model-243f5cdc81854979921af4c00609e4a0
 - starlet.glb  : "Low poly 89 Toyota Starlet Turbo S" by ANDRIESvdHEIDE (@ANDRIESvdHEIDE) — CC Attribution
                  https://sketchfab.com/3d-models/low-poly-89-toyota-starlet-turbo-s-f04c1b2d6459497e8923d3b6c3e3b6a
-- margalla.glb : "Suzuki Esteem 1993" by BML Palms Authority (@arjun.sajin28) — CC Attribution
-                 https://sketchfab.com/3d-models/suzuki-esteem-1993-f6b4a325e36347e48c9bbc26aa88c4b6
 - accord.glb   : "1994 Honda Accord Sedan [Low-Poly]" by claries (@R1peer) — CC Attribution
                  https://sketchfab.com/3d-models/1994-honda-accord-sedan-low-poly-737402664a4949e4ac41640a56fadc3c
 - bolan.glb    : "Suzuki Carry Minivan" by ProPolyModels (@ProPolyModels) — CC Attribution
@@ -32,8 +46,6 @@ Sketchfab Era-Matched Additions (17 cars — aligned & optimized in Blender 4.5.
                  https://sketchfab.com/3d-models/mercedes-benz-w123-sedan-1975-1c04ef6c80924903bcc7194eef375394
 - hilux.glb    : "Toyota Hilux" (5th-gen N80) by David_Holiday (@David_Holiday) — CC Attribution
                  https://sketchfab.com/3d-models/toyota-hilux-417915f419f945c8a424b2a7943eb25a
-- swift.glb    : "Chevrolet OLD Geo Metro" (Suzuki Swift EA) by zairiq zairiq (@zairiqzairiq) — CC Attribution
-                 https://sketchfab.com/3d-models/chevrolet-old-geo-metro-164fcdf845d5452297e0b2369423af0e
 - sunny.glb    : "2004 Nissan Tsuru" (Nissan Sunny B13) by OUTPISTON (@outpiston, source @niev) — CC BY-NC-SA
                  https://sketchfab.com/3d-models/2004-nissan-tsuru-6f6f6c22b2d44745ac4e94368a94017b
 - audi100.glb  : "Audi 100 C3 (1985) — Low Poly 3D Model" by Yuriy Melnikov (@melnikov.yuriy) — CC Attribution

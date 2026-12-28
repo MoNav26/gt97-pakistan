@@ -94,6 +94,35 @@ async function run() {
       assert.ok(car.userData.brakeMats.length && car.userData.headMats.length);
     }
     const wheels=car.userData.wheels;
+    if(id==='swift'||id==='margalla') {
+      const paint=model.getObjectByName('SF_Paint');
+      assert.ok(paint && NFSCarModels.isPaintable(id),id+' garage swatches');
+      const base=wheels.map(w=>w.position.z);
+      const target=id==='swift'?2.265:2.365;
+      assert.ok(Math.abs(Math.max(...base)-Math.min(...base)-target)<.015,id+' wheelbase');
+      assert.ok(Math.abs(size.y-spec.dims[2])<.025,id+' roofline');
+      assert.equal(car.userData.brakeMats.length,1);
+      assert.equal(car.userData.headMats.length,1);
+      let panes=0, plates=0, batches=0;
+      model.traverse(o=>{
+        if(!o.isMesh)return;
+        batches++;
+        if(o.material.transparent)panes++;
+        if(/^Plate_/.test(o.material.name)) {
+          const uv=o.geometry.attributes.uv;
+          assert.ok(uv,id+' compressed plate UVs');
+          const extent=new THREE.Box2();
+          for(let i=0;i<uv.count;i++) extent.expandByPoint(new THREE.Vector2().fromBufferAttribute(uv,i));
+          assert.ok(extent.min.length()<.01 && extent.max.distanceTo(new THREE.Vector2(1,1))<.01,
+            id+' dynamic plate must sample the entire texture');
+          plates++;
+        }
+      });
+      assert.ok(panes>0,id+' glass');
+      assert.equal(plates,2);
+      assert.ok(batches<=20,id+' draw budget');
+      assert.equal(triangleCount(model),triangleCount(scene),id+' all parts accounted for');
+    }
     if (id==='alto2000') {
       assert.equal(spec.hp,54);
       assert.equal(spec.weight,720);

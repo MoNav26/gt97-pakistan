@@ -1367,6 +1367,8 @@
   const CAR_BODY_MATS = {
     bolan:      ['S_Boya'],
     alto2000:   ['Alto_Paint'],
+    swift:      ['SF_Paint'],
+    margalla:   ['SF_Paint'],
     starlet:    ['Material.001','Material.016'],
     cultus2000: ['tripo_mat_889a1a38'],
     mehran:     ['0031_PapayaWhip'],
@@ -1537,7 +1539,8 @@
     const loader = getGLTFLoader();
     if (!loader) return Promise.resolve(null);
     TRIED_LOADS.add(k);
-    const target = url || ('./assets/models/' + encodeURIComponent(k) + '.glb' + (k==='alto2000' ? '?v=74' : ''));
+    const revision = k==='swift' || k==='margalla' ? '?v=75' : k==='alto2000' ? '?v=74' : '';
+    const target = url || ('./assets/models/' + encodeURIComponent(k) + '.glb' + revision);
     const p = new Promise((resolve) => {
       try {
         loader.load(target, (gltf) => {
@@ -1580,7 +1583,6 @@
   const wheelEnvelopes = {
     fx:      {length:3.30, x:.575, y:.247, front:1.083, rear:-1.058, radius:.255, halfWidth:.110},
     mehran:  {length:3.30, x:.625, y:.262, front:1.136, rear:-1.144, radius:.277, halfWidth:.153, yaw:-.262},
-    swift:   {length:3.75, x:.640, y:.303, front:1.099, rear:-1.319, radius:.320, halfWidth:.238, yaw:.4363},
     civic95: {length:4.40, x:.709, y:.325, front:1.296, rear:-1.471, radius:.342, halfWidth:.125},
     accord:  {length:4.32, x:.824, y:.280, front:1.290, rear:-1.120, radius:.319, rearRadius:.295, halfWidth:.150}
   };
@@ -1645,6 +1647,7 @@
     const CLEAR_MAP_ON_PAINT = new Set(['civic95','baleno99']);
     const paintHex = colorHex || (car && car.colors && car.colors[0]);
     const carIdStr = String(car && car.id || '');
+    const localSuzuki = carIdStr==='alto2000' || carIdStr==='swift' || carIdStr==='margalla';
     const allowedMats = paintHex ? CAR_BODY_MATS[carIdStr] : null;
     if (paintHex && allowedMats && allowedMats.length) {
       const paint = new THREE.Color(paintHex);
@@ -1831,7 +1834,7 @@
         o.material = new THREE.MeshStandardMaterial({color:0x9299a0,metalness:.68,roughness:.31});
         return;
       }
-      if (carIdStr==='alto2000' && /^Plate_/.test(o.name) && typeof document!=='undefined') {
+      if (localSuzuki && /^Plate_(Front|Rear)$/.test(matLbl) && typeof document!=='undefined') {
         o.material = getPlateMaterial(makePlateText(car));
         return;
       }
@@ -2048,7 +2051,7 @@
       const lbl = String(o.name || '') + ' ' + mats.map(m => m && m.name || '').join(' ');
       if (/^Headlights|clearglass/i.test(lbl) || mats.some(m => m && /clearglass|headlight/i.test(m.name || ''))) {
         const cloned = mats.map(m => (m && m.clone) ? m.clone() : m);
-        cloned.forEach(m => { if (m && m.emissive && !nativeHeadMats.includes(m)) { m.emissive.setHex(0xffe3a8); m.emissiveIntensity = carIdStr==='alto2000' ? .075 : .25; nativeHeadMats.push(m); } });
+        cloned.forEach(m => { if (m && m.emissive && !nativeHeadMats.includes(m)) { m.emissive.setHex(0xffe3a8); m.emissiveIntensity = localSuzuki ? .075 : .25; nativeHeadMats.push(m); } });
         o.material = Array.isArray(o.material) ? cloned : cloned[0];
       } else if ((carIdStr==='corolla' && o.name==='Object_20') ||
                  (carIdStr==='hilux' && mats[0]?.name==='material_7_16') ||

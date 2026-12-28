@@ -1,21 +1,8 @@
 // Original 2000 Pakistan-market five-door Alto. Run with node tools/build-alto.mjs.
 // World units are metres, +Z is the nose. Wheel centres are 2.36 m apart.
-import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { writeFile } from 'node:fs/promises';
-
-const scene = new T.Scene();
-const shapes = new Map(), sides = [-1,1];
+import { T, sides, mix, material, add, box, line, patch, flush, saveCar } from './car-geometry.mjs';
 const {sin, cos, PI, sqrt, abs, max, min} = Math;
-const mix = (a,b,u)=>a+(b-a)*u;
-const V = (...p)=>new T.Vector3(...p);
-function material(name,color,metalness=.06,roughness=.45) {
-  const mat = new T.MeshStandardMaterial({name,color,metalness,roughness,side:T.DoubleSide});
-  shapes.set(mat,[]);
-  return mat;
-}
+const scene = new T.Scene();
 const paint=material('Alto_Paint',0xc1cbcf,.43,.23);
 const rubber=material('Trim',0x171c20), deep=material('Grille',0x090c10);
 const windows=material('Glass',0x152030,.24,.16);
@@ -24,42 +11,6 @@ const head=material('Headlights',0xfff6d8,.22,.16), tail=material('BrakeLights',
 const indicator=material('Signal',0xea8113,.2,.26), clear=material('Reverse',0xe1e3d9,.38,.21);
 const plateF=material('Plate_Front',0xf3f2db), plateR=material('Plate_Rear',0xf3f2db);
 const wheels=[-1.215,1.145];
-
-function add(mat,geo) {
-  if (mat!==plateF && mat!==plateR) geo.deleteAttribute('uv');
-  shapes.get(mat).push(geo.index ? geo.toNonIndexed() : geo);
-}
-function box(mat,at,size,fillet=0,rx=0,ry=0,rz=0) {
-  const g=fillet ? new RoundedBoxGeometry(...size,1,fillet) : new T.BoxGeometry(...size);
-  add(mat,g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(...at));
-}
-function line(mat,points,r=.005) {
-  const path=new T.CatmullRomCurve3(points.map(p=>V(...p)));
-  add(mat,new T.TubeGeometry(path,points.length*2,r,5,false));
-}
-function patch(mat,m,n,fn) {
-  const p=[],idx=[];
-  for(let j=0;j<=n;j++) for(let i=0;i<=m;i++) {
-    p.push(...fn(i/m,j/n));
-    const a=j*(m+1)+i,b=a+m+1;
-    if(i<m && j<n) idx.push(a,a+1,b,a+1,b+1,b);
-  }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  add(mat,geo);
-}
-function flush(target) {
-  for (const [mat,list] of shapes) {
-    if(!list.length) continue;
-    const g=mergeVertices(mergeGeometries(list),.00001);
-    const mesh=new T.Mesh(g,mat);
-    mesh.name=mat.name;
-    target.add(mesh);
-    list.length=0;
-  }
-}
 
 // Curved sides with rolled arch lips. Deliberately leave the wheel wells open.
 const width=z=>.716-.055*Math.pow(abs(z)/1.663,12);
@@ -274,13 +225,4 @@ for (const s of sides) for(const z of wheels) {
   scene.add(w);
 }
 
-// GLTFExporter expects browser FileReader for binary buffers.
-globalThis.FileReader=class {
-  async readAsArrayBuffer(blob) {
-    this.result=await blob.arrayBuffer();
-    this.onloadend();
-  }
-};
-const data=await new GLTFExporter().parseAsync(scene,{binary:true});
-await writeFile(new URL('../assets/models/alto2000.glb',import.meta.url),new Uint8Array(data));
-console.log('Alto VXR',data.byteLength,'bytes');
+await saveCar(scene,'alto2000');
