@@ -70,6 +70,84 @@ function charge(level){
 assert.ok(charge(3)>charge(0)*1.7);
 console.log('Traffic, multiplayer grid, rival tuning and NOS progression passed');
 
+// Script an opponent through the live race loop. Match speed to test
+// sustained drafting, then vary longitudinal clearance to finish a pass.
+save.upgrades.civic96={};
+function duel(){
+  game.startRace('quick',car,0);
+  now=runUntilRacing(now+50);
+  const race=game.race, p=race.player, r=race.rivals[0];
+  race.rivals=[r];
+  race.time=5;
+  race.laps=3;
+  race.potholes=[];
+  p.z=25000;
+  function frame(gap,dx,speed=100){
+    Object.assign(p,{x:0,speed:110,steer:0});
+    const z=p.z+gap, length=race.track.length;
+    Object.assign(r,{x:dx,targetX:dx,z:(z+length)%length,lap:p.lap+Math.floor(z/length),
+      speed,pace:speed,planIn:1,cap:190,decel:15,personality:'smooth'});
+    step(now+=50);
+  }
+  return {race,p,r,frame};
+}
+{
+  const {race,p,frame}=duel();
+  for(let i=0;i<14;i++)frame(450,0,110);
+  assert.equal(p.combo,0);
+  for(let i=0;i<8;i++)frame(450,0,110);
+  assert.equal(p.combo,18);
+  assert.ok(p.nitro>=22,'tailgate and draft stack');
+  for(let i=0;i<12;i++)frame(450,0,110);
+  assert.equal(p.draftSlingshots,1);
+  assert.equal(p.combo,44,'tailgate only pays once while following');
+  frame(125,.32);
+  frame(-90,.32);
+  assert.equal(p.nearMissCount,0,'wait for full clearance');
+  const cash=race.cashEarned, tank=p.nitro;
+  frame(-340,.32);
+  assert.equal(p.nearMissCount,1);
+  assert.equal(race.cashEarned,cash+150);
+  assert.ok(p.nitro>=tank+18);
+  for(const gap of [420,50,-370])frame(gap,.32);
+  assert.equal(p.nearMissCount,1,'no rapid double payout');
+}
+{
+  const {p,race,frame}=duel();
+  p.z=race.track.length-230;
+  p.nitro=99;
+  for(const gap of [500,90,-90,-380])frame(gap,.32);
+  assert.equal(p.lap,1);
+  assert.equal(p.nearMissCount,1,'clean pass across lap seam');
+  assert.equal(p.nitro,100,'respect tank size');
+}
+{
+  const {p,frame}=duel();
+  for(let i=0;i<10;i++)frame(450,0,110);
+  frame(450,.4,110);
+  for(let i=0;i<10;i++)frame(450,0,110);
+  assert.equal(p.combo,0,'leaving the slipstream resets the continuous hold');
+}
+{
+  const {p,r,frame}=duel();
+  r.remote=true;
+  r.peerId='absent';
+  for(let i=0;i<32;i++)frame(450,0,110);
+  assert.equal(p.combo,0,'disconnected peers cannot pay');
+  assert.equal(p.draftCharge,0);
+}
+
+for(const scenario of ['contact','wide','passed','ghost','respawnGhost','eliminated','finished']){
+  const {p,r,frame}=duel();
+  if(['ghost','respawnGhost','eliminated','finished'].includes(scenario))r[scenario]=2;
+  for(const gap of scenario==='passed'?[-370,0,450]:[450,80,-370]){
+    frame(gap,scenario==='contact'?.05:scenario==='wide'?.7:.32,scenario==='passed'?130:100);
+  }
+  assert.equal(p.nearMissCount,0,scenario);
+  if(scenario==='contact')assert.ok(p.collisionCd>0);
+}
+console.log('Rival tailgating, close passes, collisions and repeat payout checks passed');
+
 global.window=global;
 for(const script of ['route-data','street-data','route-geometry','rear-view'])require('../vendor/'+script+'.js');
 const gradient={addColorStop(){}};

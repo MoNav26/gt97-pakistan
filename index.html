@@ -9215,6 +9215,7 @@ window.NFS_RIVALS = [
    TIPS — loading-screen flavour about Pakistani car culture.
    -------------------------------------------------------------------------- */
 window.NFS_TIPS = [
+  'Tuck in behind a rival for 0.8 seconds to earn NOS. Pull out and pass close without touching for another 18.',
   'Peshawar’s traffic is not an obstacle course — it is a negotiation, and you are the junior party.',
   'The Bolan is called King of the Road for a reason. It has right of way, and it knows it.',
   'A Mehran on good tyres will embarrass a Civic on bad ones. Ask Karachi.',
@@ -14256,6 +14257,7 @@ window.NFS_CAR_PHOTOS = {};
     updateGhostAndModes(dt);
     if (race.state === 'finished') return;
     checkCollisions(dt);
+    updateRivalBonuses(dt);
     updateStreetCred(dt);
     updateDrivingAssist(dt);
     updateZonePopup(dt);
@@ -14392,10 +14394,11 @@ window.NFS_CAR_PHOTOS = {};
     let isDrafting = false;
     if (p.speed > 55) {
       for (const r of race.rivals) {
-        if (r.ghost || r.eliminated || r.finished) continue;
-        if (Math.abs(playerProgress() - aiProgress(r)) > race.track.length * 0.45) continue;
-        const dz = relZ(r.z, p.z);
-        if (dz > 130 && dz < 840 && Math.abs(r.x - p.x) < 0.32) { isDrafting = true; break; }
+        const dz = aiProgress(r) - playerProgress();
+        if (dz > 300 && dz < 840 && Math.abs(r.x - p.x) < .32 &&
+            canDraftRival(r) && !(p.collisionCd>0 || p.respawnGhost>0 || p.offroad)) {
+          isDrafting = true; break;
+        }
       }
       if (!isDrafting) {
         for (const t of race.track.traffic) {
@@ -14814,8 +14817,8 @@ window.NFS_CAR_PHOTOS = {};
     const pTop = (race.player.eff || race.player.car).topSpeed;
     for (const r of race.rivals) {
       if (r.ghost) continue;
-      if (r.remote) { followPeer(r,dt); continue; }
       r.collisionCd = Math.max(0, (r.collisionCd || 0) - dt);
+      if (r.remote) { followPeer(r,dt); continue; }
       r.respawnGhost = Math.max(0, (r.respawnGhost || 0) - dt);
       r.lastHitByPlayer = Math.max(0, (r.lastHitByPlayer || 0) - dt);
       if ((r.wreckTimer || 0) > 0) {
@@ -14977,6 +14980,74 @@ window.NFS_CAR_PHOTOS = {};
     }
   }
 
+  function canDraftRival(r) {
+    return !(r.ghost || r.finished || r.eliminated || r.respawnGhost>0 ||
+      r.wreckTimer>0 || r.collisionCd>0);
+  }
+
+  // Resolve rewards after collisions. Use unwrapped progress so a pass
+  // across the finish line counts, but a ghost or a lapped car cannot pay.
+  function updateRivalBonuses(dt) {
+    const p=race.player, progress=playerProgress();
+    const clean=race.time>=1.5 && p.speed>75 && !p.offroad &&
+      !(p.wreckTimer>0 || p.respawnGhost>0 || p.collisionCd>0);
+    for(const r of race.rivals) {
+      const gap=aiProgress(r)-progress;
+      if(gap>1200 || gap< -900) {
+        r.approach=null;
+        continue;
+      }
+      if(!clean || !canDraftRival(r)) {
+        if(r.approach) {
+          r.approach.hold=0;
+          r.approach.armed=r.approach.close=false;
+        }
+        continue;
+      }
+      const dx=Math.abs(p.x-r.x);
+      if(!r.approach) {
+        if(!(gap>300 && gap<1100))continue;
+        r.approach={hold:0,paid:false};
+      }
+      const pass=r.approach;
+      // The rival's collision envelope ends 300 units from its centre.
+      if(gap>300) {
+        pass.armed=true;
+        pass.close=false;
+      }
+      if(!pass.paid && gap>300 && gap<570 && dx<.19) {
+        pass.hold+=dt;
+        if(pass.hold>=.8 && !(r.nextTailBonus>race.time)) {
+          pass.paid=true;
+          r.nextTailBonus=race.time+6;
+          p.nitro=Math.min(p.nitroMax,p.nitro+12);
+          addStreetCred('TAILGATE',18);
+          showSubMsg('TAILGATE! +12 NOS',.9);
+        }
+      } else pass.hold=0;
+      // Require a close overlap followed by a full car of clearance.
+      // Remaining side by side or being overtaken never pays.
+      if(!pass.armed)continue;
+      if(Math.abs(gap)<300 && dx>=.22 && dx<.48 && p.speed>r.speed)pass.close=true;
+      if(gap> -300)continue;
+      pass.armed=false;
+      if(!pass.close || r.nextPassBonus>race.time)continue;
+      r.nextPassBonus=race.time+6;
+      awardNearMiss('RIVAL NEAR MISS');
+    }
+  }
+
+  function awardNearMiss(label) {
+    const p=race.player;
+    p.nearMissCount++;
+    p.nitro=Math.min(p.nitroMax,p.nitro+18);
+    race.cashEarned+=150;
+    addStreetCred(label,28);
+    showSubMsg(label+'! +18 NOS · +PKR 150',1);
+    try { window.NFSAudioExt?.event?.('nearMiss',.85); } catch(e) {}
+    try { window.NFSPlatform?.haptic?.('bump',.25); } catch(e) {}
+  }
+
   function checkCollisions() {
     const p = race.player;
     if (p.speed < 8 || race.time < 1.5 || (p.wreckTimer || 0) > 0 || (p.respawnGhost || 0) > 0) return;
@@ -15003,13 +15074,7 @@ window.NFS_CAR_PHOTOS = {};
       }
       if (!t.nearMissed && p.collisionCd <= 0 && p.speed > 75 && dz < 40 && dz > -160 && dx >= lat && dx < lat + 0.38) {
         t.nearMissed = true;
-        p.nearMissCount++;
-        p.nitro = Math.min(p.nitroMax, p.nitro + 18);
-        race.cashEarned += 150;
-        addStreetCred('NEAR MISS', 28);
-        showSubMsg('NEAR MISS! +NOS · +PKR 150', 1.0);
-        try { window.NFSAudioExt?.event?.('nearMiss', 0.85); } catch (e) {}
-        try { window.NFSPlatform?.haptic?.('bump', 0.25); } catch (e) {}
+        awardNearMiss('NEAR MISS');
       }
     }
     if (p.collisionCd > 0) return;
@@ -15034,7 +15099,7 @@ window.NFS_CAR_PHOTOS = {};
         if (isRearEnd && relSpd > 0) {
           // Bump-draft / rear-end transfer: shove rival forward & scrub player proportionally
           p.speed = Math.max(15, p.speed - relSpd * 0.62 * (mR / totM));
-          r.speed = Math.min(r.car.topSpeed * 1.16 * (r.tuneMul || 1), r.speed + relSpd * 0.68 * (mP / totM));
+          r.speed = Math.min((r.eff||r.car).topSpeed * 1.16, r.speed + relSpd * 0.68 * (mP / totM));
         } else {
           // Side-swipe rub: small scrub, lateral wobble
           r.speed = Math.max(15, r.speed * (0.96 - sev * 0.04));
