@@ -758,6 +758,10 @@
       const m = new T.InstancedMesh(geometry, material, count);
       m.name='District / ' + key;
       m.frustumCulled = false;
+      geometry.computeBoundingSphere();
+      // Some foliage and arches start at the ground instead of the origin.
+      const bounds=geometry.boundingSphere;
+      m.userData.extent=bounds.center.length()+bounds.radius;
       m.instanceMatrix.setUsage(T.DynamicDrawUsage);
       // Allocate colours before the first frame, even if a night-only batch is empty.
       m.setColorAt(0,tint.set(0xffffff));
@@ -919,12 +923,22 @@
       ox = x; oz = z; heading = angle;
       cos = Math.cos(angle); sin = Math.sin(angle);
     }
+    let view=null, shadows=false;
+    const sphere=new T.Sphere();
+    function setView(frustum,shadowPass) { view=frustum; shadows=shadowPass; }
     function put(key, x, y, z, w, h, d, color, yaw = 0, roll = 0, pitch = 0) {
       const m = pools[key];
       if (!m) return;
       const i = m.count;
       if (i >= m.instanceMatrix.count) return;
       dummy.position.set(ox + x * cos + z * sin, y, oz - x * sin + z * cos);
+      if(view) {
+        sphere.center.copy(dummy.position);
+        sphere.radius=m.userData.extent*Math.max(Math.abs(w),Math.abs(h),Math.abs(d))+.45;
+        // Preserve silhouettes that can cast into the near-field shadow map.
+        if (!(shadows && m.castShadow && dummy.position.lengthSq()<52*52) &&
+            !view.intersectsSphere(sphere)) return;
+      }
       dummy.scale.set(w, h, d);
       dummy.rotation.set(pitch, yaw + heading, roll, 'YXZ');
       dummy.updateMatrix();
@@ -978,7 +992,7 @@
     for (let i = 0; i < SHOPS.length; i++) face('shop' + i, SHOPS[i][0], SHOPS[i][1], SHOPS[i][2]);
 
     const seenCities = Object.create(null);
-    return { pools, put, frame, face, seenCities, localBoards };
+    return { pools, put, frame, face, seenCities, localBoards, setView };
   }
 
   // Reusable local-to-world placement state (zero per-frame allocations)
@@ -2025,9 +2039,10 @@
     attribute.needsUpdate=true;
   }
 
-  function update(T, scene, race, path, behind, base, tier, night, project, smashed) {
+  function update(T, scene, race, path, behind, base, tier, night, project, smashed, frustum) {
     if (!scenes.has(scene)) scenes.set(scene, build(T, scene));
     const { pools, put, frame, face, seenCities, localBoards } = scenes.get(scene);
+    scenes.get(scene).setView(frustum,tier!=='low');
     for (const m of Object.values(pools)) m.count = 0;
 
     const id = race.stage.id;
@@ -2111,7 +2126,7 @@
         zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
       const sea = zone === 'clifton' || zone === 'dodarya' || zone === 'hanna-lake';
       const vista = mod.landmarkPlacements?.find(l => Math.abs(l.frac * N - n) < 15);
-      const far = k > 52;
+      const far = k > (low ? 32 : tier==='med' ? 41 : 50);
       const vx = xs[i+1] - xs[i], vz = zs[i+1] - zs[i];
       const c = Math.cos(yaws[i]), s = Math.sin(yaws[i]);
       stepX = vx * c - vz * s;
@@ -2353,8 +2368,9 @@
 
         // Irregular shelves in the gap between the pavement and mountain mesh.
         // Never lay rocks in city parks, on the beach or across a switchback.
-        const lodgeSite=hill && offset%18===0 && seed%2===0;
-        const compoundSite=dry && (zone==='urak-valley'||zone==='koh-e-murdar') && offset%24===0;
+        const lodgeSite=hill && offset%18===0 && (zone==='sunny-bank'||seed%2===0);
+        const compoundSite=dry && ((zone==='urak-valley' && offset%18===0) ||
+          (zone==='koh-e-murdar' && offset%24===0));
         if (rural && !water && !lodgeSite && !compoundSite && clearance>38 && radius>44 && offset%6===0) {
           if (hill || dry) {
             const h = (dry ? 3.1 : 2.4) + (seed%10)*.54;
@@ -2399,14 +2415,16 @@
           }
         }
 
-        // ---- Logically Architected Pakistani Buildings (cleanly interleaved between three-race GLB slots at n % 12 === 0) ----
+        // ---- Street-facing buildings, with junction and landmark clearances ----
         const urbanBldg = !reserved && !water && !rural && (n % 12 === 6);
         const murreeRuralLodge = lodgeSite && rural && !reserved && !water;
         const quettaRuralCompound = compoundSite && rural && !reserved && !water;
 
+        // A turning on one side should leave the opposite street wall intact.
+        const access=side>0 ? 1 : 2;
         if ((urbanBldg || murreeRuralLodge || quettaRuralCompound) &&
             clearance >= 32 && radius > 38 &&
-            !segments[(n+N-3)%N].junctionGap && !segments[(n+3)%N].junctionGap) {
+            !((segments[(n+N-3)%N].junctionGap | segments[(n+3)%N].junctionGap) & access)) {
           B.y = y + 0.08;
           B.side = side;
           B.far = far;
@@ -2477,6 +2495,7 @@
     race.track.traffic.forEach(shadow);
 
     for (const m of Object.values(pools)) {
+      m.visible=m.count>0;
       if (m.count) {
         upload(m.instanceMatrix,m.count);
         upload(m.instanceColor,m.count);

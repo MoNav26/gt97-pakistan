@@ -7214,7 +7214,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
           <div class="credits-plate">
             <p class="credit-quote">“Chai first. Then the quarter mile.”</p>
             <p class="urdu-credit" lang="ur" dir="rtl">پاکستان کی سڑکوں کے نام</p>
-            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine and audio. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Pedestrian models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0) and Quaternius (CC0). Route data, crossings, buildings and Karachi skyline © OpenStreetMap contributors (ODbL, via OSRM, Overpass and OpenCities) with Open-Meteo SRTM elevation. Additional Karachi footprints from Overture Maps including OpenStreetMap contributors, Google Open Buildings and Microsoft (ODbL 1.0). Block heights adapted from DLR World Settlement Footprint 3D (CC BY 4.0).</p>
+            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine and audio. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Pedestrian models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0) and Quaternius (CC0). Route data, crossings and buildings © OpenStreetMap contributors (ODbL, via OSRM and Overpass) with Open-Meteo SRTM elevation. Additional city footprints from Overture Maps including OpenStreetMap contributors, Google Open Buildings and Microsoft (ODbL 1.0). Block heights adapted from DLR World Settlement Footprint 3D (CC BY 4.0).</p>
           </div>
 
           <div class="credits-actions">
@@ -12933,40 +12933,40 @@ window.NFS_CAR_PHOTOS = {};
       modern=!!gl;
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch (_) {}
+    // Cache only the renderer this browser actually selected.
+    window.NFS_SW_URL='nfs-sw.js?engine='+(modern?'webgl2':'webgl1');
     const files=modern ? ['gt-engine.js'] : ['three.min.js','meshopt_decoder.js','GLTFLoader.js'];
-    for (const file of files) document.write('<script src="./vendor/'+file+'?v=71"><\/script>');
+    for (const file of files) document.write('<script src="./vendor/'+file+'?v=72"><\/script>');
   })();
 </script>
-<script src="./vendor/light-transport.js?v=71"></script>
-<script src="./vendor/three-shaders.js?v=71"></script>
-<script src="./vendor/three-postfx.js?v=71"></script>
-<script src="./vendor/car-models.js?v=71"></script>
-<script src="./vendor/three-showroom.js?v=71"></script>
-<script src="./vendor/tracks/karachi.js?v=71"></script>
-<script src="./vendor/tracks/karachi-skyline.js?v=71"></script>
-<script src="./vendor/tracks/lahore.js?v=71"></script>
-<script src="./vendor/tracks/islamabad.js?v=71"></script>
-<script src="./vendor/tracks/peshawar.js?v=71"></script>
-<script src="./vendor/tracks/quetta.js?v=71"></script>
-<script src="./vendor/tracks/murree.js?v=71"></script>
-<script src="./vendor/nfs-platform.js?v=71"></script>
+<script src="./vendor/light-transport.js?v=72"></script>
+<script src="./vendor/three-shaders.js?v=72"></script>
+<script src="./vendor/three-postfx.js?v=72"></script>
+<script src="./vendor/car-models.js?v=72"></script>
+<script src="./vendor/three-showroom.js?v=72"></script>
+<script src="./vendor/tracks/karachi.js?v=72"></script>
+<script src="./vendor/tracks/lahore.js?v=72"></script>
+<script src="./vendor/tracks/islamabad.js?v=72"></script>
+<script src="./vendor/tracks/peshawar.js?v=72"></script>
+<script src="./vendor/tracks/quetta.js?v=72"></script>
+<script src="./vendor/tracks/murree.js?v=72"></script>
+<script src="./vendor/nfs-platform.js?v=72"></script>
 <script src="./vendor/nfs-audio-ext.js"></script>
-<script src="./vendor/peerjs.min.js?v=71"></script>
-<script src="./vendor/multiplayer.js?v=71"></script>
-<script src="./vendor/districts.js?v=71"></script>
-<script src="./vendor/people-models.js?v=71"></script>
-<script src="./vendor/street-life.js?v=71"></script>
-<script src="./vendor/env-models.js?v=71"></script>
-<script src="./vendor/route-data.js?v=71"></script>
-<script src="./vendor/street-data.js?v=71"></script>
-<script src="./vendor/route-geometry.js?v=71"></script>
-<script src="./assets/terrain-pipeline/blocks.js?v=71"></script>
-<script src="./vendor/terrain.js?v=71"></script>
-<script src="./vendor/karachi-infill.js?v=71"></script>
-<script src="./vendor/city-blocks.js?v=71"></script>
-<script src="./vendor/intersections.js?v=71"></script>
-<script src="./vendor/race-markers.js?v=71"></script>
-<script src="./vendor/three-race.js?v=71"></script>
+<script src="./vendor/peerjs.min.js?v=72"></script>
+<script src="./vendor/multiplayer.js?v=72"></script>
+<script src="./vendor/districts.js?v=72"></script>
+<script src="./vendor/people-models.js?v=72"></script>
+<script src="./vendor/street-life.js?v=72"></script>
+<script src="./vendor/env-models.js?v=72"></script>
+<script src="./vendor/route-data.js?v=72"></script>
+<script src="./vendor/street-data.js?v=72"></script>
+<script src="./vendor/route-geometry.js?v=72"></script>
+<script src="./assets/terrain-pipeline/blocks.js?v=72"></script>
+<script src="./vendor/terrain.js?v=72"></script>
+<script src="./vendor/city-blocks.js?v=72"></script>
+<script src="./vendor/intersections.js?v=72"></script>
+<script src="./vendor/race-markers.js?v=72"></script>
+<script src="./vendor/three-race.js?v=72"></script>
   <script>
 
 /* ============================================================
@@ -13655,6 +13655,8 @@ window.NFS_CAR_PHOTOS = {};
       if (window.NFSCarModels.setProtectedModels) window.NFSCarModels.setProtectedModels(raceCarIds);
       if (window.NFSCarModels.preloadCars) gridLoad = window.NFSCarModels.preloadCars(raceCarIds);
     }
+
+    if (window.GTCityBlocks?.load) gridLoad=Promise.all([gridLoad,window.GTCityBlocks.load(stage.id)]);
 
     const player = {
       car, eff, color: car.colors[selectedColor] || car.colors[0],

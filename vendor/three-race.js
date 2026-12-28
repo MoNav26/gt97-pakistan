@@ -88,14 +88,11 @@
     playerKey: '',
     rivalPool: [],
     trafficMap: new Map(),
-    lampPool: [],
-    propPool: [],
     stageMod: null,
     stageObj: null,
     currentZone: null,
     wsPropMap: new Map(),
     wsLampMap: new Map(),
-    wsBackdropMap: new Map(),
     smashedSet: new Set(),
     flyingProps: [],
     debrisPool: [],
@@ -103,7 +100,6 @@
     smashCd: 0,
     visibleProps: [],
     visibleLamps: [],
-    visibleBackdrops: [],
     nightEmissiveMats: new Set(),
     landmarkPool: [],
     potholePool: [],
@@ -851,6 +847,9 @@
     return (n^(n>>>16))>>>0;
   }
 
+  // District façades and survey blocks own the building plots. Leave the
+  // previous random building slots vacant so the street props stay put.
+  const retiredBuilding = /^(tower|arcade|brickFacade|jharokaHouse|officeBlock|marketArcade|timberBalcony|mudHouse|mudCompound|cottage)$/i;
   function pickZonePropKind(zone, sideKey, ws) {
     if (!zone) return 'neem';
     const bias = zone.sideBias && zone.sideBias[sideKey];
@@ -932,70 +931,9 @@
     return baseOff + (side < 0 ? -push : push);
   }
 
-  function buildBackdropFallback(zone, seed, side, stage) {
-    const THREE = window.THREE;
-    const g = new THREE.Group();
-    const city = (stage && stage.city) || '';
-    const isHill = city === 'Murree' || city === 'Quetta';
-    const isCoast = city === 'Karachi' && side > 0;
-    const h = isCoast ? 4.2 : isHill ? 13 + (seed % 6) : 10 + (seed % 7);
-    const col = isCoast ? 0x264860 : isHill ? (city === 'Murree' ? 0x243b24 : 0x6b5642) : (seed % 2 ? 0x5c4f44 : 0x4c525c);
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(6.5, h, 18.5),
-      new THREE.MeshLambertMaterial({ color: col })
-    );
-    body.position.y = h * 0.5;
-    g.add(body);
-    if (!isHill && !isCoast) {
-      const winMat = new THREE.MeshStandardMaterial({ color: 0x303846, emissive: 0xffc864, emissiveIntensity: 0.25, roughness: 0.4 });
-      for (let r = 0; r < 2; r++) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, 14.0), winMat);
-        strip.position.set(side > 0 ? -3.3 : 3.3, 3.2 + r * 3.4, 0);
-        strip.userData.nightEmissive = true;
-        g.add(strip);
-      }
-    }
-    return g;
-  }
-
-  function buildModBackdrop(mod, zone, seed, side, stage) {
-    const THREE = window.THREE;
-    const zid = String((zone && zone.id) || '').toLowerCase();
-    const sid = String((stage && stage.id) || '').toLowerCase();
-    // Preserve natural coastal sea, lake & cliff backdrops ONLY on the sea/water side (side > 0);
-    // allow real Blender & Gaon Banao 3D buildings on the city side (side < 0)!
-    const isSeaSide = /clifton|dodarya|hanna/.test(zid) && side > 0;
-    const isNatural = isSeaSide || /iqbal|bolan|urak|koh|daman|margalla|nathia|expressway|galiyat|ridge|valley/.test(zid);
-    if (!isNatural && window.NFSEnvModels && window.NFSEnvModels.getBackdrop && (seed % 2 === 0)) {
-      const glb = window.NFSEnvModels.getBackdrop(sid, seed);
-      if (glb) {
-        // All Blender env GLBs author their front facade on +Z (from Blender -Y):
-        // rotate +90° on left-of-world (-X) to face +X, and -90° on right-of-world (+X) to face -X!
-        const inner = glb.children[0] || glb;
-        inner.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        const hScale = 0.86 + ((Math.abs(seed * 29) % 100) * 0.0038);
-        glb.scale.set(0.96 + (seed % 2) * 0.12, hScale, 0.94 + (seed % 3) * 0.08);
-        glb.userData._nfsEnvGLB = true;
-        return glb;
-      }
-    }
-    if (mod && typeof mod.buildBackdrop === 'function') {
-      try {
-        const m = mod.buildBackdrop(THREE, zone, { THREE, seed, zone, side, stage });
-        if (m) return m;
-      } catch (err) {
-        console.warn('[NFSThreeRace] buildBackdrop failed:', err);
-      }
-    }
-    return buildBackdropFallback(zone, seed, side, stage);
-  }
-
   function buildModProp(mod, kind, seed, zone, side, stage) {
     const THREE = window.THREE;
-    // Use the textured, terraced kits close to the road. The simple
-    // cottage and courtyard GLBs work better in the distant rows.
-    const terrace=kind==='cottage'||kind==='mudCompound';
-    if (!terrace && window.NFSEnvModels && window.NFSEnvModels.getProp) {
+    if (window.NFSEnvModels?.getProp) {
       const glb = window.NFSEnvModels.getProp(stage && stage.id, kind, seed);
       if (glb) {
         if (!glb.userData._isFoliageGLB) {
@@ -1021,7 +959,7 @@
 
   // Release scenery left behind, retaining a buffer for the chase camera and lap seam.
   function trimScenery(base, count) {
-    for (const map of [S.wsLampMap,S.wsPropMap,S.wsBackdropMap]) {
+    for (const map of [S.wsLampMap,S.wsPropMap]) {
       for (const [ws, pair] of map) {
         const delta = (ws - base + count) % count;
         if (delta <= LOOK_AHEAD + 24 || delta >= count - 40) continue;
@@ -1051,12 +989,6 @@
     S.wsLampMap.clear();
     S.visibleLamps.length = 0;
 
-    for (const pair of S.wsBackdropMap.values()) {
-      if (pair.left) { S.scene.remove(pair.left); disposeObj(pair.left); }
-      if (pair.right) { S.scene.remove(pair.right); disposeObj(pair.right); }
-    }
-    S.wsBackdropMap.clear();
-    S.visibleBackdrops.length = 0;
     if (keepLandmarks) return;
     S.smashedSet.clear();
     for (const fp of S.flyingProps) { if (fp.obj && fp.obj.parent) fp.obj.parent.remove(fp.obj); }
@@ -1168,9 +1100,9 @@
     dprCap: 1.5
   };
   const TIER_CFG = {
-    low:  { dprCap: 1.0,  ahead: 0.5,  lampSkip: true,  propStep: 9, backdropStep: 16, skyDetail: 20, fogMul: 1.3, aa: false },
-    med:  { dprCap: 1.5,  ahead: 0.78, lampSkip: false, propStep: 7, backdropStep: 12, skyDetail: 36, fogMul: 1.1, aa: false },
-    high: { dprCap: 2.0,  ahead: 1.0,  lampSkip: false, propStep: 6, backdropStep: 12, skyDetail: 64, fogMul: 1.0, aa: true }
+    low:  { dprCap: 1.0,  ahead: 0.5,  lampSkip: true,  propStep: 9, skyDetail: 20, fogMul: 1.3, aa: false },
+    med:  { dprCap: 1.5,  ahead: 0.78, lampSkip: false, propStep: 7, skyDetail: 36, fogMul: 1.1, aa: false },
+    high: { dprCap: 2.0,  ahead: 1.0,  lampSkip: false, propStep: 6, skyDetail: 64, fogMul: 1.0, aa: true }
   };
   function applyTier(t) {
     if (PERF.tier !== t && S.ok) {
@@ -1192,7 +1124,7 @@
     PERF.tier = t;
     const c = TIER_CFG[t];
     PERF.dprCap = c.dprCap; PERF.ahead = c.ahead; PERF.lampSkip = c.lampSkip;
-    PERF.propStep = c.propStep; PERF.backdropStep = c.backdropStep; PERF.skyDetail = c.skyDetail;
+    PERF.propStep = c.propStep; PERF.skyDetail = c.skyDetail;
   }
   function detectTier() {
     const ua = navigator.userAgent || '';
@@ -1385,10 +1317,10 @@
     S.renderer = null; S.scene = null; S.camera = null; S.canvas = null; S.overlayCanvas = null; S.overlayCtx = null;
     S.postFx = null;
     S.envTex = null; S.stageKey = ''; S.playerKey = ''; S.playerGroup = null; S.gantryGroup = null;
-    S.rivalPool = []; S.trafficMap.clear(); S.propPool = []; S.lampPool = []; S.hazardPool = []; S.potholePool = []; S.chevronPool = [];
+    S.rivalPool = []; S.trafficMap.clear(); S.hazardPool = []; S.potholePool = []; S.chevronPool = [];
     S.rivalPips = [];
-    S.wsPropMap.clear(); S.wsLampMap.clear(); S.wsBackdropMap.clear();
-    S.visibleProps.length = 0; S.visibleLamps.length = 0; S.visibleBackdrops.length = 0; S.nightEmissiveMats.clear();
+    S.wsPropMap.clear(); S.wsLampMap.clear();
+    S.visibleProps.length = 0; S.visibleLamps.length = 0; S.nightEmissiveMats.clear();
     S.landmarkPool = [];
     S.billboardCache.clear(); S.lastTrackN = 0; S.lastW = 0; S.lastH = 0; S.lastDpr = 0;
     S.rainLines = null; S.rig = null; S.frustum = null; S.projScreenMat = null; S.tmpSphere = null;
@@ -1515,19 +1447,6 @@
       leftRumble.frustumCulled = false; rightRumble.frustumCulled = false;
       scene.add(leftRumble); scene.add(rightRumble);
 
-      const lampPool = [];
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0x383c44, metalness: 0.5, roughness: 0.6 });
-      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd584 });
-      const poleGeo = new THREE.BoxGeometry(0.18, 6.2, 0.18), armGeo = new THREE.BoxGeometry(1.7, 0.14, 0.14), bulbGeo = new THREE.BoxGeometry(0.45, 0.16, 0.28);
-      for (const o of [poleMat, bulbMat, poleGeo, armGeo, bulbGeo]) o.userData._nfsShared = true;
-      for (let i = 0; i < 16; i++) {
-        const lg = new THREE.Group();
-        const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.y = 3.1; lg.add(pole);
-        const arm = new THREE.Mesh(armGeo, poleMat); arm.position.set(0.75, 6.1, 0); lg.add(arm);
-        const bulb = new THREE.Mesh(bulbGeo, bulbMat); bulb.position.set(1.45, 5.98, 0); lg.add(bulb);
-        lg.visible = false; scene.add(lg); lampPool.push(lg);
-      }
-
       const rainCount = PERF.tier === 'low' ? 120 : PERF.tier === 'med' ? 240 : 360;
       const rPos = new Float32Array(rainCount * 6);
       for (let i = 0; i < rainCount; i++) {
@@ -1557,7 +1476,6 @@
       S.leftRumbleGeo = leftRumbleGeo;
       S.rightRumbleGeo = rightRumbleGeo;
       S.rumbleMat = rumbleMat;
-      S.lampPool = lampPool;
       S.rainLines = rainLines;
       S.lastDpr = dpr;
       S.isMob = isMob;
@@ -1914,6 +1832,102 @@
     try { window.StreetLife && window.StreetLife.reset && window.StreetLife.reset(); } catch (e) {}
   }
 
+  function buildSkyline(stage) {
+    if (S.cityRing) {
+      S.scene.remove(S.cityRing);
+      if (S.cityRing.material) { S.nightEmissiveMats.delete(S.cityRing.material); }
+      disposeObj(S.cityRing);
+      S.cityRing = null;
+    }
+    const infill=window.GTInfill?.[stage.id];
+    const route=infill && window.GTRouteGeometry?.get(stage);
+    const anchored=infill?.skyline?.length && route?.N===infill.N && route.start===infill.start;
+    const skyRows = anchored && infill.skyline;
+    if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
+      const THREE = window.THREE;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+      const cx = cv.getContext('2d');
+      cx.fillStyle = '#2d3345'; cx.fillRect(0, 0, 64, 128);
+      const emCv = document.createElement('canvas'); emCv.width = 64; emCv.height = 128;
+      const ex = emCv.getContext('2d');
+      ex.fillStyle = '#000'; ex.fillRect(0, 0, 64, 128);
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 10; c++) {
+          const hash = Math.sin(r * 73.12 + c * 43.69) * 9876;
+          const light = hash - Math.floor(hash);
+          cx.fillStyle = light > .78 ? '#91795e' : '#171d2e';
+          cx.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
+          if (light > .78) {
+            ex.fillStyle = light > .92 ? '#fff8d6' : '#c48954';
+            ex.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
+          }
+        }
+      }
+      const fTex = new THREE.CanvasTexture(cv); fTex._nfsOwned = true;
+      const eTex = new THREE.CanvasTexture(emCv); eTex._nfsOwned = true;
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      geo.translate(0, 0.5, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        map: fTex,
+        emissiveMap: eTex,
+        emissive: 0xffb854,
+        emissiveIntensity: 0.45,
+        roughness: 0.86,
+        metalness: 0.04,
+        fog: true
+      });
+      {
+        // Keep storeys and glass on a metre scale, even when towers vary in
+        // size. Fade into the sky before the far clip instead of a hard wall.
+        fTex.wrapS=fTex.wrapT=eTex.wrapS=eTex.wrapT=THREE.RepeatWrapping;
+        mat.transparent=true;
+        mat.onBeforeCompile=shader=>{
+          shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+            #include <uv_vertex>
+            float blockWidth=mix(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz),abs(normal.x));
+            vec2 repeats=max(vec2(.2),vec2(blockWidth/30.,length(instanceMatrix[1].xyz)/53.));
+            vec2 coord=uv*repeats+fract(instanceMatrix[3].xz*.067);
+            ${+THREE.REVISION>=187?'vMapUv=coord; vEmissiveMapUv=coord;':'vUv=coord;'}
+          `);
+          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+            #ifdef USE_FOG
+              float haze=smoothstep(120.,750.,vFogDepth);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.21+.66*haze);
+              gl_FragColor.a*=1.-smoothstep(450.,890.,vFogDepth);
+            #endif
+          `);
+        };
+        mat.customProgramCacheKey=()=> 'gt-city-skyline-1';
+      }
+      const inst = new THREE.InstancedMesh(geo, mat, skyRows.length);
+      inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const bounds = [];
+      const dummy = new THREE.Object3D();
+      const tint = new THREE.Color();
+      const swatches = [0xd4c7b0, 0xaab4c2, 0xcab096, 0x99a5b6];
+      for (let i = 0; i < skyRows.length; i++) {
+        const [bx, bz, bw, bd, bh, brot, base] = skyRows[i];
+        dummy.position.set(bx,base-12,bz);
+        dummy.scale.set(bw,bh+12,bd);
+        bounds.push(new THREE.Sphere(new THREE.Vector3(bx,base+(bh-12)*.5,bz),
+          Math.hypot(bw,bd,bh+12)*.5));
+        dummy.rotation.set(0,brot,0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        tint.setHex(swatches[i % swatches.length]);
+        inst.setColorAt(i, tint);
+      }
+      inst.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      inst.userData.source = {bounds, matrices:inst.instanceMatrix.array.slice(),
+        colors:inst.instanceColor.array.slice(), local:new THREE.Frustum(), clip:new THREE.Matrix4()};
+      inst.frustumCulled = false;
+      S.cityRing = inst;
+      S.nightEmissiveMats.add(mat);
+      S.scene.add(inst);
+    }
+
+  }
+
   function applyStage(stage) {
     const key = stage.id || 'default';
     if (S.stageKey === key) return;
@@ -2044,112 +2058,16 @@
     const z0 = mod && mod.zones && mod.zones[0];
     S.currentZone = z0 ? { id: z0.id, name: z0.name, subtitle: z0.subtitle || '', accent: z0.accent || '' } : null;
 
-    if (S.cityRing) {
-      S.scene.remove(S.cityRing);
-      if (S.cityRing.material) { S.nightEmissiveMats.delete(S.cityRing.material); }
-      disposeObj(S.cityRing);
-      S.cityRing = null;
-    }
-    const infill=stage.id==='karachi' && window.GTKarachiInfill;
-    const route=infill && window.GTRouteGeometry?.get(stage);
-    const anchored=infill?.skyline?.length && route?.N===infill.N && route.start===infill.start;
-    const skyRows = anchored ? infill.skyline : window.NFS_CITY_SKYLINES?.[stage.id];
-    if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
-      const THREE = window.THREE;
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-      const cx = cv.getContext('2d');
-      cx.fillStyle = '#2d3345'; cx.fillRect(0, 0, 64, 128);
-      const emCv = document.createElement('canvas'); emCv.width = 64; emCv.height = 128;
-      const ex = emCv.getContext('2d');
-      ex.fillStyle = '#000'; ex.fillRect(0, 0, 64, 128);
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 10; c++) {
-          const hash = Math.sin(r * 73.12 + c * 43.69) * 9876;
-          const light = hash - Math.floor(hash);
-          cx.fillStyle = light > .78 ? '#91795e' : '#171d2e';
-          cx.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
-          if (light > .78) {
-            ex.fillStyle = light > .92 ? '#fff8d6' : '#c48954';
-            ex.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
-          }
-        }
-      }
-      const fTex = new THREE.CanvasTexture(cv); fTex._nfsOwned = true;
-      const eTex = new THREE.CanvasTexture(emCv); eTex._nfsOwned = true;
-      const geo = new THREE.BoxGeometry(1, 1, 1);
-      geo.translate(0, 0.5, 0);
-      const mat = new THREE.MeshStandardMaterial({
-        map: fTex,
-        emissiveMap: eTex,
-        emissive: 0xffb854,
-        emissiveIntensity: 0.45,
-        roughness: 0.86,
-        metalness: 0.04,
-        fog: true
-      });
-      if (anchored) {
-        // Keep storeys and glass on a metre scale, even when towers vary in
-        // size. Fade into the sky before the far clip instead of a hard wall.
-        fTex.wrapS=fTex.wrapT=eTex.wrapS=eTex.wrapT=THREE.RepeatWrapping;
-        mat.transparent=true;
-        mat.onBeforeCompile=shader=>{
-          shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-            #include <uv_vertex>
-            float blockWidth=mix(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz),abs(normal.x));
-            vec2 repeats=max(vec2(.2),vec2(blockWidth/30.,length(instanceMatrix[1].xyz)/53.));
-            vec2 coord=uv*repeats+fract(instanceMatrix[3].xz*.067);
-            ${+THREE.REVISION>=187?'vMapUv=coord; vEmissiveMapUv=coord;':'vUv=coord;'}
-          `);
-          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
-            #ifdef USE_FOG
-              float haze=smoothstep(120.,750.,vFogDepth);
-              gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.21+.66*haze);
-              gl_FragColor.a*=1.-smoothstep(450.,890.,vFogDepth);
-            #endif
-          `);
-        };
-        mat.customProgramCacheKey=()=> 'gt-coastal-blocks-1';
-      }
-      const inst = new THREE.InstancedMesh(geo, mat, skyRows.length);
-      inst.userData.anchored=!!anchored;
-      const dummy = new THREE.Object3D();
-      const tint = new THREE.Color();
-      const swatches = [0xd4c7b0, 0xaab4c2, 0xcab096, 0x99a5b6];
-      for (let i = 0; i < skyRows.length; i++) {
-        const [bx, bz, bw, bd, bh, brot] = skyRows[i];
-        // Keep an open horizon over the water. Vary rooflines within the mapped blocks.
-        const shore = bx > 0 && bx > bz * .32;
-        const height = bh * (.48 + ((i * 37) % 43) / 74) * (shore ? .18 : 1);
-        if(anchored) {
-          dummy.position.set(bx,-12,bz);
-          dummy.scale.set(bw,bh+12,bd);
-        } else {
-          dummy.position.set(bx*1.15,-3,bz*1.15);
-          dummy.scale.set(bw*.83,height,bd*.83);
-        }
-        dummy.rotation.set(0,brot,0);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-        tint.setHex(swatches[i % swatches.length]);
-        inst.setColorAt(i, tint);
-      }
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      inst.frustumCulled = false;
-      S.cityRing = inst;
-      S.nightEmissiveMats.add(mat);
-      S.scene.add(inst);
-    }
+    buildSkyline(stage);
+    window.GTCityBlocks?.load(stage.id).then(()=>{
+      if(S.stageKey===key && !S.cityRing && S.scene)buildSkyline(stage);
+    });
 
     if (S.gantryGroup) { S.scene.remove(S.gantryGroup); disposeObj(S.gantryGroup); }
     S.gantryGroup = optimizeProp(makeGantryMesh(stage, mod));
     S.scene.add(S.gantryGroup);
 
     clearStageMaps();
-    for (const lg of S.lampPool) { lg.visible = false; lg.userData.assignedWs = -1; }
-    for (const pr of S.propPool) { S.scene.remove(pr); disposeObj(pr); }
-    S.propPool = [];
-
     if (mod && typeof mod.buildLandmark === 'function' && Array.isArray(mod.landmarkPlacements)) {
       const THREE = window.THREE;
       for (const lp of mod.landmarkPlacements) {
@@ -2186,23 +2104,6 @@
         } catch (err) {
           console.warn('[NFSThreeRace] buildLandmark failed:', lp.id, err);
         }
-      }
-    }
-
-    if (!mod) {
-      const paletteKinds = stage.city === 'Karachi'
-        ? ['palm', 'palm', 'billboard', 'palm', 'flag', 'dhaba']
-        : stage.city === 'Murree'
-        ? ['pine', 'pine', 'pine', 'flag', 'pine', 'dhaba']
-        : stage.city === 'Islamabad'
-        ? ['pine', 'neem', 'flag', 'billboard', 'pine', 'flag']
-        : ['neem', 'billboard', 'dhaba', 'flag', 'neem', 'palm'];
-      for (let i = 0; i < 24; i++) {
-        const kind = paletteKinds[i % paletteKinds.length];
-        const m = buildPropMesh(kind, i);
-        m.userData.kind = kind;
-        m.userData.assignedWs = -1;
-        m.visible = false; S.scene.add(m); S.propPool.push(m);
       }
     }
 
@@ -3109,6 +3010,13 @@
       }
     }
 
+    const reduced = !!window.NFSPlatform?.reducedMotion;
+    const pTopSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
+    updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
+    S.camera.updateMatrixWorld();
+    S.projScreenMat.multiplyMatrices(S.camera.projectionMatrix,S.camera.matrixWorldInverse);
+    S.frustum.setFromProjectionMatrix(S.projScreenMat);
+
     // Anchor the skyline to geographic north even across lap boundaries.
     if (track.route) {
       S.skyYaw = track.route.heading[baseIdx] + basePct * track.route.turn[baseIdx];
@@ -3120,12 +3028,31 @@
     if (S.cityRing) {
       const ring=S.cityRing, route=track.route;
       ring.rotation.y=S.skyYaw;
-      if (ring.userData.anchored && route) {
+      if (route) {
         const next=(baseIdx+1)%route.N;
         const e=route.east[baseIdx]*(1-basePct)+route.east[next]*basePct;
         const n=route.north[baseIdx]*(1-basePct)+route.north[next]*basePct;
         const c=Math.cos(S.skyYaw),s=Math.sin(S.skyYaw);
-        ring.position.set(c*e-s*n,-route.elevation[baseIdx],-s*e-c*n);
+        ring.position.set(c*e-s*n,BUF.ys[LOOK_BEHIND]-route.elevation[baseIdx],-s*e-c*n);
+        // Project the frustum once into map space and submit only the visible
+        // silhouettes. The material is fully transparent beyond 890 m.
+        ring.updateMatrix();
+        const {bounds,matrices,colors,local,clip}=ring.userData.source;
+        local.setFromProjectionMatrix(clip.multiplyMatrices(S.projScreenMat,ring.matrix));
+        let count=0;
+        for(let j=0;j<bounds.length;j++){
+          const b=bounds[j];
+          if(!local.intersectsSphere(b) || local.planes[5].distanceToPoint(b.center)>890+b.radius)continue;
+          for(let t=0;t<16;t++)ring.instanceMatrix.array[count*16+t]=matrices[j*16+t];
+          for(let t=0;t<3;t++)ring.instanceColor.array[count*3+t]=colors[j*3+t];
+          count++;
+        }
+        ring.visible=!!count;
+        ring.count=count;
+        if(count){
+          ring.instanceMatrix.needsUpdate=true;
+          ring.instanceColor.needsUpdate=true;
+        }
       }
     }
 
@@ -3158,14 +3085,22 @@
       if (Math.abs(lateral)>1.1 && !space((baseIdx+i-LOOK_BEHIND+track.N)%track.N,off,.35)) return null;
       return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
-    window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet);
+    window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum);
     window.GTRaceMarkers?.update(window.THREE, S.scene, race, BUF, baseIdx, LOOK_BEHIND);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     window.StreetLife?.update(window.THREE, S.scene, {
       stage:race.stage, track: {length: track.length * metres},
       player: {x:p.x*.9, z:p.z*metres, speed:p.speed}
-    }, now, (z,x)=>project(z/metres,x));
+    }, now, (z,x)=>{
+      const q=project(z/metres,x);
+      if (!q) return null;
+      // Keep close actors for shadows. Outside that zone skip off-camera
+      // rig poses and instance writes, allowing room for carts and awnings.
+      S.tmpSphere.center.set(q.x,q.y+1.6,q.z);
+      S.tmpSphere.radius=6;
+      return S.tmpSphere.center.lengthSq()<32*32 || S.frustum.intersectsSphere(S.tmpSphere) ? q : null;
+    });
 
     // Start/finish gantry
     if (S.gantryGroup) {
@@ -3185,42 +3120,6 @@
         S.gantryGroup.visible = false;
       }
     }
-
-    // Helper: stably keep each visible world segment pinned to its assigned pool mesh
-    // so props & lamps never swap types, blink, or shift offsets as the player moves!
-    const updatePoolByWorldSeg = (pool, step, placeFn) => {
-      const visibleWs = new Map();
-      for (let k = -LOOK_BEHIND; k <= LOOK_AHEAD; k++) {
-        const ws = ((baseIdx + k) % track.N + track.N) % track.N;
-        if (ws % step !== 0) continue;
-        visibleWs.set(ws, k + LOOK_BEHIND);
-      }
-      // First pass: release entries that scrolled out of view; keep visible ones pinned
-      const pinned = new Set();
-      for (const obj of pool) {
-        const aws = obj.userData.assignedWs;
-        if (aws !== undefined && aws >= 0 && visibleWs.has(aws) && !pinned.has(aws)) {
-          pinned.add(aws);
-          obj.visible = true;
-          placeFn(obj, aws, visibleWs.get(aws));
-        } else {
-          obj.visible = false;
-          obj.userData.assignedWs = -1;
-        }
-      }
-      // Second pass: assign newly visible world segments to free pool meshes
-      for (const [ws, pi] of visibleWs) {
-        if (pinned.has(ws)) continue;
-        let chosen = null;
-        for (const obj of pool) {
-          if (obj.userData.assignedWs === -1) { chosen = obj; break; }
-        }
-        if (!chosen) continue;
-        chosen.userData.assignedWs = ws;
-        chosen.visible = true;
-        placeFn(chosen, ws, pi);
-      }
-    };
 
     // Streetlamps, zone-aware roadside props & landmarks aligned to road curve yaw!
     if (S.stageMod) {
@@ -3265,23 +3164,27 @@
 
       const LAMP_STEP = 14;
       const PROP_STEP = PERF.propStep || 6;
-      const BACKDROP_STEP = PERF.backdropStep || 12;
       const THREE = window.THREE;
 
       for (const obj of S.visibleLamps) obj.visible = false;
       S.visibleLamps.length = 0;
       for (const obj of S.visibleProps) obj.visible = false;
       S.visibleProps.length = 0;
-      for (const obj of S.visibleBackdrops) obj.visible = false;
-      S.visibleBackdrops.length = 0;
 
-      const aheadLim = Math.max(30, (LOOK_AHEAD * PERF.ahead) | 0);
+      const aheadLim = Math.min(LOOK_AHEAD, PERF.tier==='low' ? 64 : PERF.tier==='med' ? 89 : 115);
       const behindStart = camMode === 'hood' ? 0 : -4;
       for (let k = behindStart; k <= aheadLim; k++) {
         const ws = ((baseIdx + k) % track.N + track.N) % track.N;
         const pi = k + LOOK_BEHIND;
 
         if (track.segments[ws].junctionGap) continue;
+        // The generous radius covers both sidewalks, tall lights and overhead
+        // signs. Keep the contact zone and nearby shadow casters on tight turns.
+        if(k>22) {
+          S.tmpSphere.center.set(xs[pi],ys[pi]+7,zs[pi]);
+          S.tmpSphere.radius=33;
+          if(!S.frustum.intersectsSphere(S.tmpSphere)) continue;
+        }
         if (ws !== 0 && ws % LAMP_STEP === 0 && !(PERF.lampSkip && ((ws / LAMP_STEP) | 0) % 2 === 1) && typeof S.stageMod.buildLamp === 'function') {
           let le = S.wsLampMap.get(ws);
           if (!le) {
@@ -3340,21 +3243,18 @@
               ? (ws % 4 ? 'gazebo' : 'tree') : pickRight;
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
-            const leftObj = buildModProp(S.stageMod, leftKind, roadsideSeed(ws,-1) >>> 16, z, -1, S.stageObj);
-            optimizeProp(leftObj);
-            leftObj.userData.assignedWs = ws;
-            leftObj.userData.side = -1;
-            leftObj.visible = false;
-            S.scene.add(leftObj);
-            let rightObj = null;
-            if (!leftSpan) {
-              rightObj = buildModProp(S.stageMod, rightKind, roadsideSeed(ws,1) >>> 16, z, 1, S.stageObj);
-              optimizeProp(rightObj);
-              rightObj.userData.assignedWs = ws;
-              rightObj.userData.side = 1;
-              rightObj.visible = false;
-              S.scene.add(rightObj);
-            }
+            const slot = (kind, side) => {
+              if (retiredBuilding.test(kind)) return null;
+              const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj);
+              optimizeProp(obj);
+              obj.userData.assignedWs = ws;
+              obj.userData.side = side;
+              obj.visible = false;
+              S.scene.add(obj);
+              return obj;
+            };
+            const leftObj = slot(leftKind,-1);
+            const rightObj = leftSpan ? null : slot(rightKind,1);
             const lk = String(leftKind).toLowerCase(), rk = String(rightKind).toLowerCase();
             const shopFacing = S.stageObj.id==='quetta' ? Math.PI / 2 : -Math.PI / 2;
             const front=/dhaba|cottage|mudcompound/;
@@ -3366,7 +3266,7 @@
               left: leftObj,
               leftKind,
               leftSpan,
-              leftOff: leftSpan ? 0 : ensureRoadClearance(leftObj, -1, rawLOff, lYaw, lk.includes('lamp')),
+              leftOff: !leftObj || leftSpan ? 0 : ensureRoadClearance(leftObj, -1, rawLOff, lYaw, lk.includes('lamp')),
               leftYaw: lYaw,
               right: rightObj,
               rightKind,
@@ -3400,48 +3300,6 @@
           }
         }
 
-        // Layer 3: Continuous midground street-wall backdrop on BOTH sides (eliminates empty roadside gaps!)
-        if (ws % BACKDROP_STEP === 0) {
-          let be = S.wsBackdropMap.get(ws);
-          if (!be) {
-            const z = getZoneForFrac(S.stageMod, ws / Math.max(1, track.N));
-            const leftBd = buildModBackdrop(S.stageMod, z, roadsideSeed(ws,-2) >>> 16, -1, S.stageObj);
-            optimizeProp(leftBd);
-            leftBd.userData.assignedWs = ws;
-            leftBd.userData.backdrop = true;
-            leftBd.visible = false;
-            S.scene.add(leftBd);
-            const rightBd = buildModBackdrop(S.stageMod, z, roadsideSeed(ws,2) >>> 16, 1, S.stageObj);
-            optimizeProp(rightBd);
-            rightBd.userData.assignedWs = ws;
-            rightBd.userData.backdrop = true;
-            rightBd.visible = false;
-            S.scene.add(rightBd);
-            const rawLOff = -(ROAD_HALF_W + 18.8 + ((ws * 5) % 4));
-            const shoreline = ['clifton','dodarya','hanna-lake'].includes(z?.id);
-            const rawROff = shoreline ? (z.id==='hanna-lake'?16.8:19.1) : ROAD_HALF_W+18.8+(((ws+3)*5)%4);
-            be = {
-              left: leftBd,
-              leftOff: ensureRoadClearance(leftBd, -1, rawLOff, 0),
-              right: rightBd,
-              rightOff: ensureRoadClearance(rightBd, 1, rawROff, 0)
-            };
-            S.wsBackdropMap.set(ws, be);
-          }
-          const vista = S.landmarkPool.find(lm => Math.abs(lm.frac * track.N - ws) < 17);
-          if (be.left && space(ws, be.leftOff, 12) && !(vista && vista.offsetX < 0)) {
-            be.left.visible = true;
-            place(be.left, pi, be.leftOff, 0, 0);
-            be.left.rotation.y = yaws[pi];
-            S.visibleBackdrops.push(be.left);
-          }
-          if (be.right && space(ws, be.rightOff, 12) && !(vista && vista.offsetX > 0)) {
-            be.right.visible = true;
-            place(be.right, pi, be.rightOff, 0, 0);
-            be.right.rotation.y = yaws[pi];
-            S.visibleBackdrops.push(be.right);
-          }
-        }
       }
 
       // ---- Destructible roadside props & streetlamps (launch flying + debris burst!) ----
@@ -3584,20 +3442,6 @@
           lm.obj.visible = false;
         }
       }
-    } else {
-      updatePoolByWorldSeg(S.lampPool, 14, (lg, ws, pi) => {
-        if (ws === 0) { lg.visible = false; return; }
-        const side = ((ws / 14) | 0) % 2 === 0 ? -1 : 1;
-        place(lg, pi, side * (ROAD_HALF_W + 1.4), 0, 0);
-        lg.rotation.y = yaws[pi] + (side < 0 ? 0 : Math.PI);
-      });
-
-      updatePoolByWorldSeg(S.propPool, 11, (pr, ws, pi) => {
-        const side = ((ws / 11) | 0) % 2 === 0 ? 1 : -1;
-        const off = pr.userData.kind === 'dhaba' ? ROAD_HALF_W + 7.2 : ROAD_HALF_W + 5.2 + ((ws * 7) % 5);
-        place(pr, pi, side * off, 0, 0);
-        pr.rotation.y = yaws[pi] + (pr.userData.kind === 'dhaba' ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
-      });
     }
 
     // Rivals with smooth yaw, lean, braking lights, wreck spin & floating name pips
@@ -4174,16 +4018,9 @@
       }
     }
 
-    const reduced = !!window.NFSPlatform?.reducedMotion;
-    const pTopSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
-    updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
     updateTyreEffects(race, stepDt, segLen, basePct, rainAmt, braking, reduced);
 
-    // Projection also drives the name tags, flare and exhaust when no landmarks are visible.
-    S.camera.updateMatrixWorld();
-    if (S.landmarkPool.length && S.frustum && S.projScreenMat && S.tmpSphere) {
-      S.projScreenMat.multiplyMatrices(S.camera.projectionMatrix, S.camera.matrixWorldInverse);
-      S.frustum.setFromProjectionMatrix(S.projScreenMat);
+    if (S.landmarkPool.length) {
       for (let i = 0; i < S.landmarkPool.length; i++) {
         const lm = S.landmarkPool[i];
         if (!lm.obj.visible) continue;
@@ -4215,7 +4052,7 @@
         for (let i = 0; i < S.lampHaloPool.length; i++) S.lampHaloPool[i].visible = false;
       } else {
         S.lampHaloMat.opacity = Math.min(0.54, (nf - 0.14) * 0.68);
-        const lampSrc = S.stageMod ? S.visibleLamps : S.lampPool;
+        const lampSrc = S.visibleLamps;
         let hi = 0;
         for (let i = 0; i < lampSrc.length && hi < S.lampHaloPool.length; i++) {
           const lm = lampSrc[i];

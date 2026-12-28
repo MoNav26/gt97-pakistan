@@ -7,21 +7,20 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v71`;
+const CACHE_NAME = `${CACHE_PREFIX}v72`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
+const legacy = new URL(self.location.href).searchParams.get('engine') === 'webgl1';
 const SHELL = [
+  ...(legacy ? ['./vendor/three.min.js','./vendor/meshopt_decoder.js','./vendor/GLTFLoader.js'] : ['./vendor/gt-engine.js']),
+  ...['karachi','lahore','islamabad','peshawar','quetta','murree'].map(id=>'./vendor/infill/'+id+'.js'),
   './index.html',
   './NFS2PK.html',
   './manifest.webmanifest',
   './assets/app-icon.svg',
-  './vendor/gt-engine.js',
-  './vendor/three.min.js',
   './vendor/peerjs.min.js',
   './vendor/multiplayer.js',
-  './vendor/meshopt_decoder.js',
-  './vendor/GLTFLoader.js',
   './vendor/light-transport.js',
   './assets/skies/kloofendal_48d_partly_cloudy_puresky_1k.hdr',
   './assets/skies/kloofendal_43d_clear_puresky_1k.hdr',
@@ -37,7 +36,6 @@ const SHELL = [
   './vendor/route-geometry.js',
   './assets/terrain-pipeline/blocks.js',
   './vendor/terrain.js',
-  './vendor/karachi-infill.js',
   './vendor/city-blocks.js',
   './vendor/intersections.js',
   './vendor/race-markers.js',
@@ -47,7 +45,6 @@ const SHELL = [
   './vendor/street-life.js',
   './vendor/env-models.js',
   './vendor/tracks/karachi.js',
-  './vendor/tracks/karachi-skyline.js',
   './vendor/tracks/lahore.js',
   './vendor/tracks/islamabad.js',
   './vendor/tracks/peshawar.js',

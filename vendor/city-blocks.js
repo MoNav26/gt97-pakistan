@@ -2,7 +2,20 @@
 // to avoid both a draw per building and showing overlapping return legs.
 (function(root) {
   'use strict';
-  const pools=new WeakMap();
+  const pools=new WeakMap(), pending=new Map();
+  // A script also works when the game is opened directly from disk.
+  function load(id) {
+    if (root.GTInfill?.[id] || !Object.hasOwn(wallPalettes,id)) return Promise.resolve();
+    if (pending.has(id)) return pending.get(id);
+    const request=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='./vendor/infill/'+id+'.js?v=72';
+      script.onload=script.onerror=()=>{script.remove();pending.delete(id);resolve();};
+      document.head.appendChild(script);
+    });
+    pending.set(id,request);
+    return request;
+  }
   const wallPalettes = {
     karachi: [0xe6d9c5,0xdfc9a5,0xece8dc,0xb5cbca,0xd2bd99,0xc5d5d3],
     lahore: [0xca815a,0xb67457,0xdfc8af,0xd59d78,0xb56a54,0xdfbc97],
@@ -199,71 +212,81 @@
     const roofMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,side:T.DoubleSide});
     const finishes=[0xaaa295,id==='murree'?0x874c39:0x6b777d,0xdfd0b7,0x38454a,0x908679].map(hex=>new T.Color(hex));
     // Append only, preserving positional references into the Blosm roof export.
-    const extra=id==='karachi' && root.GTKarachiInfill;
+    const extra=root.GTInfill?.[id];
     const rows=extra && extra.N===route.N && extra.start===route.start
       ? route.buildings.concat(extra.buildings) : route.buildings;
-    for (const [index,[n,height,...ring]] of rows.entries()) {
-      const zone=mod.zones.find(z=>n/route.N>=z.startFrac && n/route.N<z.endFrac)?.id;
-      if (ring[0]>0 && ['clifton','dodarya','hanna-lake'].includes(zone)) continue;
-      if (Math.abs(route.turn[n])>.027 || (route.gap[n] & (ring[0]>0 ? 1 : 2))) continue;
-      const chunk=Math.floor(n/40);
-      if (!chunks.has(chunk)) chunks.set(chunk,{p:[],uv:[],col:[],roofP:[],roofC:[],detailP:[],detailC:[]});
-      const batch=chunks.get(chunk), {p,uv,col,roofP,roofC}=batch;
-      const a=route.heading[n], s=Math.sin(a), c=Math.cos(a);
-      const seed=(n*13+Math.abs(ring[0])*19)%103;
-      const {edge,winding,area}=streetEdge(ring);
-      // Keep recorded heights. For missing tags, avoid a tower on a shed lot.
-      const dense=id==='islamabad'||id==='karachi';
-      const estimate=area<85 ? 1+seed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+seed%4 : 2+seed%3;
-      const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
-      const h=height||floors*3.25, y=route.elevation[n]+h;
-      const color=new T.Color(wallPalettes[id][seed%6]);
-      const phase=(seed%4)*.25, level=((seed>>2)%8)*.125;
-      const coords=[];
-      for (let i=0;i<ring.length;i+=2) {
-        const x=ring[i], z=ring[i+1];
-        coords.push(new T.Vector2(-route.east[n]+c*x-s*z,route.north[n]+s*x+c*z));
-      }
-      function vertex(v,dy,u,t,shade) {
-        p.push(v.x,y+dy,v.y); uv.push(u+phase,t+level);
-        col.push(color.r*shade,color.g*shade,color.b*shade);
-      }
-      for(let i=0;i<coords.length;i++) {
-        const v=coords[i], w=coords[(i+1)%coords.length];
-        const len=v.distanceTo(w);
-        if (len<.3) continue;
-        const u=Math.max(.25,Math.round(len/3.2)*.25);
-        const base=-h-6, v0=base*floors/(h*8);
-        vertex(v,0,0,0,1); vertex(w,0,u,0,1); vertex(v,base,0,v0,.45);
-        vertex(w,0,u,0,1); vertex(w,base,u,v0,.45); vertex(v,base,0,v0,.45);
-        if(i===edge && Math.abs(ring[2*i]+ring[(2*i+2)%ring.length])<158 && floors>1)
-          sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id);
-      }
-      const roof=roofs?.[index];
-      if (roof?.[1]?.length) {
-        // The Blosm/PyMeshLab export is in local road metres. Put it at the
-        // same eave height as its wall extrusion and preserve face finishes.
-        const [vertices,indices,classes]=roof;
-        const shade=.74+seed*.0024;
-        for (let j=0;j<indices.length;j++) {
-          const k=indices[j]*3, x=vertices[k], z=vertices[k+2];
-          roofP.push(-route.east[n]+c*x-s*z,y+vertices[k+1],route.north[n]+s*x+c*z);
-          const finish=finishes[classes?.[Math.floor(j/3)]] || finishes[0];
-          roofC.push(finish.r*shade,finish.g*shade,finish.b*shade);
+    // Index cheaply once. Allocate geometry only for the moving window.
+    const byChunk=new Map();
+    for (const [index,row] of rows.entries()) {
+      const chunk=Math.floor(row[0]/40);
+      if (!byChunk.has(chunk)) byChunk.set(chunk,[]);
+      byChunk.get(chunk).push(index);
+    }
+    function materialize(chunk) {
+      const batch={p:[],uv:[],col:[],roofP:[],roofC:[],detailP:[],detailC:[]};
+      for (const index of byChunk.get(chunk)) {
+        const [n,height,...ring]=rows[index];
+        const zone=mod.zones.find(z=>n/route.N>=z.startFrac && n/route.N<z.endFrac)?.id;
+        if (ring[0]>0 && ['clifton','dodarya','hanna-lake'].includes(zone)) continue;
+        if (Math.abs(route.turn[n])>.027 || (route.gap[n] & (ring[0]>0 ? 1 : 2))) continue;
+        const {p,uv,col,roofP,roofC}=batch;
+        const a=route.heading[n], s=Math.sin(a), c=Math.cos(a);
+        const seed=(n*13+Math.abs(ring[0])*19)%103;
+        const {edge,winding,area}=streetEdge(ring);
+        // Keep recorded heights. For missing tags, avoid a tower on a shed lot.
+        const dense=id==='islamabad'||id==='karachi';
+        const estimate=area<85 ? 1+seed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+seed%4 : 2+seed%3;
+        const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
+        const h=height||floors*3.25, y=route.elevation[n]+h;
+        const color=new T.Color(wallPalettes[id][seed%6]);
+        const phase=(seed%4)*.25, level=((seed>>2)%8)*.125;
+        const coords=[];
+        for (let i=0;i<ring.length;i+=2) {
+          const x=ring[i], z=ring[i+1];
+          coords.push(new T.Vector2(-route.east[n]+c*x-s*z,route.north[n]+s*x+c*z));
         }
-      } else {
-        // Untextured concrete roof caps for the extra Overture outlines.
-        const finish=finishes[seed%2 ? 0 : 4];
-        for (const face of T.ShapeUtils.triangulateShape(coords,[])) {
-          for (const i of face) {
-            roofP.push(coords[i].x,y,coords[i].y);
-            roofC.push(finish.r*.85,finish.g*.85,finish.b*.85);
+        function vertex(v,dy,u,t,shade) {
+          p.push(v.x,y+dy,v.y); uv.push(u+phase,t+level);
+          col.push(color.r*shade,color.g*shade,color.b*shade);
+        }
+        for(let i=0;i<coords.length;i++) {
+          const v=coords[i], w=coords[(i+1)%coords.length];
+          const len=v.distanceTo(w);
+          if (len<.3) continue;
+          const u=Math.max(.25,Math.round(len/3.2)*.25);
+          const base=-h-6, v0=base*floors/(h*8);
+          vertex(v,0,0,0,1); vertex(w,0,u,0,1); vertex(v,base,0,v0,.45);
+          vertex(w,0,u,0,1); vertex(w,base,u,v0,.45); vertex(v,base,0,v0,.45);
+          if(i===edge && Math.abs(ring[2*i]+ring[(2*i+2)%ring.length])<158 && floors>1)
+            sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id);
+        }
+        const roof=roofs?.[index];
+        if (roof?.[1]?.length) {
+          // The Blosm/PyMeshLab export is in local road metres. Put it at the
+          // same eave height as its wall extrusion and preserve face finishes.
+          const [vertices,indices,classes]=roof;
+          const shade=.74+seed*.0024;
+          for (let j=0;j<indices.length;j++) {
+            const k=indices[j]*3, x=vertices[k], z=vertices[k+2];
+            roofP.push(-route.east[n]+c*x-s*z,y+vertices[k+1],route.north[n]+s*x+c*z);
+            const finish=finishes[classes?.[Math.floor(j/3)]] || finishes[0];
+            roofC.push(finish.r*shade,finish.g*shade,finish.b*shade);
+          }
+        } else {
+          // Untextured concrete roof caps for the extra Overture outlines.
+          const finish=finishes[seed%2 ? 0 : 4];
+          for (const face of T.ShapeUtils.triangulateShape(coords,[])) {
+            for (const i of face) {
+              roofP.push(coords[i].x,y,coords[i].y);
+              roofC.push(finish.r*.85,finish.g*.85,finish.b*.85);
+            }
           }
         }
       }
-    }
-    const meshes=[];
-    for (const [chunk,{p,uv,col,roofP,roofC,detailP,detailC}] of chunks) {
+      const meshes=[];
+      chunks.set(chunk,meshes);
+      const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
+      if (!p.length) return;
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -287,12 +310,12 @@
         meshes.push({n:chunk*40+20,mesh:tiles,roofCount:roofP.length/3});
       }
     }
-    return {route,mat,roofMat,meshes};
+    return {route,mat,roofMat,extra,byChunk,chunks,materialize};
   }
   function update(scene,track,path,base,behind,low) {
     let pool=pools.get(scene);
-    if(pool && pool.route!==track.route) {
-      for (const {mesh} of pool.meshes) {scene.remove(mesh); mesh.geometry.dispose();}
+    if(pool && (pool.route!==track.route || pool.extra!==root.GTInfill?.[track.stage.id])) {
+      for (const group of pool.chunks.values()) for (const {mesh} of group) {scene.remove(mesh); mesh.geometry.dispose();}
       pool.mat.map.dispose(); pool.mat.emissiveMap.dispose(); pool.mat.roughnessMap.dispose();
       pool.mat.dispose(); pool.roofMat.dispose(); pools.delete(scene); pool=null;
     }
@@ -304,14 +327,28 @@
     const c=Math.cos(yaw), s=Math.sin(yaw);
     const x=path.xs[behind]+c*route.east[base]-s*route.north[base];
     const z=path.zs[behind]-s*route.east[base]-c*route.north[base];
-    for(const {mesh,n,roofCount} of pool.meshes) {
-      const k=(n-base+route.N+48)%route.N-48;
-      mesh.visible=k<(low?86:160);
-      if (!mesh.visible) continue;
-      if(roofCount!==undefined) mesh.geometry.setDrawRange(0,low?roofCount:Infinity);
-      mesh.rotation.y=yaw;
-      mesh.position.set(x,path.ys[behind]-route.elevation[base],z);
+    // Prefetch a chunk beyond both ends, including the last partial chunk.
+    const ahead=low?86:160;
+    for (const chunk of pool.byChunk.keys()) {
+      const k=(chunk*40+20-base+route.N+96)%route.N-96;
+      if(k<ahead+44 && !pool.chunks.has(chunk))pool.materialize(chunk);
+    }
+    for(const [chunk,group] of pool.chunks) {
+      const rel=(chunk*40+20-base+route.N+130)%route.N-130;
+      if(rel>ahead+86) {
+        for(const {mesh} of group){scene.remove(mesh);mesh.geometry.dispose();}
+        pool.chunks.delete(chunk);
+        continue;
+      }
+      for(const {mesh,n,roofCount} of group) {
+        const k=(n-base+route.N+48)%route.N-48;
+        mesh.visible=k<ahead;
+        if (!mesh.visible) continue;
+        if(roofCount!==undefined) mesh.geometry.setDrawRange(0,low || k>68 ? roofCount:Infinity);
+        mesh.rotation.y=yaw;
+        mesh.position.set(x,path.ys[behind]-route.elevation[base],z);
+      }
     }
   }
-  root.GTCityBlocks={update};
+  root.GTCityBlocks={update,load};
 })(window);

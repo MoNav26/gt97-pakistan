@@ -1117,109 +1117,6 @@
     });
   }
 
-  function buildBackdrop(THREE, zone, ctx) {
-    THREE = getTHREE(THREE, ctx);
-    const zId = (zone && zone.id) || 'jinnah-road';
-    const side = (ctx && ctx.side === -1) ? -1 : 1;
-    const faceDir = side > 0 ? -1 : 1;
-    const seed = (ctx && typeof ctx.seed === 'number') ? ctx.seed : 0;
-    const rng = makeRng(seed + zId.length * 31 + (side > 0 ? 11 : 7));
-    const g = new THREE.Group();
-    g.userData.backdropZone = zId;
-
-    if (zId === 'hanna-lake' && side === 1) {
-      // Shimmering animated turquoise Hanna Lake basin strip & ochre far shore
-      const bankMat = lamb(THREE, 0xcab082);
-      addBox(THREE, g, 5.2, 0.95, 22.4, bankMat, -4.6, 0.15, 0);
-      const waterMat = getHannaLakeMaterial(THREE);
-      const waterGeo = cachedGeo(THREE, 'qLakeBd', function () {
-        const wg = new THREE.PlaneGeometry(34, 22.6, 10, 8);
-        wg.rotateX(-Math.PI * 0.5);
-        return wg;
-      });
-      const water = new THREE.Mesh(waterGeo, waterMat);
-      water.position.set(14.5, -0.25, 0);
-      markAnim(water);
-      bindLakeTick(water, waterMat);
-      g.add(water);
-
-      const farHillTex = makeStrataTexture(THREE);
-      const farHillMat = cachedMat(THREE, 'qHBFar', function () { return new THREE.MeshLambertMaterial({ map: farHillTex }); });
-      const hill = new THREE.Mesh(ridge(THREE,seed), farHillMat);
-      const h=9+rng()*11;
-      hill.scale.set(28,h,38);
-      hill.position.set(67,h*.45,0);
-      g.add(hill);
-      return g;
-    }
-
-    if (zId === 'bolan-pass' || zId === 'koh-e-murdar' || (zId === 'hanna-lake' && side === -1)) {
-      const palette = zId === 'bolan-pass'
-        ? ['#b5733e', '#8e4c2a', '#c9965d', '#733a22', '#d6a972']
-        : ['#b8834d', '#9e5d38', '#c99b63', '#844b2f', '#d4ae79'];
-      const strataTex = makeStrataTexture(THREE, palette);
-      const strataMat = cachedMat(THREE, 'qBdSt|' + zId, function () { return new THREE.MeshLambertMaterial({ map: strataTex }); });
-      const ridgeH=(zId==='hanna-lake'?8:14)+rng()*12;
-      const crag = new THREE.Mesh(ridge(THREE, seed), strataMat);
-      crag.scale.set(14,ridgeH,23);
-      crag.position.set(side*9,ridgeH*.46,0);
-      g.add(crag);
-      if (zId === 'koh-e-murdar' && side === 1 && seed % 2 === 0) {
-        addBox(THREE, g, 3.2, 4.2, 3.2, lamb(THREE, 0xc8a173), side * 1.0, 10.5, 0);
-        markNight(addBox(THREE, g, 0.9, 0.9, 0.25, basic(THREE, 0xffcf70), 0, 11.0, 1.6));
-      }
-      return g;
-    }
-
-    if (zId === 'urak-valley') {
-      const stoneTex = makeMudWallTexture(THREE, '#b39066');
-      const stoneMat = cachedMat(THREE, 'qUrStone', function () { return new THREE.MeshLambertMaterial({ map: stoneTex }); });
-      addBox(THREE, g, 6.2, 2.4, 22, stoneMat, 0, 1.2, 0);
-      const leafTex = getOrchardLeafTex(THREE, seed % 2 === 0 ? 'apricot' : 'olive');
-      const leafMat = cachedMat(THREE, 'qUrLeaf|' + (seed % 2), function () {
-        return new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.34, side: THREE.DoubleSide });
-      });
-      const cardGeo = cachedGeo(THREE, 'qUrCard', function () { return new THREE.PlaneGeometry(5.6, 4.6); });
-      for (let i = -2; i <= 2; i++) {
-        const card = new THREE.Mesh(cardGeo, leafMat);
-        card.position.set(side * 1.2, 4.3 + rng() * 0.9, i * 4.0);
-        card.rotation.y = Math.PI * 0.5 + (rng() - 0.5) * 0.4;
-        g.add(card);
-      }
-      addBox(THREE, g, 5.5, 5.2, 6.2, cachedMat(THREE, 'qUrFarm', function () { return new THREE.MeshLambertMaterial({ map: makeMudWallTexture(THREE, '#cfa878') }); }), side * 3.2, 4.6, (rng() - 0.5) * 6);
-      markNight(addBox(THREE, g, 0.9, 0.9, 0.2, basic(THREE, 0xffd27a), side * 0.4, 5.0, 0.8));
-      return g;
-    }
-
-    // Default / 'jinnah-road': continuous Kandahari Bazaar street wall with inward awnings & solar panels
-    const wallPalette = ['#d5bc96', '#c8a172', '#dfc9a6', '#be9668'];
-    const winLitMat = basic(THREE, 0xffd175);
-    const winDarkMat = basic(THREE, 0x2f2015);
-    const solarMat = std(THREE, 0x183c6b, 0.28, 0.65);
-    const tankMat = std(THREE, 0x1d6896, 0.42, 0.05);
-    for (let i = 0; i < 3; i++) {
-      const bz = -6.8 + i * 6.8;
-      const bh = 3.8 + (1 + ((seed + i) % 2)) * 3.2; // 7.0m or 10.2m
-      const hex = wallPalette[(seed + i) % wallPalette.length];
-      const wMat = cachedMat(THREE, 'qJB|' + hex, function () { return new THREE.MeshLambertMaterial({ map: makeMudWallTexture(THREE, hex) }); });
-      addBox(THREE, g, 6.5, 0.42, 6.6, lamb(THREE, 0x8d7b64), -faceDir * 1.2, 0.21, bz);
-      addBox(THREE, g, 6.2, bh, 6.4, wMat, -faceDir * 1.2, bh * 0.5 + 0.35, bz);
-      addBox(THREE, g, 1.4, 0.2, 5.6, lamb(THREE, (seed + i) % 2 === 0 ? 0x1c7885 : 0xc86b28), -faceDir * 1.2 + faceDir * 3.6, 3.2, bz);
-      if (i === 1) addCyl(THREE, g, 0.85, 0.85, 1.5, 8, tankMat, -faceDir * 1.0, bh + 1.1, bz);
-      if (i === 0) addBox(THREE, g, 1.9, 0.08, 1.3, solarMat, -faceDir * 1.0, bh + 0.68, bz, 0.38);
-
-      const faceX = -faceDir * 1.2 + faceDir * 3.14;
-      const rows = bh > 8 ? 2 : 1;
-      for (let row = 0; row < rows; row++) {
-        for (let col = -1; col <= 1; col += 2) {
-          const isLit = (seed + i + row + col) % 2 === 0;
-          const w = addBox(THREE, g, 0.14, 1.15, 0.95, isLit ? winLitMat : winDarkMat, faceX, 5.0 + row * 3.0, bz + col * 1.55);
-          if (isLit) markNight(w);
-        }
-      }
-    }
-    return g;
-  }
 
   // ---- Lamps ----
   function buildLamp(THREE, style, ctx) {
@@ -1261,7 +1158,6 @@
     landmarkPlacements: landmarkPlacements,
     buildLandmark: buildLandmark,
     buildProp: buildProp,
-    buildBackdrop: buildBackdrop,
     buildLamp: buildLamp,
     potholeProfile: { density: 0.75, size: 1.25, muddy: false },
     dayNight: {

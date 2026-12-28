@@ -1,6 +1,6 @@
 /* ============================================================================
  * Grand Trunk '97 — vendor/env-models.js
- * Lazy per-city Blender 4.5.10 LTS hero landmark, building & prop GLB loader.
+ * Lazy per-city Blender 4.5.10 LTS landmark, streetlamp & foliage GLB loader.
  * Zero per-frame allocations; caches shared geometries & materials cleanly;
  * falls back gracefully to procedural Three.js models if a GLB isn't loaded yet.
  * ============================================================================ */
@@ -15,8 +15,6 @@
   const STAGE_FILES = {
     karachi: [
       ['karachi_teen_talwar', 'karachi_teen_talwar.glb'],
-      ['karachi_clifton_apt', 'karachi_clifton_apt.glb'],
-      ['karachi_saddar_arcade', 'karachi_saddar_arcade.glb'],
       ['karachi_lamp', 'karachi_lamp.glb'],
       ['tree_palm', 'tree_palm.glb'],
       ['bush_cluster', 'bush_cluster.glb']
@@ -24,32 +22,27 @@
     lahore: [
       ['lahore_minar', 'lahore_minar.glb'],
       ['lahore_badshahi', 'lahore_badshahi.glb'],
-      ['lahore_mall_brick', 'lahore_mall_brick.glb'],
       ['tree_neem', 'tree_neem.glb'],
       ['bush_cluster', 'bush_cluster.glb']
     ],
     islamabad: [
       ['islamabad_faisal', 'islamabad_faisal.glb'],
-      ['islamabad_blue_area', 'islamabad_blue_area.glb'],
       ['tree_neem', 'tree_neem.glb'],
       ['tree_pine', 'tree_pine.glb'],
       ['bush_cluster', 'bush_cluster.glb']
     ],
     peshawar: [
       ['peshawar_bab_khyber', 'peshawar_bab_khyber.glb'],
-      ['peshawar_jharoka', 'peshawar_jharoka.glb'],
       ['tree_olive', 'tree_olive.glb'],
       ['bush_cluster', 'bush_cluster.glb']
     ],
     quetta: [
       ['quetta_fort', 'quetta_fort.glb'],
-      ['quetta_compound', 'quetta_compound.glb'],
       ['tree_olive', 'tree_olive.glb'],
       ['bush_cluster', 'bush_cluster.glb']
     ],
     murree: [
       ['murree_gpo', 'murree_gpo.glb'],
-      ['murree_cottage', 'murree_cottage.glb'],
       ['tree_pine', 'tree_pine.glb'],
       ['bush_cluster', 'bush_cluster.glb']
     ]
@@ -78,25 +71,6 @@
     tallcedar:      { key: 'tree_pine',     scale: 1.28, cluster: false },
     pinecluster:    { key: 'tree_pine',     scale: 1.02, cluster: true },
     foliagecluster: { key: 'bush_cluster',  scale: 1.18, cluster: true }
-  };
-
-  // Building / streetlamp prop mappings
-  const PROP_MAP = {
-    karachi:   { tower: 'karachi_clifton_apt', arcade: 'karachi_saddar_arcade', beachhut: null },
-    lahore:    { brickfacade: 'lahore_mall_brick', jharokahouse: 'lahore_mall_brick' },
-    islamabad: { officeblock: 'islamabad_blue_area', marketarcade: 'islamabad_blue_area' },
-    peshawar:  { timberbalcony: 'peshawar_jharoka', mudhouse: 'peshawar_jharoka' },
-    quetta:    { mudcompound: 'quetta_compound' },
-    murree:    { cottage: 'murree_cottage' }
-  };
-
-  const BACKDROP_MAP = {
-    karachi:   ['karachi_clifton_apt', 'karachi_saddar_arcade'],
-    lahore:    ['lahore_mall_brick'],
-    islamabad: ['islamabad_blue_area'],
-    peshawar:  ['peshawar_jharoka'],
-    quetta:    ['quetta_compound'],
-    murree:    ['murree_cottage', 'murree_gpo']
   };
 
   function getLoader() {
@@ -377,10 +351,7 @@
       grp.userData._isFoliageGLB = true;
       return grp;
     }
-    // 2. City-specific building / prop GLBs
-    const key = PROP_MAP[sid] && PROP_MAP[sid][k];
-    if (!key) return null;
-    return cloneKey(key);
+    return null;
   }
 
   function getLamp(stageId) {
@@ -388,14 +359,6 @@
       return cloneKey('karachi_lamp');
     }
     return null;
-  }
-
-  function getBackdrop(stageId, seed) {
-    const sid = String(stageId || '').toLowerCase();
-    const list = BACKDROP_MAP[sid];
-    if (!list || !list.length) return null;
-    const key = list[Math.abs(seed | 0) % list.length];
-    return cloneKey(key);
   }
 
   function listLoaded() {
@@ -415,7 +378,6 @@
     getLandmark,
     getProp,
     getLamp,
-    getBackdrop,
     listLoaded,
     hasFoliage,
     STAGE_FILES

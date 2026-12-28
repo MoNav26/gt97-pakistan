@@ -1699,118 +1699,6 @@
 
   // ---------- Continuous Midground Backdrop Layer ----------
 
-  function buildBackdrop(argTHREE, zone, ctx) {
-    const THREE = resolveTHREE(argTHREE, ctx);
-    const g = new THREE.Group();
-    const unitBox = cachedGeo('psw_unit_box', () => new THREE.BoxGeometry(1, 1, 1));
-    const seed = getSeed(ctx, 311);
-    const rng = makeRng(seed);
-    const isLeft = getSide(ctx) === 'left';
-    const faceSign = isLeft ? 1 : -1;
-    const zoneId = (zone && zone.id) || 'qissa_khwani';
-
-    const mudMat = cachedMat('psw_bd_mud', () => new THREE.MeshLambertMaterial({
-      map: makeMudBrickTex(THREE, '#b97b49', 'rgba(68,36,16,0.28)')
-    }));
-    const darkMud = cachedMat('psw_bd_dmud', () => new THREE.MeshLambertMaterial({ color: 0x945b2f }));
-    const strataMat = cachedMat('psw_strata_mat', () => new THREE.MeshLambertMaterial({ map: getRockStrataTex(THREE) }));
-    const jaliMat = cachedMat('psw_jali_mat', () => new THREE.MeshLambertMaterial({ map: getJaliWoodTex(THREE) }));
-    const woodMat = cachedMat('psw_wood_dk', () => new THREE.MeshLambertMaterial({ color: 0x4e3018 }));
-    const tealMat = cachedMat('psw_teal_mat', () => new THREE.MeshLambertMaterial({ color: 0x0d9488 }));
-    const pinkMat = cachedMat('psw_pink_l', () => new THREE.MeshLambertMaterial({ color: 0xe11d74 }));
-    const trimMat = cachedMat('psw_bd_trim', () => new THREE.MeshLambertMaterial({ color: 0xdca56c }));
-    const winMat = cachedMat('psw_win_amber', () => new THREE.MeshBasicMaterial({ color: 0xffc864 }));
-
-    if (zoneId === 'bala_hisar_approach' || zoneId === 'jamrud_karkhano') {
-      // Fort rampart wall backed by layered rocky Khyber foothills with geological strata
-      const rampart = new THREE.Mesh(unitBox, mudMat);
-      rampart.scale.set(7.5, 8.6, 20.5);
-      rampart.position.y = 4.3;
-      g.add(rampart);
-      const cap = new THREE.Mesh(unitBox, trimMat);
-      cap.scale.set(8.0, 0.9, 20.8);
-      cap.position.y = 8.95;
-      g.add(cap);
-      for (let z = -8.4; z <= 8.4; z += 2.8) {
-        const m = new THREE.Mesh(unitBox, trimMat);
-        m.scale.set(1.1, 1.35, 1.4);
-        m.position.set(faceSign * 3.3, 9.95, z);
-        g.add(m);
-      }
-      const bastion = new THREE.Mesh(cachedGeo('psw_bd_bast', () => new THREE.CylinderGeometry(3.2, 3.9, 12.2, 10)), mudMat);
-      bastion.position.set(faceSign * 1.4, 6.1, -6.5 + (seed % 2) * 13.0);
-      g.add(bastion);
-      for (const lz of [-6.0, 0, 6.0]) {
-        const torch = tagNight(new THREE.Mesh(cachedGeo('psw_torch', () => new THREE.SphereGeometry(0.32, 6, 6)), winMat));
-        torch.position.set(faceSign * 4.05, 6.8, lz);
-        g.add(torch);
-      }
-
-      // Stepped geological strata Khyber foothills rising behind the rampart
-      for (let tier = 0; tier < 3; tier++) {
-        const tw = 6.5 - tier * 1.2;
-        const th = 5.4 + tier * 3.2;
-        const tl = 19.5 - tier * 3.2;
-        const ledge = new THREE.Mesh(unitBox, strataMat);
-        ledge.scale.set(tw, th, tl);
-        ledge.position.set(-faceSign * (6.2 + tier * 2.4), th * 0.5 + tier * 2.2, (rng() - 0.5) * 2.8);
-        ledge.rotation.z = faceSign * 0.08 * (tier + 1);
-        g.add(ledge);
-      }
-    } else {
-      // Qissa Khwani / Khyber Bazaar brick-and-timber rowhouses with jharoka balconies & brass lanterns
-      const segLen = 6.4;
-      for (let i = 0; i < 3; i++) {
-        const z = (i - 1) * segLen;
-        const h = 8.4 + ((Math.abs(seed) + i * 7) % 4) * 1.65;
-        const d = 7.2;
-        const bldg = new THREE.Mesh(unitBox, i % 2 === 0 ? mudMat : darkMud);
-        bldg.scale.set(d, h, segLen - 0.25);
-        bldg.position.set(0, h * 0.5, z);
-        g.add(bldg);
-        const par = new THREE.Mesh(unitBox, trimMat);
-        par.scale.set(d + 0.4, 0.7, segLen);
-        par.position.set(0, h + 0.35, z);
-        g.add(par);
-
-        // Projecting carved timber jharoka balcony with jali texture
-        const balc = new THREE.Mesh(unitBox, jaliMat);
-        balc.scale.set(1.22, 2.3, segLen - 1.5);
-        balc.position.set(faceSign * (d * 0.5 + 0.48), 5.3, z);
-        g.add(balc);
-        const hood = new THREE.Mesh(unitBox, woodMat);
-        hood.scale.set(1.42, 0.22, segLen - 1.2);
-        hood.position.set(faceSign * (d * 0.5 + 0.52), 6.55, z);
-        g.add(hood);
-
-        if (zoneId === 'khyber_bazaar' || zoneId === 'chowk_yadgar') {
-          const strip = new THREE.Mesh(unitBox, i % 2 === 0 ? tealMat : pinkMat);
-          strip.scale.set(0.18, 0.55, segLen - 0.6);
-          strip.position.set(faceSign * (d * 0.5 + 0.95), 3.7, z);
-          g.add(strip);
-        }
-
-        for (const wy of [5.0, h - 2.1]) {
-          for (const wz of [-1.4, 1.4]) {
-            const win = tagNight(new THREE.Mesh(unitBox, winMat));
-            win.scale.set(0.22, 1.15, 1.05);
-            win.position.set(faceSign * (d * 0.5 + 0.96), wy, z + wz);
-            g.add(win);
-          }
-        }
-      }
-
-      if (zoneId === 'chowk_yadgar') {
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), tealMat);
-        dome.position.set(0, 12.2, 0);
-        g.add(dome);
-      }
-    }
-
-    g.userData.backdrop = true;
-    g.userData.zoneId = zoneId;
-    return g;
-  }
 
   // ---------- Lamps ----------
 
@@ -1909,7 +1797,6 @@
     },
     buildLandmark: buildLandmark,
     buildProp: buildProp,
-    buildBackdrop: buildBackdrop,
     buildLamp: buildLamp
   };
 
