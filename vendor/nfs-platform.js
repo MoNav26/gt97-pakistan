@@ -433,12 +433,7 @@
         if (isRaceScreen() || (e.touches && e.touches.length > 1)) e.preventDefault();
       }, opt);
       ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { D.addEventListener(t, function (e) { e.preventDefault(); }, opt); });
-      var lastTap = 0;
-      D.addEventListener('touchend', function (e) {
-        var n = Date.now();
-        if (n - lastTap < 300 && (racing || screen() === 'race')) e.preventDefault();
-        lastTap = n;
-      }, opt);
+      // Native touch-action on each control allows rapid taps on different buttons.
       D.addEventListener('contextmenu', function (e) {
         var t = e.target, tag = t && t.tagName;
         if (isTouch() || tag === 'CANVAS' || (t && t.closest && t.closest('.tbtn,.twheel,#touchControls'))) e.preventDefault();

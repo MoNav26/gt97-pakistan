@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright
+from mobile_hud import menu_overlaps, test_hud
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -100,6 +101,9 @@ def main():
         page.evaluate('window.requestAnimationFrame = () => 0')
         for size in [(390,844),(844,390),(320,568),(932,430),(1024,768)]:
             run(page,session,*size)
+            overlaps=menu_overlaps(page)
+            assert not overlaps, (size, overlaps)
+        test_hud(page,session)
         desktop=browser.new_page(viewport={'width':1050,'height':570},service_workers='block')
         desktop.goto(page.url,wait_until='domcontentloaded')
         desktop.wait_for_function('!!window.NFS_GAME')
