@@ -2050,7 +2050,10 @@
       disposeObj(S.cityRing);
       S.cityRing = null;
     }
-    const skyRows = window.NFS_CITY_SKYLINES && stage && window.NFS_CITY_SKYLINES[stage.id];
+    const infill=stage.id==='karachi' && window.GTKarachiInfill;
+    const route=infill && window.GTRouteGeometry?.get(stage);
+    const anchored=infill?.skyline?.length && route?.N===infill.N && route.start===infill.start;
+    const skyRows = anchored ? infill.skyline : window.NFS_CITY_SKYLINES?.[stage.id];
     if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
       const THREE = window.THREE;
       const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
@@ -2084,7 +2087,31 @@
         metalness: 0.04,
         fog: true
       });
+      if (anchored) {
+        // Keep storeys and glass on a metre scale, even when towers vary in
+        // size. Fade into the sky before the far clip instead of a hard wall.
+        fTex.wrapS=fTex.wrapT=eTex.wrapS=eTex.wrapT=THREE.RepeatWrapping;
+        mat.transparent=true;
+        mat.onBeforeCompile=shader=>{
+          shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+            #include <uv_vertex>
+            float blockWidth=mix(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz),abs(normal.x));
+            vec2 repeats=max(vec2(.2),vec2(blockWidth/30.,length(instanceMatrix[1].xyz)/53.));
+            vec2 coord=uv*repeats+fract(instanceMatrix[3].xz*.067);
+            ${+THREE.REVISION>=187?'vMapUv=coord; vEmissiveMapUv=coord;':'vUv=coord;'}
+          `);
+          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+            #ifdef USE_FOG
+              float haze=smoothstep(120.,750.,vFogDepth);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.21+.66*haze);
+              gl_FragColor.a*=1.-smoothstep(450.,890.,vFogDepth);
+            #endif
+          `);
+        };
+        mat.customProgramCacheKey=()=> 'gt-coastal-blocks-1';
+      }
       const inst = new THREE.InstancedMesh(geo, mat, skyRows.length);
+      inst.userData.anchored=!!anchored;
       const dummy = new THREE.Object3D();
       const tint = new THREE.Color();
       const swatches = [0xd4c7b0, 0xaab4c2, 0xcab096, 0x99a5b6];
@@ -2093,9 +2120,14 @@
         // Keep an open horizon over the water. Vary rooflines within the mapped blocks.
         const shore = bx > 0 && bx > bz * .32;
         const height = bh * (.48 + ((i * 37) % 43) / 74) * (shore ? .18 : 1);
-        dummy.position.set(bx * 1.15, -3.0, bz * 1.15);
-        dummy.rotation.set(0, brot, 0);
-        dummy.scale.set(bw * .83, height, bd * .83);
+        if(anchored) {
+          dummy.position.set(bx,-12,bz);
+          dummy.scale.set(bw,bh+12,bd);
+        } else {
+          dummy.position.set(bx*1.15,-3,bz*1.15);
+          dummy.scale.set(bw*.83,height,bd*.83);
+        }
+        dummy.rotation.set(0,brot,0);
         dummy.updateMatrix();
         inst.setMatrixAt(i, dummy.matrix);
         tint.setHex(swatches[i % swatches.length]);
@@ -3085,7 +3117,17 @@
       S.skyYaw = (S.skyYaw + curCurve * 0.075 * ((p.speed || 0) / 100) * stepDt) % (Math.PI * 2);
     }
     S.skyMesh.rotation.y = S.skyYaw + Math.PI;
-    if (S.cityRing) S.cityRing.rotation.y = S.skyYaw;
+    if (S.cityRing) {
+      const ring=S.cityRing, route=track.route;
+      ring.rotation.y=S.skyYaw;
+      if (ring.userData.anchored && route) {
+        const next=(baseIdx+1)%route.N;
+        const e=route.east[baseIdx]*(1-basePct)+route.east[next]*basePct;
+        const n=route.north[baseIdx]*(1-basePct)+route.north[next]*basePct;
+        const c=Math.cos(S.skyYaw),s=Math.sin(S.skyYaw);
+        ring.position.set(c*e-s*n,-route.elevation[baseIdx],-s*e-c*n);
+      }
+    }
 
     const { xs, ys, zs, yaws, pitches } = BUF;
     function place(obj, i, offset, height=0, t=0) {

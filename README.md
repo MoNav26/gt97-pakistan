@@ -94,6 +94,18 @@ Crossings use selected road intersections from Overpass, with simplified angles,
 
 The generated files load offline. To refresh from the existing route samples, run `node tools/build-routes.cjs`, then `python tools/fetch-streets.py` and `node tools/build-streets.cjs`. The fetcher caches public Overpass responses in the system temporary directory under `gt97-osm`. The last command accepts a cache directory as its first argument.
 
+## Karachi comparison and v71 scenery
+
+The race uses district-specific balconies, sunshades, window recesses, shop interiors and glowing occupied rooms. The highest detail adds railings and fins to mapped blocks. Palm fronds, tree crowns, pine branches and understory plants vary by region. Karachi's wide-canopy street trees give way to palms along the waterfront.
+
+I built a 4 × 4 km extract around the Karachi circuit using [urbn3d](https://github.com/prabhat-gp/urbn3d) revision `806b9e4`. The builder returned 15,178 Overture outlines and generated 15,804 building volumes. Counts differ because the builder can split an outline. The standalone trial showed more plausible block spacing and a divided carriageway, with some tree canopies obscuring the route at driver height. The game keeps its hand-placed landmarks, smoothed turns, shopfronts and racing envelope. The waterfront and the position of Teen Talwar remain artistic choices.
+
+The supplemental data adds 162 footprints behind the race frontage and a separate skyline of 350 distant volumes decoded from urbn3d's `far.bin`. The skyline moves with the car in route coordinates. A filtered outline is excluded if it conflicts with the track, a near building, a cross street or the promenade. The original 416 positions in the roof export retain their indices. A height in the supplemental data can come from a tag, floor count or a 90 m settlement cell. Unmeasured buildings use a procedural estimate. The result is a racing interpretation of the neighbourhood.
+
+To regenerate the local dataset, check out urbn3d in `scratch/urbn3d-karachi`. From that checkout run `python tools/make_city.py Karachi --at 24.816209,67.030054 --km 2`. From the game root run `python tools/karachi-infill.py scratch/urbn3d-karachi/work/karachi` with the builder's Python environment and Node available. The packaged result uses Overture release `2026-12-16.0`. A later download can change the selected footprints. Re-run `node tests/routes.cjs` and check the skyline after regeneration. Normal play requires neither the builder nor an internet connection.
+
+[Karachi infill data](vendor/karachi-infill.js) is offered under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source credits include [Overture Maps](https://docs.overturemaps.org/attribution/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Google Open Buildings and Microsoft. Heights are adapted from [World Settlement Footprint 3D](https://geoservice.dlr.de/web/maps/eoc:wsf3d) by the German Aerospace Center (DLR), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [urbn3d data credits](https://github.com/prabhat-gp/urbn3d/blob/main/DATA-LICENCES.md).
+
 ## Checks
 
 `npm test` checks orbital lighting, terrain at both detail levels, rooftop geometry, district scenery, route continuity, vehicle models and race state. Set the environment variable `GT_WEBGL1=1` to run the model and district checks on the compatibility engine.
@@ -107,7 +119,7 @@ Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics 
 - [Poly Haven CC0](https://polyhaven.com/license) HDR skies include [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), [Kloofendal 43d Clear](https://polyhaven.com/a/kloofendal_43d_clear_puresky) and [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky).
 
 - [Car model sources and licensing](assets/models/README.txt)
-- Routes, building outlines, cross streets and the Karachi skyline are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM, Overpass and OpenCities. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
+- The original routes, building outlines, cross streets and fallback Karachi skyline are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM, Overpass and OpenCities. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
 
 - **Game engine, physics, AI, race flow, 3D car art, scenery and effects** — Lead
 - **Interface, showroom, typography and responsive shell** — UI

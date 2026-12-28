@@ -9,7 +9,7 @@ global.NFSTracks={};
 global.document={createElement:()=>({getContext:()=>({
   createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
 })})};
-for (const script of ['route-data','street-data','route-geometry','intersections','city-blocks'])
+for (const script of ['route-data','street-data','karachi-infill','route-geometry','intersections','city-blocks'])
   require('../vendor/'+script+'.js');
 const scene=new THREE.Scene();
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)]));
@@ -21,6 +21,36 @@ for (const id in GTRoutesData) {
   assert.equal(GTStreetData[id].N,r.N);
   assert.ok(r.junction.some(Boolean));
   assert.ok(r.buildings.length);
+  if(id==='karachi') {
+    const extra=GTKarachiInfill;
+    assert.equal(extra.N,r.N);
+    assert.equal(extra.start,r.start);
+    assert.ok(extra.buildings.length>100);
+    for(const [n,h,...ring] of extra.buildings) {
+      assert.ok(n>=0 && n<r.N && h>=0 && h<=110);
+      assert.ok(ring.length>=6 && !(ring.length%2));
+      assert.ok(ring.every(Number.isFinite));
+      const side=Math.sign(ring[0]);
+      assert.ok(side<0 || n/r.N>=.4,'Keep water clear');
+      assert.ok(!(r.gap[n]&(side>0?1:2)));
+      for(let i=0;i<ring.length;i+=2) {
+        assert.ok(side*ring[i]>=37 && side*ring[i]<=(side>0?r.left:r.right)[n]);
+        assert.ok(Math.abs(ring[i+1])<=39);
+      }
+    }
+    assert.ok(extra.skyline.length>200);
+    for(const row of extra.skyline) {
+      const [x,z,w,d,h]=row;
+      assert.ok(row.length===6 && row.every(Number.isFinite));
+      assert.ok(w>=5 && d>=5 && h>=13);
+      // Compare the skyline envelope to every segment, including the seam.
+      for(let j=0;j<r.N;j++) {
+        const dx=x+r.east[j],dz=z-r.north[j], margin=159+Math.hypot(w,d)/2;
+        assert.ok(dx*dx+dz*dz>margin*margin);
+      }
+    }
+    console.log('Karachi supplemental footprints',extra.buildings.length,'skyline',extra.skyline.length);
+  }
   assert.equal(GTBlockModels[id].length,r.buildings.length);
   for (const [vertices,indices,classes] of GTBlockModels[id]) {
     assert.ok(vertices.every(Number.isFinite));

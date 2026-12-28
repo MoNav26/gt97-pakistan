@@ -264,7 +264,7 @@
         '  col += bloom * uBloomStrength;',
         '',
         '  // Filmic ACES calibrated for sRGB output + cool-twilight shadow / warm-sodium highlight split tone',
-        '  col = acesApprox(col * mix(0.67, 0.51, uNight));',
+        '  col = acesApprox(col * mix(0.67, 0.61, uNight));',
         '  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));',
         '  col = mix(col, col * vec3(0.88, 0.94, 1.12), (1.0 - smoothstep(0.04, 0.38, luma)) * (0.18 + uNight * 0.56));',
         '  col = mix(col, col * vec3(1.08, 1.00, 0.90), smoothstep(0.50, 0.96, luma) * (0.22 + uNight * 0.36));',

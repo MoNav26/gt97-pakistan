@@ -176,6 +176,48 @@
     return 'plaster';
   }
 
+  // Keep the model's own painted leaves and UVs. Fill the hollow centre of
+  // the crown by turning a smaller second whorl between the outer branches.
+  // One shared indexed mesh per species, built once when its GLB is decoded.
+  function crown(T, key, mesh) {
+    const src=mesh.geometry, {position,uv}=src.attributes;
+    if (!position || !uv || !src.index) return;
+    const pine=key==='tree_pine', palm=key==='tree_palm';
+    const p=[],tex=[],col=[],faces=[];
+    // The palm's growing point is at the top of its leaning trunk.
+    const px=palm?.64:0, pz=palm?-.12:0;
+    for(let layer=0;layer<(pine?3:palm?2:1);layer++) {
+      const offset=p.length/3, angle=layer*(pine?2.136:1.58);
+      const c=Math.cos(angle), s=Math.sin(angle);
+      const r=layer===0?1:layer===1?.81:.61;
+      for(let i=0;i<position.count;i++) {
+        const dx=position.getX(i)-px, dz=position.getZ(i)-pz;
+        const y=position.getY(i), tip=1-uv.getY(i);
+        const rise=layer===0 ? 0 : palm ? 1.95*tip :
+          layer===1 ? .27+tip*.55 : .42+tip*1.02;
+        p.push(px+r*(dx*c-dz*s),y+rise,pz+r*(dx*s+dz*c));
+        tex.push(uv.getX(i),uv.getY(i));
+        // Sunward tips catch yellow-green light. Deep branch crotches stay cool.
+        const exposure=.58+tip*.45+.16*Math.min(1,y/10);
+        const light=exposure*(layer===0?1:palm?1.11:.84);
+        col.push(light*(.9+.24*tip),light,light*(1.11-.28*tip));
+      }
+      for(let i=0;i<src.index.count;i++) faces.push(offset+src.index.getX(i));
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2));
+    geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    geo.userData._nfsShared=true;
+    mesh.geometry=geo;
+    mesh.material.vertexColors=true;
+    // The prop merger handles UVs and normals only.
+    mesh.userData.keepSeparate=true;
+    mesh.castShadow=true;
+  }
+
   function normalizeScene(rawScene, key) {
     const THREE = window.THREE;
     const isFoliage = key.startsWith('tree_') || key === 'bush_cluster';
@@ -211,6 +253,10 @@
           m.transparent = false;
           m.depthWrite = true;
           m.side = THREE.DoubleSide;
+          if(isFoliage && m.isMeshStandardMaterial) {
+            if(key.startsWith('tree_') && ch.material===m) crown(THREE,key,ch);
+            window.GTLighting?.foliage(m);
+          }
         }
         // Unified PBR material coherence across Blender hero & Gaon Banao SketchUp buildings
         if (isBuilding && m.isMeshStandardMaterial) {
