@@ -118,7 +118,7 @@
     sunHalo: null,
     moonOrb: null,
     starPoints: null,
-    playerHeadGlow: null,
+    beamParams: null,
     beamLight: null,
     todColors: null,
     dayNightCfg: null,
@@ -215,7 +215,7 @@
       rmAndDispose(S.tyreFX.marks.mesh);
       S.tyreFX = null;
     }
-    rmAndDispose(S.playerHeadGlow);
+    S.beamParams = null;
     if(S.fieldShadow){
       rmAndDispose(S.fieldShadow);
       S.fieldShadow=null;
@@ -1340,7 +1340,7 @@
     S.hazardGeo = null; S.hazardMat = null; S.baseFogDensity = 0; S.baseFogFar = 0;
     S.potholeGeo = null; S.potholeRimGeo = null; S.potholeDryMat = null; S.potholeMudMat = null; S.potholeRimMat = null;
     S.chevronGeo = null; S.chevronPoleGeo = null; S.chevronPoleMat = null; S.chevronMat = null;
-    S.sunOrb = null; S.sunHalo = null; S.moonOrb = null; S.starPoints = null; S.playerHeadGlow = null;
+    S.sunOrb = null; S.sunHalo = null; S.moonOrb = null; S.starPoints = null; S.beamParams = null;
     S.todColors = null; S.dayNightCfg = null; S.lastNightFac = -1;
     _geoCache.clear(); _matCache.clear();
     PERF.lastT = 0; PERF.ftn = 0; PERF.fti = 0;
@@ -1577,44 +1577,12 @@
       S.starPoints.visible = false;
       scene.add(S.starPoints);
 
-      // Realistic twin-beam asymmetric halogen low-beam road pool for dusk/night
-      const beamCv = document.createElement('canvas'); beamCv.width = 256; beamCv.height = 256;
-      const bc = beamCv.getContext('2d');
-      bc.clearRect(0, 0, 256, 256);
-      bc.globalCompositeOperation = 'lighter';
-      for (const [cx, spread] of [[96, 62], [160, 62]]) {
-        const rg = bc.createRadialGradient(cx, 240, 4, cx, 118, spread * 1.9);
-        rg.addColorStop(0.0, 'rgba(255,244,214,0.82)');
-        rg.addColorStop(0.28, 'rgba(255,232,185,0.34)');
-        rg.addColorStop(0.65, 'rgba(255,218,162,0.08)');
-        rg.addColorStop(1.0, 'rgba(255,210,150,0.0)');
-        bc.fillStyle = rg;
-        bc.save();
-        bc.translate(cx, 240);
-        bc.scale(0.68, 1.95);
-        bc.beginPath(); bc.arc(0, -60, 74, 0, Math.PI * 2); bc.fill();
-        bc.restore();
-      }
-      // Smooth longitudinal fade to zero at bumper & horizon tip
-      bc.globalCompositeOperation = 'destination-in';
-      const fadeY = bc.createLinearGradient(0, 256, 0, 0);
-      fadeY.addColorStop(0.0, 'rgba(255,255,255,0)');
-      fadeY.addColorStop(0.10, 'rgba(255,255,255,0.95)');
-      fadeY.addColorStop(0.58, 'rgba(255,255,255,0.42)');
-      fadeY.addColorStop(1.0, 'rgba(255,255,255,0)');
-      bc.fillStyle = fadeY;
-      bc.fillRect(0, 0, 256, 256);
-      const beamTex = new THREE.CanvasTexture(beamCv); beamTex._nfsOwned = true;
-      const beamGeo = new THREE.PlaneGeometry(1,1,1,16);
-      beamGeo.getAttribute('position').setUsage(THREE.DynamicDrawUsage);
-      S.playerHeadGlow = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
-      S.playerHeadGlow.visible = false;
-      S.playerHeadGlow.frustumCulled = false;
-      S.playerHeadGlow.material.side = THREE.DoubleSide;
-      scene.add(S.playerHeadGlow);
-      // A single wide source lights traffic, roadside furniture and barriers.
-      // Keep its slot stable through dusk to avoid a whole-scene shader rebuild.
-      S.beamLight = new THREE.SpotLight(0xffe1ad,0,32,.46,.77,2);
+      // Project directly onto the textured asphalt and kerbs on every tier.
+      // No transparent decal, depth fighting or extra fullscreen pass.
+      S.beamParams = {value:new THREE.Vector4()};
+      installDippedBeam(roadMat);
+      installDippedBeam(rumbleMat);
+      S.beamLight = new THREE.SpotLight(0xffe1b2,0,62,.43,.82,2);
       scene.add(S.beamLight,S.beamLight.target);
 
       S.todColors = {
@@ -2774,38 +2742,49 @@
     if(batch.visible)batch.instanceMatrix.needsUpdate=true;
   }
 
-  function updateHeadlamps(p,lamps,x,grade,pct) {
-    const light=S.beamLight, patch=S.playerHeadGlow;
-    const active=lamps>.025 && !(p.wreckTimer>0);
-    patch.visible=active;
-    light.visible=PERF.tier==='high';
-    light.intensity=active ? lamps*112 : 0;
-    if(!active) return;
+  function installDippedBeam(material) {
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.gtLamp=S.beamParams;
+      shader.vertexShader='varying vec2 gtLampPosition;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n gtLampPosition=position.xz;');
+      shader.fragmentShader='varying vec2 gtLampPosition; uniform vec4 gtLamp;\n'+
+        shader.fragmentShader.replace('#include <aomap_fragment>',`
+          #include <aomap_fragment>
+          // The road is in vehicle-relative metres. Positive X is the left
+          // verge. Give that shoulder more throw than the oncoming side.
+          vec2 vLamp=gtLampPosition-vec2(gtLamp.x,0.);
+          vec2 dirLamp=vec2(gtLamp.y,sqrt(max(0.,1.-gtLamp.y*gtLamp.y)));
+          float dLamp=dot(vLamp,dirLamp)-gtLamp.z;
+          if(gtLamp.w>0.001 && dLamp>0. && dLamp<74.) {
+            float crossLamp=dot(vLamp,vec2(dirLamp.y,-dirLamp.x));
+            float shoulderLamp=smoothstep(-2.,4.,crossLamp);
+            float spanLamp=0.64+0.176*dLamp;
+            vec2 offsetLamp=(vec2(crossLamp)-vec2(.62+.052*dLamp,-.62-.022*dLamp))/spanLamp;
+            vec2 coreLamp=exp2(-1.8*offsetLamp*offsetLamp);
+            float vergeLamp=crossLamp/(1.24+.41*dLamp);
+            float poolLamp=.61*(coreLamp.x+coreLamp.y)+.24*exp2(-2.3*vergeLamp*vergeLamp);
+            float throwLamp=1.-smoothstep(24.+9.*shoulderLamp,53.+21.*shoulderLamp,dLamp);
+            float coneLamp=smoothstep(.04,2.6,dLamp)*throwLamp*poolLamp;
+            reflectedLight.directDiffuse+=vec3(1.,.835,.58)*diffuseColor.rgb*(coneLamp*gtLamp.w);
+          }
+        `);
+    };
+    material.customProgramCacheKey=()=> 'gt-dipped-lamps-1';
+  }
+
+  function updateHeadlamps(p,lamps,x,grade) {
+    const light=S.beamLight;
+    const power=p.wreckTimer>0 ? 0 : lamps*lamps;
     const nose=(p.car.dims?.[0]||4.2)*.5;
     const angle=-(p.bodyYaw||0)*.45;
     const h=.62+Math.max(0,(p.car.dims?.[2]||1.4)-1.4)*.35;
+    S.beamParams.value.set(x,Math.sin(angle),nose,power*3.5);
+    // The high-tier lamp adds spill on traffic and roadside objects. Keep
+    // its shader slot stable even at noon.
+    light.visible=PERF.tier==='high';
+    light.intensity=power*220;
     light.position.set(x+Math.sin(angle)*nose,h-nose*Math.tan(grade),nose+.14);
-    light.target.position.set(x+Math.sin(angle)*14,-Math.tan(grade)*14+.14,14);
-    patch.material.opacity=lamps*(light.visible ? .32 : .47);
-    const {xs,ys,zs,yaws}=BUF;
-    const pos=patch.geometry.getAttribute('position');
-    // The textured overlap of both dipped beams hugs the road ribbon. Cut
-    // off the light where the projected beam leaves the lane in a hairpin.
-    for(let row=0;row<=16;row++) {
-      const d=nose+(16-row)*2.1;
-      const f=LOOK_BEHIND+pct+d/ROAD_SEG_LEN, k=f|0, t=f-k;
-      const a=yaws[k]+(yaws[k+1]-yaws[k])*t;
-      const cx=xs[k]+(xs[k+1]-xs[k])*t, cy=ys[k]+(ys[k+1]-ys[k])*t;
-      const cz=zs[k]+(zs[k+1]-zs[k])*t;
-      const c=Math.cos(a),s=Math.sin(a);
-      const offset=x+Math.sin(angle)*d-cx;
-      const width=2.15+d*.22;
-      for(let j=0;j<2;j++) {
-        const edge=Math.max(-7.55,Math.min(7.55,offset+(j?width:-width)));
-        pos.setXYZ(row*2+j,cx+c*edge,cy+.033,cz-s*edge);
-      }
-    }
-    pos.needsUpdate=true;
+    light.target.position.set(x+Math.sin(angle)*27,-Math.tan(grade)*27+.18,27);
   }
 
   // Keep the chase rig in the road's moving frame. Bend preview is the slope
@@ -3203,6 +3182,7 @@
     window.GTRaceMarkers?.update(window.THREE, S.scene, race, BUF, baseIdx, LOOK_BEHIND);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
+    if (warming) window.NFSPeopleModels?.warm?.(S.scene);
     window.StreetLife?.update(window.THREE, S.scene, {
       seed:race.seed, stage:race.stage, track: {length: track.length * metres, lots},
       player: {x:p.x*.9, z:p.z*metres, speed:p.speed}
@@ -3982,7 +3962,7 @@
         cone.visible=lamps>.14 && camMode!=='hood';
         if(cone.material) cone.material.opacity=lamps*.10;
       }
-      updateHeadlamps(p,lamps,targetPx,grade,basePct);
+      updateHeadlamps(p,lamps,targetPx,grade);
     }
 
     // Dynamic weather/FX modulation from race.fx ({fog, dust, rain, gust})

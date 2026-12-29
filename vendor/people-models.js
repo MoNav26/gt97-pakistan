@@ -53,15 +53,19 @@
       sourceLookup.set(clnNode, srcNode);
       cloneLookup.set(srcNode, clnNode);
     });
+    // Multiple material groups on one rig share the same pose texture.
+    const rigs = new Map();
     clone.traverse(node => {
       if (!node.isSkinnedMesh) return;
       const srcMesh = sourceLookup.get(node);
       if (!srcMesh || !srcMesh.skeleton) return;
-      const srcBones = srcMesh.skeleton.bones;
-      const clnBones = srcBones.map(b => cloneLookup.get(b) || b);
-      node.skeleton = srcMesh.skeleton.clone();
-      node.skeleton.bones = clnBones;
-      node.bind(node.skeleton, srcMesh.bindMatrix);
+      let rig = rigs.get(srcMesh.skeleton);
+      if (!rig) {
+        rig = srcMesh.skeleton.clone();
+        rig.bones = srcMesh.skeleton.bones.map(b => cloneLookup.get(b) || b);
+        rigs.set(srcMesh.skeleton, rig);
+      }
+      node.bind(rig, srcMesh.bindMatrix);
     });
     return clone;
   }
@@ -127,6 +131,7 @@
   function disposeActor(actor) {
     if (!actor) return;
     if (actor.group && actor.group.parent) actor.group.parent.remove(actor.group);
+    actor.group?.traverse(node=>{ if(node.isSkinnedMesh) node.skeleton?.dispose?.(); });
     if (actor.clonedMats) {
       for (const m of actor.clonedMats) {
         try { if (m && m.dispose) m.dispose(); } catch (_) {}
@@ -213,6 +218,7 @@
       poolGroup.name = 'RealPeoplePool';
       scene.add(poolGroup);
       parentScene = scene;
+      for(const actor of POOL) disposeActor(actor);
       POOL.length = 0;
     }
     return poolGroup;
@@ -237,42 +243,43 @@
     return candidates[Math.abs(seed) % candidates.length] || null;
   }
 
+  function createActor(def, seed) {
+    const tpl=TEMPLATES.get(def.key);
+    if (!tpl || POOL.length>=MAX_ACTORS) return null;
+    const group=def.kind==='rigged' ? cloneSkinned(tpl.scene) : tpl.scene.clone(true);
+    const clonedMats=tintActor(group,def,seed);
+    const bones=def.kind==='rigged' ? findBones(group) : null;
+    const actor={key:def.key,group,bones,def,clonedMats,usedFrame:-1};
+    poolGroup.add(group);
+    POOL.push(actor);
+    return actor;
+  }
+
+  // One real hidden draw uploads every skeleton. Replacing a pooled actor
+  // on the road used to allocate up to ten bone textures in a single frame.
+  let warming=false;
+  function warm(scene) {
+    if (!ensurePool(scene) || !readyCount) return;
+    const slots=[0,1,2,3,4,5,6,0,1,0,5,6,2,3,0,1];
+    for (const i of slots) {
+      if (POOL.length>=MAX_ACTORS) break;
+      createActor(DEFS[i], 97+POOL.length*31);
+    }
+    warming=true;
+  }
+
   function acquireActor(def, seed) {
-    // Reuse idle actor with matching model key first
-    let idleIdx = -1;
-    for (let i = 0; i < POOL.length; i++) {
-      const a = POOL[i];
-      if (a.usedFrame !== frameTag) {
-        if (a.key === def.key) {
-          a.usedFrame = frameTag;
-          return a;
-        }
-        if (idleIdx === -1) idleIdx = i;
-      }
+    let substitute=null;
+    for (const a of POOL) {
+      if (a.usedFrame===frameTag) continue;
+      if (a.key===def.key) { a.usedFrame=frameTag; return a; }
+      if (!substitute && (a.def.role==='woman')===(def.role==='woman')) substitute=a;
     }
-    const tpl = TEMPLATES.get(def.key);
-    if (!tpl) return null;
-    if (POOL.length < MAX_ACTORS) {
-      const cloned = def.kind === 'rigged' ? cloneSkinned(tpl.scene) : tpl.scene.clone(true);
-      const clonedMats = tintActor(cloned, def, seed);
-      const bones = def.kind === 'rigged' ? findBones(cloned) : null;
-      poolGroup.add(cloned);
-      const actor = { key: def.key, group: cloned, bones, def, clonedMats, usedFrame: frameTag };
-      POOL.push(actor);
-      return actor;
-    }
-    // Pool full: recycle an idle slot with a different model so slots never deadlock
-    if (idleIdx !== -1) {
-      disposeActor(POOL[idleIdx]);
-      const cloned = def.kind === 'rigged' ? cloneSkinned(tpl.scene) : tpl.scene.clone(true);
-      const clonedMats = tintActor(cloned, def, seed);
-      const bones = def.kind === 'rigged' ? findBones(cloned) : null;
-      poolGroup.add(cloned);
-      const actor = { key: def.key, group: cloned, bones, def, clonedMats, usedFrame: frameTag };
-      POOL[idleIdx] = actor;
-      return actor;
-    }
-    return null;
+    // Preserve the character's role. StreetLife draws the instanced walker
+    // when all compatible rigs are occupied.
+    const actor=createActor(def,seed) || substitute;
+    if (actor) actor.usedFrame=frameTag;
+    return actor;
   }
 
   function beginFrame(scene) {
@@ -283,10 +290,11 @@
 
   function place(person, x, y, z, yaw, gaitPhase, walkAmp, idlePhase, seed, cityId) {
     if (!poolGroup || !readyCount || person.seated) return false;
-    const def = pickDef(person, seed, cityId);
-    if (!def) return false;
-    const actor = acquireActor(def, seed);
+    const preferred = person.rigChoice || pickDef(person, seed, cityId);
+    if (!preferred) return false;
+    const actor = acquireActor(preferred, seed);
     if (!actor) return false;
+    const def = person.rigChoice = actor.def;
     const g = actor.group;
     g.visible = true;
     const amp = Math.max(0, Math.min(1, Number(walkAmp) || 0));
@@ -336,8 +344,12 @@
 
   function endFrame() {
     for (const a of POOL) {
-      if (a.usedFrame !== frameTag) a.group.visible = false;
+      if (a.usedFrame !== frameTag) {
+        a.group.visible=warming;
+        if (warming) a.group.position.set(0,-30,0);
+      }
     }
+    warming=false;
   }
 
   function dispose() {
@@ -350,6 +362,7 @@
 
   window.NFSPeopleModels = {
     preload: ensureLoading,
+    warm,
     beginFrame,
     place,
     endFrame,

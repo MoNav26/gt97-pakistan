@@ -169,6 +169,34 @@ async function run() {
     console.log(id,size.toArray().map(x=>x.toFixed(2)),car.userData.wheels.length);
     console.log(lines.map(l=>l.join('')).join('\n'));
   }
+  // A new pedestrian must not replace an uploaded rig during a drive.
+  require('../vendor/people-models.js');
+  THREE.GLTFLoader.prototype.loadAsync=async url=>{
+    const raw=fs.readFileSync(url.split('?')[0]);
+    return loader.parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),'');
+  };
+  const people=NFSPeopleModels, street=new THREE.Scene();
+  await people.preload();
+  assert.equal(people.readyCount(),7);
+  people.warm(street);
+  const rigs=street.children[0].children.slice();
+  assert.equal(rigs.length,16);
+  const skeletons=new Set();
+  let groups=0;
+  for (const rig of rigs) rig.traverse(m=>{
+    if (m.isSkinnedMesh) { skeletons.add(m.skeleton); groups++; }
+  });
+  assert.ok(skeletons.size>=rigs.length && skeletons.size<groups);
+  for (let f=0; f<24; f++) {
+    people.beginFrame(street);
+    for (let i=0;i<16;i++) {
+      assert.ok(people.place({female:i%4===0,height:1.6},i,0,1,0,.4,.7,.4,i*137+f,'murree'));
+    }
+    people.endFrame();
+    rigs.forEach((rig,i)=>assert.equal(street.children[0].children[i],rig));
+  }
+  people.dispose();
+  assert.equal(street.children.length,0);
   assert.ok(roster.length>=32,'missing roster models');
   console.log(roster.length+' models verified, '+roster.length+' animated wheel sets');
 }
