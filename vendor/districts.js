@@ -745,6 +745,70 @@
     return surface(T,p,faces,uv);
   }
 
+  // Decode only the selected city's ground cover. Retain one active pack so a
+  // championship doesn't leave a separate set of GPU textures per city.
+  const surfaces = {
+    sand:'coast_sand_01', gravel:'rocky_terrain_02', slope:'aerial_grass_rock',
+    forest:'forest_ground_04', grass:'grass_path_2', rock:'rock_face_03', stone:'sandstone_blocks_05'
+  };
+  const cover = {karachi:'sand',lahore:'grass',islamabad:'grass',peshawar:'gravel',quetta:'gravel',murree:'forest'};
+  let pack;
+  async function loadSurfaces(id) {
+    if (pack?.id===id) return pack.ready;
+    const previous=pack;
+    const next={id,maps:{}};
+    pack=next;
+    const T=window.THREE, loader=new T.TextureLoader();
+    const keys=new Set(['stone','gravel',cover[id],['murree','quetta','peshawar'].includes(id)?'rock':'slope']);
+    for (const [key,map] of Object.entries(previous?.maps || {})) {
+      if (keys.has(key)) next.maps[key]=map;
+      else map.dispose();
+    }
+    next.ready=Promise.all(Array.from(keys,async key=>{
+      if (next.maps[key]) return;
+      try {
+        const tex=await loader.loadAsync('./assets/surfaces/'+surfaces[key]+'_diff_1k.jpg');
+        if (pack!==next) {tex.dispose(); return;}
+        tex.wrapS=tex.wrapT=T.RepeatWrapping;
+        tex.anisotropy=4;
+        if ('colorSpace' in tex) tex.colorSpace=T.SRGBColorSpace;
+        else tex.encoding=T.sRGBEncoding;
+        tex._nfsShared=true;
+        next.maps[key]=tex;
+      } catch (err) {console.warn('Using fallback terrain for',key,err);}
+    }));
+    return next.ready;
+  }
+  function surfaceMap(id,kind) {
+    if (pack?.id!==id) return null;
+    const maps=pack.maps;
+    if (kind==='cover') return maps[cover[id]];
+    if (kind==='slope') return maps.slope || maps.rock;
+    return maps[kind];
+  }
+
+  // Project the whole route in metres. Adjacent road strips share coordinates,
+  // even through bends, and the second octave breaks up repeated features.
+  function naturalMaterial(T,base,basis,scale) {
+    const mat=new T.MeshLambertMaterial({map:base});
+    mat.customProgramCacheKey=()=> 'survey-ground-'+scale;
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.gtBasis={value:basis};
+      shader.vertexShader='uniform vec4 gtBasis; varying vec2 gtUV;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        vec3 field=(instanceMatrix*vec4(position,1.)).xyz;
+        vec2 survey=mat2(gtBasis.x,gtBasis.y,-gtBasis.y,gtBasis.x)*field.xz+gtBasis.zw;
+        gtUV=(survey+field.y*vec2(.31,.56))*${scale.toFixed(4)};`);
+      shader.fragmentShader='varying vec2 gtUV;\n'+shader.fragmentShader.replace(
+        '#include <map_fragment>',`
+        vec3 fine=texture2D(map,gtUV).rgb;
+        vec3 broad=texture2D(map,mat2(.26,.18,-.18,.26)*gtUV).rgb;
+        diffuseColor.rgb*=mix(fine,broad,.26);
+        `);
+    };
+    return mat;
+  }
+
   function build(T, scene) {
     const pools = {}, dummy = new T.Object3D(), tint = new T.Color();
     const grainTex = buildGrainTexture(T);
@@ -807,7 +871,26 @@
     batch('dome',  makeDomeGeo(T),  120, wallMat);
     batch('cyl',   new T.CylinderGeometry(0.5, 0.5, 1, 10), 440, trimMat);
     batch('dish',  makeDishGeo(T),  72,  new T.MeshLambertMaterial({ side: T.DoubleSide }));
-    batch('shelf', shelf(T), 96, new T.MeshLambertMaterial({map:grainTex}));
+    const basis=new T.Vector4(1,0,0,0);
+    batch('shelf', shelf(T), 96, naturalMaterial(T,grainTex,basis,.19));
+    batch('verge',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.22));
+    batch('earth',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.27));
+    const stone=pools.stone.material.map;
+    let applied;
+    function setSurfaces(id,route,base,c,s,x,z) {
+      if (route) basis.set(c,s,-route.east[base]-c*x+s*z,route.north[base]-s*x-c*z);
+      if (applied===pack) return;
+      applied=pack;
+      for(const [key,kind,gain] of [['shelf','rock',1.6],['verge','cover',1.55],['earth','gravel',1.04],['stone','stone',2.65]]) {
+        const m=pools[key].material, tex=surfaceMap(id,kind);
+        m.map=tex || (key==='stone'?stone:grainTex);
+        m.color.setScalar(tex?gain:1);
+        if (key==='stone') {
+          m.bumpMap=m.map;
+          if(tex)tex.repeat.set(3,2);
+        }
+      }
+    }
     if (window.NFSThreeShaders?.createWaterMaterial) {
       for (const preset of ['sea','lake']) {
         const water=window.NFSThreeShaders.createWaterMaterial(T,{preset,opacity:1,waveHeight:0});
@@ -994,7 +1077,7 @@
     face('pco','P.C.O.','فون   •   LOCAL  /  N.W.D.  /  I.S.D.','#986020');
     face('papers','AKHBAR','اخبارات    •    NEWS  &  DIGESTS','#176458');
     const seenCities = Object.create(null);
-    return { pools, put, frame, face, seenCities, localBoards, setView };
+    return { pools, put, frame, face, seenCities, localBoards, setView, setSurfaces };
   }
 
   // Reusable local-to-world placement state (zero per-frame allocations)
@@ -2234,8 +2317,9 @@
     const basin=coast?'sea':'lake';
     const river=pools[basin]?.material;
     const route=race.track.route;
+    const yaw=(route?.heading[base] || 0)+yaws[behind], c=Math.cos(yaw), s=Math.sin(yaw);
+    scenes.get(scene).setSurfaces(id,route,base,c,s,xs[behind],zs[behind]);
     if (river && route && (coast || dry)) {
-      const yaw=route.heading[base]+yaws[behind], c=Math.cos(yaw), s=Math.sin(yaw);
       river.uniforms.uWaveBasis.value.set(c,s,
         -route.east[base]-c*xs[behind]+s*zs[behind],
         route.north[base]-s*xs[behind]-c*zs[behind]);
@@ -2376,7 +2460,7 @@
 
         // Continuous raised paving (7.97..12.57m), drainage curb, and outer earth/water slab
         if (!junction && clearance >= 12.6) {
-          strip(rural ? 'box' : 'paving', side * 10.27, -.19, 4.6, .66, rural ? 0x998875 : 0xc4b6a7);
+          strip(rural ? 'earth' : 'paving', side * 10.27, -.19, 4.6, .66, rural ? 0xe9dfce : 0xc4b6a7);
           strip('box', side * 8.12, .09, .28, .20, n % 2 ? 0x393732 : 0xe6c987);
         }
         // Keep the beach and verge off the next carriageway at switchbacks.
@@ -2385,12 +2469,12 @@
         const edge = Math.min(clearance, radius*.94, water ? (coast ? 105 : 90) : 49);
         if (edge > 12 && water && coast) {
           const beach = Math.min(32, edge);
-          strip('box', side*(12+beach)*.5, -.96, beach-12, 2, 0xc8aa7a);
+          strip('verge', side*(12+beach)*.5, -.96, beach-12, 2, 0xffe4bd);
           if (edge > 31) strip(river?basin:'box', side*(31+edge)*.5,river?-.29:-1.29,edge-31,2,0x14384e);
         } else if (edge > 12) {
           const start = water ? 12 : 11;
-          strip(water&&river?basin:'box', side*(edge+start)*.5,water&&river?-.21:-1.08,edge-start,2,
-            water ? 0x14384e : rural ? (dry ? 0x87563d : 0x365334) : 0x7c7061);
+          strip(water ? (river ? basin : 'box') : rural ? 'verge' : 'earth', side*(edge+start)*.5,water&&river?-.21:-1.08,edge-start,2,
+            water ? 0x14384e : rural ? (dry ? 0xffcfac : 0xcbe0b6) : 0xcebfaf);
         }
         if (junction || clearance < 12.6) continue;
 
@@ -2538,8 +2622,8 @@
         if (rural && !water && !lodgeSite && !compoundSite && clearance>38 && radius>44 && offset%6===0) {
           if (hill || dry) {
             const h = (dry ? 3.1 : 2.4) + (seed%10)*.54;
-            put('shelf',at(26),y-.27,z,8+seed%3,h,11,dry ? 0xa48769:0x647254,(seed%9-4)*.08);
-            if (!low && !far) put('shelf',at(18),y-.09,z,4,h*.35,6,dry?0x957758:0x666756,seed);
+            put('shelf',at(26),y-.27,z,8+seed%3,h,11,dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
+            if (!low && !far) put('shelf',at(18),y-.09,z,4,h*.35,6,dry?0xe4b799:0xaaa997,seed);
           }
           if (!dry) {
             for(let j=0;j<(far||low?1:2);j++) {
@@ -2668,5 +2752,5 @@
     return lots;
   }
 
-  window.Districts = { update, layout };
+  window.Districts = { update, layout, loadSurfaces, surfaceMap };
 })();

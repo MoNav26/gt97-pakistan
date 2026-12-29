@@ -2935,15 +2935,6 @@ kbd {
   pointer-events: none;
 }
 
-.countdown.grid-ready {
-  font-size: clamp(16px, 2.3vw, 30px);
-  white-space: nowrap;
-  letter-spacing: .12em;
-  color: #ffbc60;
-  padding: .75em 1.3em;
-  background: #080f21ee;
-  border-bottom: 2px solid #ff9c37;
-}
 .countdown:empty {
   display: none;
 }
@@ -6375,7 +6366,7 @@ body.touch-device #hud .hud-center {width:auto; gap:3px; padding:0 !important;}
 body.touch-device #hud .race-msg {font-size:14px; line-height:1.2;}
 body.touch-device #hud .race-msg-sub {font-size:11px; line-height:1.25; letter-spacing:.03em;}
 body.touch-device #hud #countdown {top:48%;font-size:clamp(42px,14dvh,80px);}
-body.touch-device #hud #countdown.grid-ready {font-size:16px;}
+
 body.touch-device #hud:has(#countdown:not(:empty)) :is(#hudTurnCue,#hudAssist,#zonePopup,#eventAlert,.hud-center),
 body.touch-device #hud:has(#hudTurnCue.show) #hudAssist,
 body.touch-device #hud:has(#eventAlert.show,#raceMsg:not(:empty),#raceMsg2:not(:empty)) #zonePopup {display:none;}
@@ -6435,6 +6426,130 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
   }
   body.touch-device #hud #countdown {top:43%;}
   body.touch-device #touch .touch-pedals {grid-template-columns:repeat(3,clamp(50px,16vw,68px));}
+}
+
+.garage-detail .detail-actions,.options-panel .options-foot{position:sticky;bottom:0;background:#0b1120;z-index:4}
+#options input[type=text]{touch-action:manipulation}
+@media (min-width:520px) and (max-height:640px){
+  #garage .pane-head{display:none}
+  #garage .garage-tabs{margin:0 !important}
+}
+@media (min-width:520px) and (max-width:1100px) and (min-height:641px) {
+  #mainMenu .nav-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:519px) {
+  #mainMenu .spotlight,#mainMenu .menu-heading{display:none !important}
+  #mainMenu .nav-item{height:clamp(44px,9vh,82px)}
+}
+@media (max-height:480px) {
+  #garage .garage-showroom .garage-zoom-controls button{padding:5px 8px !important}
+  #stageScreen .screen-bar .eyebrow,#garage .screen-bar .eyebrow{display:none}
+}
+/* Keep navigation outside the scrollable area, including when the phone rotates. */
+@media (max-width:900px), (max-height:640px), (pointer:coarse) {
+  :is(#garage,#stageScreen,#multiplayerScreen,#credits,#options,#results,#champScreen).screen {
+    --bar:calc(60px + env(safe-area-inset-bottom));
+    height:calc(100dvh - var(--bar)) !important;max-height:calc(100dvh - var(--bar)) !important;
+    bottom:var(--bar);overflow-y:auto !important;transform:none !important;align-items:flex-start;
+  }
+  .screen:is(#garage,#stageScreen,#multiplayerScreen,#credits,#options,#results,#champScreen)
+    :is(.detail-actions,.mp-actions,.credits-actions,.options-foot,.results-actions,#champContinue) {
+    position:fixed !important;inset:auto 0 0;z-index:100;display:flex !important;flex-flow:row nowrap !important;
+    align-items:center;justify-content:center;gap:8px;margin:0 !important;box-sizing:border-box;
+    width:100% !important;max-width:none !important;height:var(--bar);border-top:1px solid #514333;
+    padding:7px max(10px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) !important;
+    background:#0b0d19;box-shadow:0 -5px 14px #0006;
+  }
+  #champScreen #champContinue.btn{color:#ffb03d}
+  .screen :is(.detail-actions,.mp-actions,.credits-actions,.options-foot,.results-actions) .btn{
+    flex:1 1 auto;min-width:0;max-width:230px;min-height:43px;padding:6px 8px !important;margin:0 !important
+  }
+  #results .results-actions .btn {font-size:clamp(11px,2.9vw,16px) !important;letter-spacing:0}
+  #options .options-foot .menu-hint,#mainMenu .menu-ticker,#mainMenu .menu-hint,
+  #stageScreen .pane-head,#garage .screen-bar-mid,#garage .showroom-foot {display:none !important}
+  #mainMenu .menu-top-right .eyebrow{display:block !important;max-width:46vw;text-overflow:ellipsis;overflow:hidden}
+  #mainMenu .nav-item{min-height:44px !important;padding:5px 7px !important}
+  #mainMenu .nav-label{font-size:clamp(17px,3.2vh,26px) !important}
+  #mainMenu .nav-sub{margin-top:1px !important;font-size:10px !important}
+  #mainMenu .menu-heading{padding:2px 0 5px !important}
+  #mainMenu .menu-heading h2{font-size:26px !important}
+  #mainMenu .menu-nav{gap:4px !important;padding:0 !important}
+  #mainMenu .nav-list{gap:2px !important}
+  #stageScreen #stageList{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;overflow:visible}
+  #stageScreen .stage-card{padding:6px 7px !important;min-height:51px !important;gap:2px;line-height:1.1}
+  #stageScreen .sc-stamp,#stageScreen .sc-name{display:none}
+  #stageScreen .sc-meta{font-size:9px !important;letter-spacing:0;white-space:normal}
+  #stageScreen .sc-city{font-size:16px !important}
+  #stageScreen .roadbook-frame{min-height:0 !important;height:auto !important;padding:7px !important;gap:6px !important}
+  #stageScreen .map-wrap{min-height:0 !important;height:clamp(126px,24vh,220px) !important;flex:none}
+  #stageScreen .roadbook-cap h2{font-size:17px !important}
+  #stageScreen .roadbook-cap{padding:3px 2px !important}
+  #stageScreen .stage-detail,#garage .garage-detail{gap:7px !important;overflow:visible !important}
+  #garage .garage-listpane,#stageScreen .stage-listpane{padding:6px !important}
+  #garage .garage-showroom,#stageScreen .roadbook{min-height:0 !important;height:auto !important}
+  #garage .preview-stack{flex:none !important;height:clamp(170px,30vh,340px) !important;min-height:0 !important}
+  #garage .garage-card{min-height:43px;padding:6px !important}
+  #garage #garageList{grid-auto-rows:max-content !important;max-height:clamp(160px,29vh,340px);overflow-y:auto !important}
+  #options .opt-note{display:none}
+  #options .options-grid .opt-btn{min-height:34px}
+  #options .opt-group{min-width:0}
+  #options .opt-group-keys{grid-column:1/-1}
+  #garage .garage-list .gc-sub{font-size:10px !important}
+  #options .options-grid{gap:6px !important}
+  #options .options-panel,#credits .credits-panel{max-height:none !important;overflow:visible !important}
+  #options .options-head{padding:0 0 6px !important}
+  #options .options-head .eyebrow{display:none}
+  #options .options-head h2{font-size:clamp(21px,6vw,32px) !important}
+  #pause .pause-panel{gap:8px;padding:12px !important}
+}
+@media (max-height:640px) and (min-width:520px), (pointer:coarse) and (min-width:720px) {
+  #mainMenu .menu-heading,#mainMenu .spotlight,#mainMenu .nav-arrow,#mainMenu .nav-sub,
+  #garage .showroom-head,#stageScreen .roadbook-head,#stageScreen .roadbook-cap .eyebrow {display:none !important}
+  #mainMenu .menu-layout{display:block !important}
+  #mainMenu .nav-list{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px !important}
+  #mainMenu .nav-item{height:clamp(53px,20vh,88px);display:flex;gap:6px;background:#15203977;border:1px solid #859ac534}
+  #mainMenu .nav-label{font-size:clamp(14px,2.65vw,25px) !important;white-space:normal}
+  #mainMenu .nav-num{font-size:13px}
+  #mainMenu .nav-plate{min-width:0}
+  #garage .garage-shell,#stageScreen .stage-shell{height:auto !important;min-height:100%;flex:none}
+  #garage .garage-grid,#stageScreen .stage-grid{flex:none !important;height:auto !important;grid-template-rows:max-content max-content !important;display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important;align-items:start}
+  #garage .garage-showroom,#stageScreen .roadbook{grid-area:1/1 !important}
+  #stageScreen .stage-listpane .pane-hint,#garage .garage-listpane .pane-hint{display:none}
+  #garage .garage-listpane,#stageScreen .stage-listpane{grid-area:1/2 !important}
+  #garage .garage-detail,#stageScreen .stage-detail{grid-area:2/1/3/3 !important}
+  #garage .preview-stack{height:clamp(178px,calc(100dvh - 136px),365px) !important}
+  #garage #garageList{max-height:clamp(120px,calc(100dvh - 210px),310px)}
+  #stageScreen .map-wrap{height:clamp(125px,calc(100dvh - 185px),300px) !important}
+  #stageScreen .sc-meta{font-size:clamp(8px,1.38vw,11px) !important}
+  #stageScreen .stage-card{min-height:clamp(50px,16vh,80px) !important}
+  #options .options-grid,#multiplayerScreen .mp-grid{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  #options .opt-group-audio,#options .opt-group-keys{grid-column:1/-1}
+  #pause .pause-actions {display:grid !important;grid-template-columns:1fr 1fr;gap:8px}
+}
+@media (max-height:620px) and (max-width:519px) {
+  #mainMenu .menu-heading,#mainMenu .nav-sub,#mainMenu .spotlight {display:none !important}
+  #mainMenu .nav-item {height:clamp(42px,8.5vh,52px) !important}
+}
+.driver-field{display:grid;gap:3px;letter-spacing:2px;text-transform:uppercase;color:#87deff;font:700 11px var(--ui)}
+#driverTag{font:600 16px var(--ui);width:min(38vw,210px);min-width:0;background:#061123;color:#fff;border:1px solid #307698;border-radius:6px;padding:6px 9px;user-select:text}
+#raceLoading:not([hidden]){position:fixed;inset:0;z-index:100000;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;
+  background:radial-gradient(ellipse at center,#0b3264 0%,#03112a 44%,#01050e 78%);color:white;font-family:var(--ui)}
+#raceLoading::before{content:'';position:absolute;inset:50% -70% -80%;z-index:-1;transform-origin:top;
+  transform:perspective(36vh) rotateX(69deg);background:linear-gradient(#1684ec42 1px,transparent 1px),linear-gradient(90deg,#1684ec42 1px,transparent 1px);
+  background-size:52px 32px;mask-image:linear-gradient(transparent,#000 22%,transparent 95%)}
+.load-meter{width:min(88vw,61vh,520px);filter:drop-shadow(0 0 36px #007bff55)}
+.load-meter svg{display:block;width:100%;font:700 15px var(--ui)}
+#loadArc,#loadNeedle{filter:drop-shadow(0 0 5px #00afff) drop-shadow(0 0 11px #005fff)}
+#loadValue{font:italic 900 60px var(--display);letter-spacing:-2px;text-shadow:0 0 20px #009aff}
+#loadCity{font:italic 900 clamp(30px,6vmin,58px)/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+#loadRoute{font-size:clamp(14px,2vmin,19px);color:#bedbff;margin:6px 0 20px}
+#loadStatus{color:#55e1ff;text-shadow:0 0 13px #008dff;font:700 clamp(10px,1.7vmin,14px) var(--ui);text-transform:uppercase;letter-spacing:.16em}
+#loadBack{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));background:#071d34;border:1px solid #2b587f;border-radius:6px;color:#deedff;font:600 14px var(--ui);padding:10px 18px}
+@media (min-aspect-ratio: 3/2) and (max-height:560px) {
+  #raceLoading:not([hidden]){flex-direction:row;gap:4vw}
+  .load-meter{width:min(46vw,88vh)}.load-info{width:40vw}
+  #loadCity{font-size:clamp(22px,5vw,42px)}
 }
 </style>
 <!-- MOS-OG -->
@@ -6651,7 +6766,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
             <span class="brand-pk">Pakistan <b lang="ur" dir="rtl">پاکستان</b></span>
           </div>
           <div class="menu-top-right">
-            <span class="eyebrow">Midnight sessions</span>
+            <span id="menuDriver" class="eyebrow">Driver</span>
             <span class="route">Main menu</span>
           </div>
         </header>
@@ -7140,7 +7255,9 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
               <span class="eyebrow">System · garage computer</span>
               <h2 class="screen-title">Options</h2>
             </div>
-            <span class="options-code">CFG.INI</span>
+            <label class="driver-field" for="driverTag">Gamertag
+              <input type="text" id="driverTag" maxlength="18" autocomplete="nickname" placeholder="Driver" />
+            </label>
           </header>
 
           <div class="options-grid">
@@ -7307,7 +7424,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
         <div class="mp-grid">
           <div class="mp-card panel">
             <div class="mp-field">
-              <label for="mpName">Driver Name</label>
+              <label for="mpName">Gamertag</label>
               <input id="mpName" class="mp-input" type="text" maxlength="18" placeholder="Your name" />
             </div>
 
@@ -7761,6 +7878,37 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
     </div>
   </div>
 
+  <div id="raceLoading" hidden>
+    <div class="load-meter" role="progressbar" aria-label="Loading race" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="-200 -200 400 370" aria-hidden="true">
+        <defs>
+          <radialGradient id="tachGlass"><stop stop-color="#0b2241"/><stop offset=".77" stop-color="#030d20"/><stop offset="1" stop-color="#093360"/></radialGradient>
+          <linearGradient id="tachBlue"><stop stop-color="#195cff"/><stop offset=".54" stop-color="#00acff"/><stop offset="1" stop-color="#7effff"/></linearGradient>
+          <path id="tachPath" d="M-125.16 112.42 A168 168 0 1 1 125.16 112.42" pathLength="100"/>
+        </defs>
+        <circle r="157" fill="url(#tachGlass)" stroke="#157cca" stroke-width=".8"/>
+        <circle r="151" fill="none" stroke="#1d5690" stroke-dasharray="1 3"/>
+        <g fill="none"><use href="#tachPath" stroke="#0e3762" stroke-width="9"/>
+          <use id="loadArc" href="#tachPath" stroke="url(#tachBlue)" stroke-dasharray="100" stroke-dashoffset="100" stroke-width="8"/>
+          <use href="#tachPath" stroke="#69dfff" stroke-width="1" transform="scale(1.06)"/>
+        </g>
+        <g id="loadTicks" text-anchor="middle" fill="#b4e9ff"></g>
+        <circle r="81" fill="none" stroke="#234973" stroke-width="1"/>
+        <g id="loadNeedle" transform="rotate(-132)">
+          <path d="M0 -154 L5 19 L-5 19Z" fill="#24e3ff"/>
+          <path d="M0 -154 L1.5 0 L-1.5 0Z" fill="white"/>
+        </g>
+        <circle r="14" fill="#040e24" stroke="#009bff" stroke-width="3"/><circle r="7" fill="#81f5ff"/>
+        <path d="M-100 124L-55 56H55L100 124V166H-100Z" fill="#030d20"/>
+        <text id="loadValue" y="114" text-anchor="middle" fill="white">0</text>
+        <text y="142" text-anchor="middle" fill="#68daff" letter-spacing="4" font-size="13">LOAD %</text>
+      </svg>
+    </div>
+    <div class="load-info"><div id="loadCity"></div><div id="loadRoute"></div>
+      <div id="loadStatus" role="status"></div>
+    </div>
+    <button type="button" id="loadBack">Back</button>
+  </div>
   <div id="fade" class="fade" aria-hidden="true"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -9308,7 +9456,7 @@ window.NFS_STAGES = [
 ];
 
 /* --------------------------------------------------------------------------
-   RIVALS — seven Pakistani street racers.
+   RIVALS — Pakistani street racers.
    color is an index into that car's colors array.
    -------------------------------------------------------------------------- */
 window.NFS_RIVALS = [
@@ -9360,7 +9508,19 @@ window.NFS_RIVALS = [
     color: 2,
     skill: 0.84,
     bio: 'The underdog king. Rehan has tuned his Mehran in a Karachi lane with borrowed tools for three years, and he will hold a line through the whole of Clifton if it kills him. Everyone cheers for Rehan.'
-  }
+  },
+  {name:'Zoya', skill:.94, carId:'swift'},
+  {name:'Danish', skill:.89, carId:'civic95'},
+  {name:'Faraz', skill:.96, carId:'civic96'},
+  {name:'Mahnoor', skill:.91, carId:'mehran'},
+  {name:'Raza', skill:.87, carId:'margalla'},
+  {name:'Hina', skill:.95, carId:'civic95'},
+  {name:'Adil', skill:.92, carId:'swift'},
+  {name:'Shahbaz', skill:.88, carId:'margalla'},
+  {name:'Nida', skill:.93, carId:'civic96'},
+  {name:'Hamza', skill:.90, carId:'mehran'},
+  {name:'Saad', skill:.86, carId:'swift'}
+
 ];
 
 /* --------------------------------------------------------------------------
@@ -13216,38 +13376,39 @@ window.NFS_CAR_PHOTOS = {};
     // Cache only the renderer this browser actually selected.
     window.NFS_SW_URL='nfs-sw.js?engine='+(modern?'webgl2':'webgl1');
     const files=modern ? ['gt-engine.js'] : ['three.min.js','meshopt_decoder.js','GLTFLoader.js'];
-    for (const file of files) document.write('<script src="./vendor/'+file+'?v=73"><\/script>');
+    for (const file of files) document.write('<script src="./vendor/'+file+'?v=76"><\/script>');
   })();
 </script>
-<script src="./vendor/light-transport.js?v=73"></script>
-<script src="./vendor/three-shaders.js?v=73"></script>
-<script src="./vendor/three-postfx.js?v=73"></script>
-<script src="./vendor/car-models.js?v=75"></script>
-<script src="./vendor/three-showroom.js?v=73"></script>
-<script src="./vendor/tracks/karachi.js?v=73"></script>
-<script src="./vendor/tracks/lahore.js?v=73"></script>
-<script src="./vendor/tracks/islamabad.js?v=73"></script>
-<script src="./vendor/tracks/peshawar.js?v=73"></script>
-<script src="./vendor/tracks/quetta.js?v=73"></script>
-<script src="./vendor/tracks/murree.js?v=73"></script>
-<script src="./vendor/nfs-platform.js?v=73.2"></script>
-<script src="./vendor/nfs-audio-ext.js"></script>
-<script src="./vendor/peerjs.min.js?v=73"></script>
-<script src="./vendor/multiplayer.js?v=73"></script>
-<script src="./vendor/districts.js?v=73"></script>
-<script src="./vendor/people-models.js?v=73"></script>
-<script src="./vendor/street-life.js?v=73"></script>
-<script src="./vendor/env-models.js?v=73"></script>
-<script src="./vendor/route-data.js?v=73"></script>
-<script src="./vendor/street-data.js?v=73"></script>
-<script src="./vendor/route-geometry.js?v=73"></script>
-<script src="./assets/terrain-pipeline/blocks.js?v=73"></script>
-<script src="./vendor/terrain.js?v=73"></script>
-<script src="./vendor/city-blocks.js?v=73"></script>
-<script src="./vendor/intersections.js?v=73"></script>
-<script src="./vendor/race-markers.js?v=73"></script>
-<script src="./vendor/rear-view.js?v=73"></script>
-<script src="./vendor/three-race.js?v=74"></script>
+<script src="./vendor/light-transport.js?v=76"></script>
+<script src="./vendor/three-shaders.js?v=76"></script>
+<script src="./vendor/three-postfx.js?v=76"></script>
+<script src="./vendor/car-models.js?v=76"></script>
+<script src="./vendor/three-showroom.js?v=76"></script>
+<script src="./vendor/tracks/karachi.js?v=76"></script>
+<script src="./vendor/tracks/lahore.js?v=76"></script>
+<script src="./vendor/tracks/islamabad.js?v=76"></script>
+<script src="./vendor/tracks/peshawar.js?v=76"></script>
+<script src="./vendor/tracks/quetta.js?v=76"></script>
+<script src="./vendor/tracks/murree.js?v=76"></script>
+<script src="./vendor/nfs-platform.js?v=76"></script>
+<script src="./vendor/nfs-audio-ext.js?v=76"></script>
+<script src="./vendor/peerjs.min.js?v=76"></script>
+<script src="./vendor/multiplayer.js?v=76"></script>
+<script src="./vendor/districts.js?v=76"></script>
+<script src="./vendor/people-models.js?v=76"></script>
+<script src="./vendor/street-life.js?v=76"></script>
+<script src="./vendor/env-models.js?v=76"></script>
+<script src="./vendor/route-data.js?v=76"></script>
+<script src="./vendor/street-data.js?v=76"></script>
+<script src="./vendor/route-geometry.js?v=76"></script>
+<script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
+<script src="./vendor/terrain.js?v=76"></script>
+<script src="./vendor/city-blocks.js?v=76"></script>
+<script src="./vendor/intersections.js?v=76"></script>
+<script src="./vendor/race-markers.js?v=76"></script>
+<script src="./vendor/rear-view.js?v=76"></script>
+<script src="./vendor/three-race.js?v=76"></script>
+<script src="./vendor/race-loading.js?v=76"></script>
   <script>
 
 /* ============================================================
@@ -13498,6 +13659,7 @@ window.NFS_CAR_PHOTOS = {};
       });
     }
     if (id === 'options') syncOptionsUI();
+    if ($(id)) $(id).scrollTop = 0;
   }
   function showRaceUI() {
     currentScreen = 'race';
@@ -13561,7 +13723,7 @@ window.NFS_CAR_PHOTOS = {};
   const findCar = id => CARS.find(c => c.id === id) || CARS[0];
 
   /* ---------------- track generation ---------------- */
-  function buildTrack(stage) {
+  function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
     const N = route?.N || clamp(Math.round(stage.lengthKm * 620), 1800, 4300);
     const curve = new Float32Array(N), hill = new Float32Array(N), ys = new Float32Array(N);
@@ -13703,6 +13865,7 @@ window.NFS_CAR_PHOTOS = {};
     // traffic — per-city authentic Pakistan road mix (rickshaws, buses, motorbikes, donkey carts, vans, trucks)
     track.traffic = [];
     if (save.settings.traffic) {
+      const rng = Art.mulberry(raceSeed ^ 0x3c8f152d);
       const cityMix = {
         karachi: ['rickshaw', 'bus', 'motorbike', 'van', 'truck', 'rickshaw', 'motorbike'],
         lahore: ['rickshaw', 'motorbike', 'bus', 'cart', 'van', 'rickshaw', 'minibus'],
@@ -13711,7 +13874,7 @@ window.NFS_CAR_PHOTOS = {};
         quetta: ['truck', 'cart', 'van', 'bus', 'truck', 'motorbike'],
         murree: ['van', 'minibus', 'bus', 'cart', 'van']
       };
-      const kinds = cityMix[stage.id] || (stage.traffic.length ? stage.traffic : ['rickshaw', 'van']);
+      const kinds = (cityMix[stage.id] || (stage.traffic.length ? stage.traffic : ['rickshaw', 'van'])).slice();
       const count = stage.id === 'lahore' || stage.id === 'karachi' ? 20 : 17;
       const trafficCols = {
         rickshaw: ['#e8b72c', '#2d6b4b', '#c73838'],
@@ -13725,12 +13888,13 @@ window.NFS_CAR_PHOTOS = {};
       const trafficSpeed = { cart: 15, truck: 26, bus: 30, minibus: 36, rickshaw: 34, van: 42, motorbike: 54 };
       const trafficWidth = { motorbike: 0.42, rickshaw: 0.56, cart: 0.72, van: 0.9, minibus: 1.02, truck: 1.24, bus: 1.28 };
       for (let i = 0; i < count; i++) {
+        if (i % kinds.length === 0) shuffle(kinds, rng);
         const kind = kinds[i % kinds.length];
         const cols = trafficCols[kind] || ['#b8a06a'];
-        const lane = kind === 'cart' ? (rng() > 0.5 ? 0.72 : -0.72) : LANES[i % 3] + (rng() - 0.5) * 0.16;
+        const lane = kind === 'cart' ? (rng() > 0.5 ? 0.72 : -0.72) : LANES[Math.floor(rng() * LANES.length)] + (rng() - 0.5) * 0.16;
         track.traffic.push({
           kind,
-          z: ((i + 0.6) / count) * track.length + rng() * 420,
+          z: 6000 + (i + .12 + rng() * .76) / count * (track.length - 8500),
           x: lane,
           baseLane: lane,
           weavePhase: rng() * TAU,
@@ -13774,6 +13938,13 @@ window.NFS_CAR_PHOTOS = {};
   function gridSlot(i) {
     const x=i%2 ? -.36 : .36;
     return {x,targetX:x,z:i*450};
+  }
+  function shuffle(items, rng) {
+    for (let i=items.length-1; i>0; i--) {
+      const j = Math.floor(rng()*(i+1));
+      [items[i],items[j]] = [items[j],items[i]];
+    }
+    return items;
   }
   function tuneRival(car,levels,difficulty,index) {
     const upgrades={};
@@ -13898,7 +14069,9 @@ window.NFS_CAR_PHOTOS = {};
     selectedCarIdx = carIdx; selectedStageIdx = stageIdx;
     save.carId = car.id; save.color = selectedColor; persist();
 
-    const track = buildTrack(stage);
+    if (mode==='champ') ensureSeason();
+    const raceSeed = mpOpts?.seed ?? Math.floor(Math.random()*4294967296);
+    const track = buildTrack(stage, raceSeed);
     if (mode === 'time') { track.traffic = []; track.potholes = []; }
     const laps = (mpOpts && mpOpts.laps) ? clamp(+mpOpts.laps || 2, 1, 5) : (mode === 'champ' ? 2 : mode === 'knockout' ? 5 : mode === 'checkpoint' ? 3 : clamp(+save.settings.laps || 2, 1, 5));
     const difficulty = save.settings.difficulty;
@@ -13910,8 +14083,34 @@ window.NFS_CAR_PHOTOS = {};
     const careerWins = (save.career && save.career.wins) || 0;
     const careerLvl = clamp(careerWins * 0.010, 0, 0.09);
     const champBoost = mode === 'champ' && save.champ && save.champ.active ? clamp((save.champ.round || 0) * 0.022, 0, 0.11) : 0;
-    const rivalPool = CARS.filter(c => c.id !== car.id).sort((a,b)=>
-      Math.abs(a.topSpeed-car.topSpeed)-Math.abs(b.topSpeed-car.topSpeed));
+    const rngGrid = Art.mulberry(raceSeed);
+    const online = mode==='multiplayer' && mpOpts?.players;
+    const reference = online ? findCar(online[0]?.carId) || car : car;
+    const taken = new Set(online ? online.map(p=>p.carId) : [car.id]);
+    const names = new Set((online ? online.map(p=>p.name) : [driverTag()]).map(n=>String(n).toLowerCase()));
+    const slots = online ? online.map((_,i)=>i) : [];
+    if (online && mpOpts.fillBots) while(slots.length<6) slots.push(slots.length);
+    if (online && mpOpts.seed!=null) shuffle(slots,rngGrid);
+    const drivers = shuffle(RIVALS.filter(r=>mode==='champ' ?
+      Object.hasOwn(save.champ.points,r.name) : !names.has(r.name.toLowerCase())),rngGrid);
+    // Stay near the player's stock class, with a wider draw for repeat races.
+    const closest = CARS.filter(c=>!taken.has(c.id)).sort((a,b)=>
+      Math.abs(a.topSpeed-reference.topSpeed)-Math.abs(b.topSpeed-reference.topSpeed));
+    const rivalPool = shuffle(closest.slice(0,11),rngGrid);
+    function bot(i,slot) {
+      const r=drivers[i], rc=rivalPool[i];
+      const ci=Math.floor(rngGrid()*rc.colors.length);
+      return {
+        name:r.name, bio:r.bio || '', car:rc, colorIdx:ci, color:rc.colors[ci],
+        skill:online ? .92 : clamp((r.skill || .9)+careerLvl*.55+champBoost*.5,.72,1.08),
+        ...tuneRival(rc,upg,difficulty,i),
+        personality:RIVAL_PERSONALITIES[Math.floor(rngGrid()*RIVAL_PERSONALITIES.length)],
+        ...gridSlot(slot),
+        speed:0, lap:0, finished:false, eliminated:false, finishTime:null,
+        isAI:true, aiScale, wobble:rngGrid()*TAU, laneLock:0,
+        hitCount:0, wreckTimer:0, respawnGhost:0
+      };
+    }
     let rivals = [];
     if (mode === 'multiplayer' && mpOpts && Array.isArray(mpOpts.players)) {
       mpOpts.players.forEach((pl, i) => {
@@ -13921,7 +14120,7 @@ window.NFS_CAR_PHOTOS = {};
         rivals.push({
           name: pl.name || 'Friend', bio: 'Online Driver', car: rc, skill: 1.0,
           personality: 'smooth', colorIdx: ci,
-          ...gridSlot(i),
+          ...gridSlot(slots[i]),
           speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
           isAI: false, remote: true, peerId: pl.id, aiScale: 1, wobble: 0, laneLock: 0,
           hitCount: 0, wreckTimer: 0, respawnGhost: 0,
@@ -13930,40 +14129,11 @@ window.NFS_CAR_PHOTOS = {};
       });
       if (mpOpts.fillBots) {
         const botCount = Math.max(0, 5 - rivals.length);
-        for (let i = 0; i < botCount; i++) {
-          const r = RIVALS[i];
-          const idx = rivals.length;
-          const rc = rivalPool[i] || findCar(r.carId);
-          rivals.push({
-            name: r.name, bio: r.bio || '', car: rc, skill: 0.92,
-            ...tuneRival(rc,upg,difficulty,i), personality: RIVAL_PERSONALITIES[i % RIVAL_PERSONALITIES.length],
-            colorIdx: clamp(r.color | 0, 0, 5),
-            ...gridSlot(idx+1),
-            speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
-            isAI: true, aiScale, wobble: Math.random() * TAU, laneLock: 0,
-            hitCount: 0, wreckTimer: 0, respawnGhost: 0,
-            color: rc.colors[clamp(r.color | 0, 0, 5)]
-          });
-        }
+        for (let i=0; i<botCount; i++) rivals.push(bot(i,slots[rivals.length+1]));
       }
     } else {
       const rivalCount = mode === 'time' || mode === 'checkpoint' ? 0 : mode === 'knockout' ? 5 : 7;
-      rivals = rivalCount === 0 ? [] : RIVALS.slice(0, rivalCount).map((r, i) => {
-        const stockRc = findCar(r.carId);
-        const rc = rivalPool[i] || stockRc;
-        const leveledSkill = clamp((r.skill || 0.9) + careerLvl * 0.55 + champBoost * 0.5, 0.72, 1.08);
-        return {
-          name: r.name, bio: r.bio || '', car: rc, skill: leveledSkill,
-          ...tuneRival(rc,upg,difficulty,i),
-          personality: RIVAL_PERSONALITIES[i % RIVAL_PERSONALITIES.length],
-          colorIdx: clamp(r.color | 0, 0, 5),
-          ...gridSlot(i+1),
-          speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
-          isAI: true, aiScale, wobble: Math.random() * TAU, laneLock: 0,
-          hitCount: 0, wreckTimer: 0, respawnGhost: 0,
-          color: rc.colors[clamp(r.color | 0, 0, 5)]
-        };
-      });
+      rivals = drivers.slice(0,rivalCount).map((_,i)=>bot(i,i+1));
     }
 
     // Ghost lap playback in Time Trial (or Quick Race if saved)
@@ -13980,18 +14150,12 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     const raceCarIds = [car.id, ...rivals.map(r => r.car && r.car.id)].filter(Boolean);
-    let gridLoad;
-    if (window.NFSCarModels) {
-      if (window.NFSCarModels.setProtectedModels) window.NFSCarModels.setProtectedModels(raceCarIds);
-      if (window.NFSCarModels.preloadCars) gridLoad = window.NFSCarModels.preloadCars(raceCarIds);
-    }
-
-    if (window.GTCityBlocks?.load) gridLoad=Promise.all([gridLoad,window.GTCityBlocks.load(stage.id)]);
+    window.NFSCarModels?.setProtectedModels?.(raceCarIds);
 
     const player = {
-      car, eff, color: car.colors[selectedColor] || car.colors[0],
+      name:driverTag(), car, eff, color: car.colors[selectedColor] || car.colors[0],
       ...(rivals.some(r=>!r.ghost)
-        ? gridSlot(mode==='multiplayer' ? Math.max(0,mpOpts.players.findIndex(pl=>pl.id===mpOpts.myId)) : 0)
+        ? gridSlot(online ? slots[Math.max(0,online.findIndex(pl=>pl.id===mpOpts.myId))] : 0)
         : {z:0,x:0}), speed: 0, lap: 0,
       bestLap: null, lapStart: 0, lastLap: null,
       finished: false, finishTime: null, eliminated: false,
@@ -14014,7 +14178,7 @@ window.NFS_CAR_PHOTOS = {};
     const cpBaseTime = cpBonus + Math.ceil(eff.accel * .45 + 3);
     try { window.NFSThreeRace?.resetDestructibles?.(); } catch (e) {}
     race = {
-      mode, stage, track, car, player, rivals, ghost: ghostCar, laps,
+      mode, stage, track, seed:raceSeed, car, player, rivals, ghost: ghostCar, laps,
       time: 0, countdown: 3.0, state: 'countdown', finishTimer: 0,
       lastCount: 4, results: null, awardDone: false,
       difficulty, aiScale, camera: save.settings.camera,
@@ -14031,13 +14195,6 @@ window.NFS_CAR_PHOTOS = {};
       cashEarned: 0, finishReason: '', assist: { label: 'CLEAR AHEAD', caution: false, timer: 0, arrow: '', spd: 0 },
       tipsShown: { drift: false, draft: false }
     };
-    // Single-player countdown starts on a complete grid. Online starts stay synchronized.
-    if (gridLoad && mode !== 'multiplayer') {
-      const grid = race;
-      grid.loadingUntil = performance.now() + 5500;
-      const ready = () => { grid.loadingUntil = 0; };
-      gridLoad.then(ready, ready);
-    }
     mapPointsForRace = routePoints(stage);
     raceActive = true;
     paused = false;
@@ -14070,7 +14227,25 @@ window.NFS_CAR_PHOTOS = {};
     $('raceHint').textContent = TOUCH_DEVICE
       ? 'Gas · Brake · Steer · NOS boost · DRIFT · II pause'
       : '↑↓←→ / WASD drive · SHIFT drift · E/N/X nitro · C cam · H horn';
-    setTimeout(() => { if (race && currentScreen === 'race') $('raceHint').textContent = ''; }, 7000);
+    const grid = race;
+    if (window.GTLoading) {
+      hud.classList.remove('show');
+      touch.classList.remove('show');
+      $('countdown').textContent = '';
+      grid.loading = true;
+      window.GTLoading.start(grid, raceCarIds, () => race === grid && grid.loading,
+        () => {
+          if (!window.NFSThreeRace.render(grid, save.settings.camera, true, performance.now(), SEG_LEN, 0, true))
+            throw new Error('Unable to render the grid');
+        },
+        () => {
+          grid.loading = false;
+          lastFrame = performance.now();
+          showRaceUI();
+          $('countdown').textContent = '3';
+          setTimeout(() => { if (race === grid) $('raceHint').textContent = ''; }, 7000);
+        });
+    }
     $('wrongWay').classList.remove('show');
 
     ensureAudio();
@@ -15601,7 +15776,7 @@ window.NFS_CAR_PHOTOS = {};
         finished: r.finished, eliminated: !!r.eliminated
       });
     }
-    rows.push({ name: 'You', car: p.car, me: true, time: p.eliminated ? 1e8 - p.cutLap : p.finishTime, finished: !p.eliminated, eliminated: !!p.eliminated });
+    rows.push({ name: p.name, car: p.car, me: true, time: p.eliminated ? 1e8 - p.cutLap : p.finishTime, finished: !p.eliminated, eliminated: !!p.eliminated });
     rows.sort((a, b) => (a.time || 1e9) - (b.time || 1e9));
     const meIdx = rows.findIndex(r => r.me);
     const pts = POINTS[meIdx] != null ? POINTS[meIdx] : 0;
@@ -15619,9 +15794,10 @@ window.NFS_CAR_PHOTOS = {};
   function ensureSeason() {
     if (!save.champ.active || save.champ.round >= STAGES.length) {
       save.champ = { active: true, round: 0, points: { You: 0 }, carId: CARS[selectedCarIdx].id, color: selectedColor, winner: null };
-      for (const r of RIVALS.slice(0, 7)) save.champ.points[r.name] = 0;
+      const pool = RIVALS.filter(r=>r.name.toLowerCase()!==driverTag().toLowerCase());
+      for (const r of shuffle(pool,Math.random).slice(0,7)) save.champ.points[r.name] = 0;
     }
-    for (const r of RIVALS.slice(0, 7)) if (save.champ.points[r.name] == null) save.champ.points[r.name] = 0;
+
     if (save.champ.points.You == null) save.champ.points.You = 0;
     persist();
   }
@@ -15632,6 +15808,7 @@ window.NFS_CAR_PHOTOS = {};
       const key = r.me ? 'You' : r.name;
       if (!(key in save.champ.points)) save.champ.points[key] = 0;
       save.champ.points[key] += r.pts;
+      if (!r.me) (save.champ.cars ||= {})[key] = r.car.id;
     }
     save.champ.round = Math.min(STAGES.length, save.champ.round + 1);
     if (save.champ.round >= STAGES.length) {
@@ -16497,7 +16674,14 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- options ---------------- */
+  function driverTag() {
+    return window.NFSMultiplayer?.getSnapshot().myName || 'You';
+  }
+  function escapeName(name) {
+    return String(name).replaceAll('&','&amp;').replaceAll('<','&lt;');
+  }
   function syncOptionsUI() {
+    $('driverTag').value = driverTag();
     const s = save.settings;
     document.querySelectorAll('[data-opt="difficulty"]').forEach(b => b.classList.toggle('on', b.dataset.value === s.difficulty));
     document.querySelectorAll('[data-opt="laps"]').forEach(b => b.classList.toggle('on', +b.dataset.value === +s.laps));
@@ -16663,7 +16847,7 @@ window.NFS_CAR_PHOTOS = {};
     $('resultsTable').innerHTML = solo ? lapRows + lapChart() + (race.finishReason==='TIME UP'?'<p class="timeout-note">'+race.checkpoint.passed+' of '+(race.laps*4)+' gates cleared</p>':'') : res.rows.map(r => (
       `<div class="res-row${r.me ? ' me' : ''}">
         <span class="res-pos">${r.pos}</span>
-        <span class="res-name">${r.me ? 'You' : String(r.name).replaceAll('&','&amp;').replaceAll('<','&lt;')} <span class="badge">${shortName(r.car)}</span></span>
+        <span class="res-name">${escapeName(r.name)} <span class="badge">${shortName(r.car)}</span></span>
         <span class="res-time">${r.eliminated ? 'OUT' : fmtTime(r.time)}</span>
         <span class="res-pts">${r.pts}</span>
       </div>`)).join('');
@@ -16707,7 +16891,7 @@ window.NFS_CAR_PHOTOS = {};
     $('champStandingsTable').innerHTML = rows.map(([name, points], i) => (
       `<div class="champ-row${name === 'You' ? ' me' : ''}">
         <span class="res-pos">${i + 1}</span>
-        <span class="res-name">${name === 'You' ? 'You' : name} <span class="badge">${name === 'You' ? shortName(CARS[selectedCarIdx]) : shortName(findCar((RIVALS.find(r => r.name === name) || {}).carId || 'civic96'))}</span></span>
+        <span class="res-name">${escapeName(name === 'You' ? driverTag() : name)} <span class="badge">${name === 'You' ? shortName(CARS[selectedCarIdx]) : shortName(findCar(save.champ.cars?.[name] || (RIVALS.find(r => r.name === name) || {}).carId || 'civic96'))}</span></span>
         <span class="res-pts">${points}</span>
       </div>`)).join('');
     $('champPoints').textContent = String(myPts);
@@ -16759,6 +16943,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   function refreshMenu() {
     const c = CARS[selectedCarIdx];
+    $('menuDriver').textContent = driverTag();
     $('menuCarName').textContent = c.name;
     $('menuCarClass').textContent = c.klass;
     const bestCount = Object.keys(save.best).length;
@@ -16796,12 +16981,9 @@ window.NFS_CAR_PHOTOS = {};
   }
   function startSelectedRace() {
     const stageIdx = (gameMode === 'champ' && save.champ.active) ? Math.min(save.champ.round, STAGES.length - 1) : selectedStageIdx;
-    if (gameMode === 'champ') ensureSeason();
     const stage = STAGES[stageIdx];
     startRace(gameMode, selectedCarIdx, stageIdx);
     race.stageShown = stage;
-    // briefing toast
-    setTimeout(() => { if (race && race.state !== 'finished') toast(`${stage.city} · ${stage.name} · ${diffName(stage.difficulty)}`); }, 500);
   }
 
   function restartRace() {
@@ -16834,7 +17016,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function togglePause() {
-    if (!race || race.state === 'finished' || currentScreen === 'results') return;
+    if (!race || race.loading || race.state === 'finished' || currentScreen === 'results') return;
     if (currentScreen === 'pause') {
       paused = false;
       showRaceUI();
@@ -16855,6 +17037,8 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function quitToMenu() {
+    window.GTLoading?.hide();
+    if (race?.mode==='multiplayer' && race.loading) window.NFSMultiplayer?.leaveLobby();
     try { window.NFSAudio.stopEngine(); } catch (e) {}
     try { window.NFSAudioExt?.stop?.(); } catch (e) {}
     try { window.NFSPlatform?.setRaceActive?.(false); } catch (e) {}
@@ -16894,12 +17078,7 @@ window.NFS_CAR_PHOTOS = {};
     lastFrame = now;
     if (currentScreen === 'pause') { pollPlatformInput(); return; }
     if (raceActive && race && !paused && currentScreen === 'race') {
-      const staging = race.loadingUntil > now;
-      $('countdown').classList.toggle('grid-ready', staging);
-      if (staging) {
-        $('countdown').textContent = 'FORMING GRID';
-        return;
-      }
+      if (race.loading) return;
       updateRace(dt);
       if (currentScreen === 'race') renderRace(now, dt);
     }
@@ -16972,6 +17151,14 @@ window.NFS_CAR_PHOTOS = {};
     }
   });
   window.addEventListener('keydown', e => {
+    if (e.target?.matches?.('input[type="text"]')) {
+      if (e.key==='Enter' || e.key==='Escape') e.target.blur();
+      return;
+    }
+    if (race?.loading) {
+      if (e.key==='Escape') quitToMenu();
+      return;
+    }
     if (rebindingAction && currentScreen === 'options') {
       e.preventDefault();
       e.stopPropagation();
@@ -17460,7 +17647,13 @@ window.NFS_CAR_PHOTOS = {};
         startRace('multiplayer', selectedCarIdx, opts.stageIdx, opts);
       }
     });
-    $('mpName')?.addEventListener('change', e => mp.saveName(e.target.value));
+    for (const id of ['driverTag','mpName']) {
+      $(id).addEventListener('change', e => {
+        const tag = mp.saveName(e.target.value);
+        $('driverTag').value = $('mpName').value = $('menuDriver').textContent = tag;
+        if (race?.player) race.player.name = tag;
+      });
+    }
     $('mpPickCar')?.addEventListener('click', () => { sfx('click'); goGarage('multiplayer', 'multiplayer'); });
     $('mpCreateBtn')?.addEventListener('click', () => {
       sfx('click');

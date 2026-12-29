@@ -183,6 +183,8 @@
         void main() {
           vec3 aerial=mix(haze,vec3(.44,.55,.65)*(1.-night*.85),.18);
           float scree=texture2D(detail,rockUV).r;
+          float strata=texture2D(detail,rockUV*vec2(4.1,7.9)).g;
+          scree=clamp(sqrt(scree*.7+strata*.3),.09,.98);
           vec3 ground=tint*(.52+.77*scree)*mix(vec3(1.),vec3(.14,.17,.24),night);
           float fog=mix(air,.96,weather);
           gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),1.);
@@ -296,7 +298,7 @@
     const visible=new Uint32Array(6*4*radius*radius);
     geo.setIndex(new T.BufferAttribute(visible,1).setUsage(T.DynamicDrawUsage));
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail});
-    mat.color.multiplyScalar(1.55);
+    mat.color.multiplyScalar(root.Districts?.surfaceMap?.(id,'slope') ? 3.65 : 1.55);
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
     mesh.frustumCulled=false;
@@ -336,7 +338,9 @@
     if(!pool) {
       const mean=v=>v.reduce((a,b)=>a+b,0)/v.length;
       const centre={x:-mean(route.east),y:mean(route.elevation),z:mean(route.north)};
-      const detail=terrainGrain(T,id);
+      const photo=root.Districts?.surfaceMap?.(id,'slope');
+      const detail=photo?.clone() || terrainGrain(T,id);
+      if(photo) detail.repeat.set(2.8,2.8);
       const foothills=makeFoothills(T,track,low,centre,detail);
       const horizon=makeHorizon(T,id,low,detail);
       const group=new T.Group();

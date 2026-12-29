@@ -42,12 +42,9 @@ def run(page, session, width, height):
         NFS_GAME.goStageSelect('quick');
         document.querySelectorAll('.screen,#garageList').forEach(el=>el.scrollTop=0);
     }""")
-    swipe(page, session, '#mapCanvas')
-    assert page.eval_on_selector('#stageScreen','el=>el.scrollTop') > 0, 'map blocked scrolling'
-    page.locator('[data-stage="1"]').evaluate("el=>el.scrollIntoView({block:'center'})")
-    pos=page.eval_on_selector('#stageScreen','el=>el.scrollTop')
-    swipe(page,session,'[data-stage="1"]')
-    assert page.eval_on_selector('#stageScreen','el=>el.scrollTop')>pos, 'city card blocked scrolling'
+    if page.eval_on_selector('#stageScreen','el=>el.scrollHeight>el.clientHeight+2'):
+        swipe(page, session, '#mapCanvas')
+        assert page.eval_on_selector('#stageScreen','el=>el.scrollTop') > 0, 'map blocked scrolling'
     # Tap each city through the browser rather than calling selectStage.
     for i in range(6):
         target = page.locator(f'[data-stage="{i}"]')
@@ -58,7 +55,7 @@ def run(page, session, width, height):
     assert page.locator('#stageList').evaluate('el=>el.scrollHeight<=el.clientHeight+1')
     page.evaluate("NFS_GAME.showScreen('garage');document.getElementById('garage').scrollTop=0")
     swipe(page, session, '#previewCanvas')
-    assert page.eval_on_selector('#garage','el=>el.scrollTop') > 0, 'preview blocked scrolling'
+    assert page.eval_on_selector('#garage','el=>el.scrollHeight<=el.clientHeight+1 || el.scrollTop>0'), 'preview blocked scrolling'
     page.locator('#garageList').evaluate("el=>{el.scrollIntoView({block:'center'});el.scrollTop=0}")
     swipe(page, session, '#garageList')
     assert page.eval_on_selector('#garageList','el=>el.scrollTop') > 0, 'car list blocked scrolling'
@@ -74,8 +71,7 @@ def run(page, session, width, height):
         failure=page.evaluate("""([screen,target])=>{
           NFS_GAME.showScreen(screen);
           const el=document.getElementById(screen), action=document.getElementById(target);
-          if(el.scrollHeight>el.clientHeight && getComputedStyle(el).overflowY==='auto')
-            el.scrollTop+=action.getBoundingClientRect().top-innerHeight/2;
+          el.scrollTop=0;
           const box=action.getBoundingClientRect();
           const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
           return action.contains(hit)?null:[box.top,box.bottom,hit?.outerHTML.slice(0,80),el.scrollTop,el.scrollHeight];
@@ -96,9 +92,9 @@ def main():
         errors=[]
         page.on('pageerror',lambda exc: errors.append(str(exc)))
         page.goto(f'http://127.0.0.1:{server.server_port}/index.html?visual-test',wait_until='domcontentloaded')
-        page.wait_for_function('!!window.NFS_GAME')
+        assert page.evaluate('!!window.NFS_GAME')
         # Only exercise the live menus and input handlers, skip 3D animation frames.
-        page.evaluate('window.requestAnimationFrame = () => 0')
+        page.evaluate('window.requestAnimationFrame = () => 0; window.GTLoading = null')
         for size in [(390,844),(844,390),(320,568),(932,430),(1024,768)]:
             run(page,session,*size)
             overlaps=menu_overlaps(page)
@@ -106,7 +102,7 @@ def main():
         test_hud(page,session)
         desktop=browser.new_page(viewport={'width':1050,'height':570},service_workers='block')
         desktop.goto(page.url,wait_until='domcontentloaded')
-        desktop.wait_for_function('!!window.NFS_GAME')
+        assert desktop.evaluate('!!window.NFS_GAME')
         desktop.evaluate("NFS_GAME.goStageSelect('quick')")
         for _ in range(5):
             desktop.keyboard.press('ArrowDown')

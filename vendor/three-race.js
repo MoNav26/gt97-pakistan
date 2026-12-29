@@ -1822,6 +1822,8 @@
   }
 
   function resetDestructibles() {
+    for (const mesh of S.trafficMap.values()) { S.scene.remove(mesh); disposeObj(mesh); }
+    S.trafficMap.clear();
     S.smashedSet.clear();
     for (const fp of S.flyingProps) { if (fp.obj && fp.obj.parent) fp.obj.parent.remove(fp.obj); }
     S.flyingProps.length = 0;
@@ -1928,16 +1930,47 @@
 
   }
 
+  function prepare(stage) {
+    if (!ensureInit()) throw new Error(_lastError || 'WebGL unavailable');
+    PERF.lastT = 0;
+    S.rig = null;
+    try { applyStage(stage); }
+    catch (error) { S.stageKey=''; throw error; }
+    return S.stageReady;
+  }
+
+  // Never stall the main thread waiting for the GPU to upload the starting scene.
+  function waitForGrid() {
+    const gl = S.renderer.getContext();
+    if (gl.isContextLost()) throw new Error('WebGL context lost');
+    if (!gl.fenceSync) return; // WebGL 1 uses the two warm-up frames alone.
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
+    gl.flush();
+    return new Promise((resolve,reject) => {
+      function poll() {
+        const result=gl.clientWaitSync(fence,0,0);
+        if (result===gl.TIMEOUT_EXPIRED) return requestAnimationFrame(poll);
+        gl.deleteSync(fence);
+        if (result===gl.WAIT_FAILED || gl.isContextLost()) return reject(new Error('WebGL upload interrupted'));
+        PERF.lastT = 0;
+        resolve();
+      }
+      requestAnimationFrame(poll);
+    });
+  }
+
   function applyStage(stage) {
     const key = stage.id || 'default';
     if (S.stageKey === key) return;
+    let pack;
     S.stageKey = key;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
       // Refresh once after the stage pack resolves, including return visits to cached cities.
       S.envModelVer = -1;
       S.envReady = false;
-      window.NFSEnvModels.preload(key).then(() => {
+      pack = window.NFSEnvModels.preload(key).then(() => {
         if (S.stageKey === key) S.envReady = true;
       }).catch(() => { if (S.stageKey === key) S.envReady = true; });
     }
@@ -1957,7 +1990,8 @@
 
     S.envTex = makeStageEnv(S.renderer, stage);
     S.scene.environment = S.envTex;
-    window.GTLighting?.loadSky(window.THREE,S.scene,stage,S.skyMesh);
+    const sky = window.GTLighting?.loadSky(window.THREE,S.scene,stage,S.skyMesh);
+    S.stageReady = Promise.all([pack, sky]);
     S.scene.background = new window.THREE.Color((p.sky && p.sky[0]) || '#0b1330');
     if (S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material.uniforms) {
       const u = S.skyMesh.material.uniforms;
@@ -1980,7 +2014,9 @@
       S.scene.fog = new window.THREE.FogExp2(fogCol, S.baseFogDensity);
     }
     S.groundMesh.material.color.set(0xffffff);
-    S.groundMesh.material.map = makeGroundTexture(stage);
+    const cover = window.Districts?.surfaceMap?.(key,'cover')?.clone();
+    if (cover) cover.repeat.set(96,96);
+    S.groundMesh.material.map = cover || makeGroundTexture(stage);
     S.groundMesh.material.needsUpdate = true;
     S.sun.color.set(p.sun || '#ffe0ad');
     S.renderer.toneMappingExposure = ['islamabad','quetta','peshawar'].includes(stage.id) ? .84 : 1.0;
@@ -2017,7 +2053,13 @@
     S.activeBiome = biome;
     if (S.bermMat) {
       if (S.bermMat.map && S.bermMat.map._nfsOwned) S.bermMat.map.dispose();
-      S.bermMat.map = makeBermTexture(biome.berm);
+      const grit = window.Districts?.surfaceMap?.(key,'gravel')?.clone();
+      if (grit) {
+        grit.repeat.set(.5,2.13);
+        grit._nfsOwned=true;
+      }
+      S.bermMat.color.set(grit ? (isRain ? 0xabaeb1 : 0xd9c6b4) : 0xffffff);
+      S.bermMat.map = grit || makeBermTexture(biome.berm);
       S.bermMat.needsUpdate = true;
     }
     if (S.dustPoints && S.dustPoints.material) {
@@ -2059,10 +2101,6 @@
     S.currentZone = z0 ? { id: z0.id, name: z0.name, subtitle: z0.subtitle || '', accent: z0.accent || '' } : null;
 
     buildSkyline(stage);
-    window.GTCityBlocks?.load(stage.id).then(()=>{
-      if(S.stageKey===key && !S.cityRing && S.scene)buildSkyline(stage);
-    });
-
     if (S.gantryGroup) { S.scene.remove(S.gantryGroup); disposeObj(S.gantryGroup); }
     S.gantryGroup = optimizeProp(makeGantryMesh(stage, mod));
     S.scene.add(S.gantryGroup);
@@ -2107,9 +2145,6 @@
       }
     }
 
-    // Clear traffic map so new stage builds fresh pools cleanly
-    for (const mesh of S.trafficMap.values()) { S.scene.remove(mesh); disposeObj(mesh); }
-    S.trafficMap.clear();
   }
 
   // Narrow road users need silhouettes matching their actual overtaking gaps.
@@ -3090,7 +3125,7 @@
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     window.StreetLife?.update(window.THREE, S.scene, {
-      stage:race.stage, track: {length: track.length * metres, lots},
+      seed:race.seed, stage:race.stage, track: {length: track.length * metres, lots},
       player: {x:p.x*.9, z:p.z*metres, speed:p.speed}
     }, now, (z,x)=>{
       const q=project(z/metres,x);
@@ -3507,7 +3542,7 @@
       if (race.state === 'racing' && race.time > 1.2 && !r.eliminated && dSeg > 3.5 && dSeg < 26) {
         S.rivalPips.push({
           worldX: entry.mesh.position.x, worldY: entry.mesh.position.y + 2.05, worldZ: entry.mesh.position.z,
-          name: (r.name || '').split(' ')[0].toUpperCase(),
+          name: (r.name || '').slice(0,18).toUpperCase(),
           pos: aliveList.indexOf(r) + 1,
           ghost: !!r.ghost,
           alpha: Math.max(0.35, Math.min(0.95, 1 - (dSeg - 3.5) / 26))
@@ -4163,5 +4198,5 @@
     return Object.assign({}, S.todState);
   }
 
-  window.NFSThreeRace = { isSupported, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
+  window.NFSThreeRace = { isSupported, prepare, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
 })();

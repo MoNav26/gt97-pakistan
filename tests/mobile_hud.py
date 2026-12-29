@@ -24,12 +24,18 @@ def menu_overlaps(p):
     const name=a=>a.id||a.classList[0]||a.localName, nodes=[];
     const errs=[];
     for(const a of el.querySelectorAll('button,input,select,a[href]')){
-     const {x,y,width:w,height:h}=a.getBoundingClientRect();
+     let {x,y,width:w,height:h}=a.getBoundingClientRect();
      if(!w||!h||getComputedStyle(a).visibility==='hidden')continue;
      const clip=a.closest('.garage-list,.mp-roster');
      if(clip){
        const rect=clip.getBoundingClientRect();
        if(y<rect.top || y+h>rect.bottom)continue;
+     }
+     // Exclude content clipped by the scrolling panel behind the fixed action bar.
+     if(getComputedStyle(a.parentElement).position!=='fixed' && getComputedStyle(a).position!=='fixed'){
+       const bottom=el.getBoundingClientRect().bottom;
+       if(y>=bottom || y+h<=0)continue;
+       h=Math.min(h,bottom-y);
      }
      if(x< -2||x+w>innerWidth+2)errs.push(name(a)+' outside');
      for(const [id,l,t,b,d] of nodes)if(Math.min(x+w,l+b)-Math.max(l,x)>2&&Math.min(y+h,t+d)-Math.max(t,y)>2)errs.push(id+'/'+name(a));
@@ -112,6 +118,8 @@ def test_hud(p,session):
     p.evaluate("""()=>{
       const g=NFS_GAME;
       Object.assign(g.save.settings,{music:false,sfx:false,camera:'chase'});
+      // Pin readback to one backend throughout this pixel comparison.
+      document.getElementById('rearView').getContext('2d',{willReadFrequently:true});
       g.startRace('quick',0,0);
       g.race.state='racing';
       g.race.time=10;
@@ -127,10 +135,14 @@ def test_hud(p,session):
             v.x=r.player.x;
             v.z=(r.track.length+r.player.z-gap)%r.track.length;
             GTRearView.draw(mirror,r,200,'low');
-            return mirror.toDataURL();
+            return mirror.getContext('2d').getImageData(0,0,420,88).data;
           };
+          frame(-800);  // Warm the canvas before taking the reference frame.
           const clear=frame(-800), following=frame(800);
-          return clear!==following && clear===frame(-800);
+          const returned=frame(-800);
+          // Ignore rasterizer rounding and check for a substantial, reversible silhouette.
+          const changed=pix=>pix.reduce((n,v,i)=>n+(Math.abs(clear[i]-v)>48),0);
+          return changed(following)>200 && changed(returned)<30;
         }"""), 'rear view failed to update'
     stress(p)
     sizes=[(390,844),(844,390),(320,568),(568,320),(667,375),(932,430),

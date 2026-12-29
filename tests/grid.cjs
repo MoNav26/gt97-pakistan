@@ -18,6 +18,23 @@ for(const [i,s] of game.stages.entries()){
   assert.equal(race.player.nitro,0);
   grid(race);
 }
+// Repeat a single city and verify that every slot varies without duplicating drivers or cars.
+const lineups=Array.from({length:12},()=>{
+  game.startRace('quick',car,0);
+  const race=game.race, field=race.rivals;
+  grid(race);
+  assert.equal(new Set(field.map(r=>r.car.id)).size,7);
+  assert.equal(new Set(field.map(r=>r.name)).size,7);
+  assert.ok(field.every(r=>r.color===r.car.colors[r.colorIdx] && r.car.id!==race.car.id));
+  assert.ok(race.track.traffic.every((t,i,a)=>t.z>6000 && t.z<race.track.length-2500 && (!i||t.z>a[i-1].z+500)));
+  return race;
+});
+for(let slot=0;slot<7;slot++){
+  assert.ok(new Set(lineups.map(r=>r.rivals[slot].name)).size>3);
+  assert.ok(new Set(lineups.map(r=>r.rivals[slot].car.id)).size>3);
+}
+assert.equal(new Set(lineups.map(r=>r.track.traffic[0].z)).size,lineups.length);
+assert.equal(new Set(lineups.map(r=>r.potholes[0].z)).size,1);
 const upgrades={engine:3,handling:2,braking:1,nitro:3};
 save.upgrades.civic96=upgrades;
 for(const difficulty of ['rookie','racer','elite']){
@@ -40,6 +57,16 @@ for(const [i,{id}] of players.entries()){
   grid(game.race);
   assert.ok(game.race.rivals.filter(r=>r.remote).every(r=>!r.upgrades));
 }
+function onlineGrid(seed,id){
+  game.startRace('multiplayer',car,0,{players,myId:id,fillBots:true,seed});
+  const race=game.race;
+  grid(race);
+  return [{id,z:race.player.z},...race.rivals.map(r=>({id:r.peerId||r.name,z:r.z,
+    ...(r.isAI?{model:r.car.id,color:r.color}:{})}))].sort((a,b)=>a.z-b.z);
+}
+const hostGrid=onlineGrid(711,'a');
+for (const {id} of players) assert.deepEqual(onlineGrid(711,id),hostGrid);
+assert.notDeepEqual(onlineGrid(712,'a'),hostGrid);
 save.settings.traffic=false;
 game.startRace('quick',car,0);
 assert.equal(game.race.track.traffic.length,0);

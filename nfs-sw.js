@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v75`;
+const CACHE_NAME = `${CACHE_PREFIX}v76`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -21,6 +21,7 @@ const SHELL = [
   './assets/app-icon.svg',
   './vendor/peerjs.min.js',
   './vendor/multiplayer.js',
+  './vendor/race-loading.js',
   './vendor/light-transport.js',
   './assets/skies/kloofendal_48d_partly_cloudy_puresky_1k.hdr',
   './assets/skies/kloofendal_43d_clear_puresky_1k.hdr',
@@ -42,6 +43,8 @@ const SHELL = [
   './vendor/rear-view.js',
   './vendor/three-race.js',
   './vendor/districts.js',
+  ...['aerial_grass_rock','coast_sand_01','forest_ground_04','grass_path_2','rock_face_03',
+      'rocky_terrain_02','sandstone_blocks_05'].map(id=>'./assets/surfaces/'+id+'_diff_1k.jpg'),
   './vendor/people-models.js',
   './vendor/street-life.js',
   './vendor/env-models.js',

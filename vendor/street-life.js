@@ -355,7 +355,7 @@
     const profile = CITY[id] || CITY.default;
     const length = Math.max(400, Number(race.track && race.track.length) || Number(race.track && race.track.N) * 2.4 || 2400);
     const rainy = String(stage.weather || '').toLowerCase() === 'rain' || id === 'murree';
-    const r = rng(hash(id + '|' + Math.round(length) + '|street-life-v2'));
+    const r = rng(hash(id + '|' + Math.round(length) + '|street-life-v2') ^ race.seed);
 
     const people = [], carts = [], dhabas = [], bikes = [], birds = [];
     const occupied = [];
@@ -487,6 +487,7 @@
         person.travel=person.curSpeed=person.walkSpeed=person.moving=0;
       }
     }
+    s.seed=race.seed;
     s.lots=lots;
     s.people = people;
     s.carts = carts;
@@ -921,7 +922,7 @@
 
     const stage = String((race.stage && race.stage.id) || 'default').toLowerCase();
     const length = Math.max(400, Number(race.track && race.track.length) || Number(race.track && race.track.N) * 2.4 || 2400);
-    if (S.stage !== stage || S.lots!==race.track.lots || Math.abs(S.length - length) > 1) layout(S, race);
+    if (S.seed !== race.seed || S.stage !== stage || S.lots!==race.track.lots || Math.abs(S.length - length) > 1) layout(S, race);
 
     const playerZ = Number(race.player && race.player.z) || 0;
     let ps = 0, cs = 0, ds = 0, bs = 0, brs = 0;

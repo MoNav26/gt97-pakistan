@@ -11,6 +11,9 @@ global.window=global;
 for(const name of ['route-data','street-data','route-geometry']) require('../vendor/'+name+'.js');
 const make=new Function('city','carId','difficulty',`
 const window={}, Math=Object.create(globalThis.Math);
+const driverTag=()=>'You',raceSeed=65;
+${slice('  function mulberry(seed)', '  const hashStr = s =>')}
+const Art={mulberry};
 let seed=65;
 const rng=Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 ${slice('window.NFS_CARS = [','window.NFS_TIPS = [')}

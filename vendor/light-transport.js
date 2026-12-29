@@ -12,8 +12,8 @@
     skyU.uSkyWeight.value=0;
     const state={skyU,angle:0,fade:0,name,source:null};
     states.set(scene,state);
-    new T.HDRLoader().load('./assets/skies/'+name+'_1k.hdr',tex=>{
-      if (states.get(scene)!==state) { tex.dispose(); return; }
+    return new Promise(resolve=>new T.HDRLoader().load('./assets/skies/'+name+'_1k.hdr',tex=>{
+      if (states.get(scene)!==state) { tex.dispose(); resolve(); return; }
       // Limit the photographed solar disc. The separate solar light supplies
       // direct energy and shadows at the current position on the race clock.
       const pixels=tex.image.data;
@@ -29,7 +29,8 @@
       state.angle=((name===clear ? .5996:name===day ? .5947:.6123)-.5)*Math.PI*2;
       state.skyU.uPanorama.value=tex;
       scene.environment=tex;
-    },undefined,()=>{ /* The procedural sky and lighting remain available offline. */ });
+      resolve();
+    },undefined,()=>resolve())); // Procedural sky remains available offline.
   }
   function dispose(scene) {
     const s=states.get(scene);

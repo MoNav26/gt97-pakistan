@@ -55,7 +55,9 @@
       const saved = localStorage.getItem('gt97_mp_name');
       if (saved && saved.trim()) return saved.trim().slice(0, 18);
     } catch (_) {}
-    return 'Driver ' + String(Math.floor(10 + Math.random() * 89));
+    const tag = 'Driver ' + String(Math.floor(10 + Math.random() * 89));
+    try { localStorage.setItem('gt97_mp_name',tag); } catch (_) {}
+    return tag;
   }
 
   function saveName(name) {
@@ -168,6 +170,7 @@
       try { S.peer.destroy(); } catch (_) {}
       S.peer = null;
     }
+    grid?.release(); grid=null;
     S.players.clear();
     S.remoteStates.clear();
     S.role = null;
@@ -214,6 +217,25 @@
         ready: S.myReady
       });
     }
+  }
+
+  // Each host launch has its own seed and barrier. Late packets cannot release a new grid.
+  let grid;
+  function createGrid(seed,players) {
+    let release;
+    const promise = new Promise(resolve=>{release=resolve;});
+    grid = {seed, waiting:new Set(players.map(p=>p.id)), release, promise};
+  }
+  function arrive(id) {
+    if (!grid || S.role!=='host' || !grid.waiting.delete(id) || grid.waiting.size) return;
+    broadcast({type:'grid-go', seed:grid.seed});
+    grid.release();
+  }
+  function gridReady(seed) {
+    if (!grid || grid.seed!==seed) return;
+    if (S.role==='host') arrive(S.myId);
+    else broadcast({type:'grid-ready',seed});
+    return grid.promise;
   }
 
   function handleMessage(senderId, msg) {
@@ -274,7 +296,13 @@
       return;
     }
 
-    if (msg.type === 'start') {
+    if (grid && msg.seed===grid.seed) {
+      if (msg.type==='grid-ready') { arrive(senderId); return; }
+      if (msg.type==='grid-go' && S.role==='guest') { grid.release(); return; }
+    }
+    if (msg.type === 'start' && S.role==='guest') {
+      if (Number.isInteger(msg.seed)) createGrid(msg.seed,msg.players);
+      else grid=null;
       S.stageIdx = Number(msg.stageIdx) || 0;
       S.laps = Number(msg.laps) || 2;
       S.fillBots = !!msg.fillBots;
@@ -288,6 +316,7 @@
       emit();
       if (S.callbacks.onStartRace) {
         S.callbacks.onStartRace({
+          seed: msg.seed,
           stageIdx: S.stageIdx,
           laps: S.laps,
           fillBots: S.fillBots,
@@ -326,6 +355,7 @@
       S.players.delete(pid);
       S.remoteStates.delete(pid);
       S.conns.delete(pid);
+      arrive(pid);
       if (gone) toast(`${gone.name} left the lobby.`);
       if (S.role === 'host') syncRoster();
       emit();
@@ -375,6 +405,7 @@
         const gone = S.players.get(cid);
         S.conns.delete(cid);
         S.players.delete(cid);
+        arrive(cid);
         S.remoteStates.delete(cid);
         if (gone) toast(`${gone.name} disconnected.`);
         syncRoster();
@@ -443,6 +474,7 @@
       conn.on('close', () => {
         if (S.status !== 'idle') {
           const wasRacing = S.inRace;
+          grid?.release(); grid=null;
           S.status = 'error';
           S.errorMsg = 'Host closed the lobby.';
           S.inRace = false;
@@ -523,8 +555,10 @@
     S.remoteStates.clear();
     S.inRace = true;
     S.status = 'racing';
+    const seed=Math.floor(Math.random()*4294967296);
+    createGrid(seed,players);
     const payload = {
-      type: 'start',
+      type: 'start', seed,
       stageIdx: S.stageIdx,
       laps: S.laps,
       fillBots: S.fillBots,
@@ -534,6 +568,7 @@
     emit();
     if (S.callbacks.onStartRace) {
       S.callbacks.onStartRace({
+        seed,
         stageIdx: S.stageIdx,
         laps: S.laps,
         fillBots: S.fillBots,
@@ -602,6 +637,7 @@
     setFillBots,
     toggleReady,
     startMatch,
+    gridReady,
     endMatch,
     sendRaceState,
     getRemoteState,

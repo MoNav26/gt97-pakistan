@@ -29,7 +29,7 @@
   const OUTFIT_HEXES = [0xe8e0cf, 0xd3c4a8, 0x4b5c49, 0x3b4d63, 0x6e3230, 0x7a593f, 0x4f4e4a, 0x8f7e5e, 0x2f5a57];
 
   const TEMPLATES = new Map(); // key -> { def, scene }
-  let loadingStarted = false;
+  let loading;
   let readyCount = 0;
 
   // Pool of live scene actors: array of { key, group, bones, def, active, usedFrame }
@@ -191,21 +191,18 @@
   }
 
   function ensureLoading() {
-    if (loadingStarted || !window.THREE || !window.THREE.GLTFLoader) return;
-    loadingStarted = true;
+    if (loading || !window.THREE?.GLTFLoader) return loading;
     const loader = new window.THREE.GLTFLoader();
-    for (const def of DEFS) {
-      loader.load(
-        BASE + def.file + '?v=29',
-        gltf => {
-          const norm = normalizeModel(gltf.scene, def);
-          TEMPLATES.set(def.key, { def, scene: norm });
-          readyCount++;
-        },
-        undefined,
-        err => console.warn('[NFSPeopleModels] failed:', def.file, err)
-      );
-    }
+    loading = Promise.all(DEFS.map(async def => {
+      try {
+        const gltf = await loader.loadAsync(BASE + def.file + '?v=29');
+        TEMPLATES.set(def.key, { def, scene: normalizeModel(gltf.scene, def) });
+        readyCount++;
+      } catch (err) {
+        console.warn('[NFSPeopleModels] failed:', def.file, err);
+      }
+    }));
+    return loading;
   }
 
   function ensurePool(scene) {
@@ -352,6 +349,7 @@
   }
 
   window.NFSPeopleModels = {
+    preload: ensureLoading,
     beginFrame,
     place,
     endFrame,
