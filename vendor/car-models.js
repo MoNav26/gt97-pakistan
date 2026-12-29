@@ -1626,12 +1626,59 @@
     return tag;
   }
 
+  // Mint a separate race material only when transmission would force a second
+  // whole-scene render. Thin indicator and window covers keep their original
+  // tint, alpha, maps and normal response. Garage materials remain untouched.
+  function raceLenses(body) {
+    const swapped = new Map();
+    function adapt(m) {
+      if(!m || !(m.transmission>0)) return m;
+      if(!swapped.has(m)) {
+        const thin=m.clone();
+        thin.transmission=0;
+        thin.thickness=0;
+        thin.transparent=true;
+        thin.opacity=Math.min(.50,Math.max(.25,m.opacity));
+        thin.depthWrite=false;
+        thin.forceSinglePass=true;
+        delete thin.userData._nfsShared;
+        swapped.set(m,thin);
+      }
+      return swapped.get(m);
+    }
+    body.traverse(m=>{
+      if(!m.isMesh) return;
+      m.material=Array.isArray(m.material) ? m.material.map(adapt) : adapt(m.material);
+    });
+    return swapped;
+  }
+
+  // Some imports have hundreds of distinct but identical caliper materials.
+  // Compare complete render properties and shared texture identities, keeping
+  // any lens and customized shader state isolated.
+  function materialKey(m) {
+    if(!m.isMeshStandardMaterial || m.onBeforeCompile!==window.THREE.Material.prototype.onBeforeCompile ||
+      m.emissive.getHex()!==0) return m.uuid;
+    const props={};
+    for(const key of Object.keys(m)) {
+      if(key==='uuid'||key==='userData'||key==='_listeners'||key==='version')continue;
+      const a=m[key];
+      if(a==null || typeof a!=='object')props[key]=a;
+      else if(a.isTexture)props[key]=a.uuid;
+      else if(a.toArray)props[key]=a.toArray();
+      else if(key==='defines' || key==='iridescenceThicknessRange')props[key]=a;
+      else return m.uuid;
+    }
+    return JSON.stringify(props);
+  }
+
   // Batch only opaque, rigid pieces sharing the exact same material. Preserve
   // the original indexed topology and leave each steering/spin pivot independent.
   function batchRaceCar(body, wheels) {
     const T=window.THREE;
     body.updateMatrixWorld(true);
     const groups=new Map([body,...wheels].map(node=>[node,new Map()]));
+    const keysByMaterial=new Map();
     body.traverseVisible(mesh=>{
       const g=mesh.geometry, m=mesh.material;
       if (!mesh.isMesh || mesh.children.length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
@@ -1642,7 +1689,8 @@
       if (!base) return;
       const keys=Object.keys(g.attributes).sort();
       if (keys.some(k=>!['position','normal','uv','uv1','uv2','color'].includes(k))) return;
-      const key=m.uuid+'|'+keys.map(k=>k+g.attributes[k].itemSize).join(',');
+      if(!keysByMaterial.has(m))keysByMaterial.set(m,materialKey(m));
+      const key=keysByMaterial.get(m)+'|'+keys.map(k=>k+g.attributes[k].itemSize).join(',');
       const buckets=groups.get(base);
       if(!buckets.has(key)) buckets.set(key,[]);
       buckets.get(key).push(mesh);
@@ -2221,7 +2269,12 @@
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
     }
 
-    if (opts.detail==='race') batchRaceCar(inner,wheels);
+    if (opts.detail==='race') {
+      const lenses=raceLenses(inner);
+      brakeMats=brakeMats.map(m=>lenses.get(m)||m);
+      headMats=headMats.map(m=>lenses.get(m)||m);
+      batchRaceCar(inner,wheels);
+    }
 
     // Optional soft ground shadow in race mode
     if (opts.detail === 'race' && shMats) {

@@ -13408,7 +13408,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=76"></script>
 <script src="./vendor/three-shaders.js?v=76"></script>
 <script src="./vendor/three-postfx.js?v=76"></script>
-<script src="./vendor/car-models.js?v=76.1"></script>
+<script src="./vendor/car-models.js?v=76.3"></script>
 <script src="./vendor/three-showroom.js?v=76"></script>
 <script src="./vendor/tracks/karachi.js?v=76"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -13433,8 +13433,8 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=76"></script>
-<script src="./vendor/three-race.js?v=76.2"></script>
-<script src="./vendor/race-loading.js?v=76.2"></script>
+<script src="./vendor/three-race.js?v=76.3"></script>
+<script src="./vendor/race-loading.js?v=76.3"></script>
   <script>
 
 /* ============================================================
@@ -14277,6 +14277,14 @@ window.NFS_CAR_PHOTOS = {};
           showRaceUI();
           $('countdown').textContent = '3';
           setTimeout(() => { if (race === grid) $('raceHint').textContent = ''; }, 7000);
+        },
+        () => {
+          showRaceUI();
+          updateHudValues();
+          $('countdown').textContent = '3';
+          const now=performance.now();
+          drawHudGauge(now);
+          drawMinimap(now);
         });
     }
     $('wrongWay').classList.remove('show');

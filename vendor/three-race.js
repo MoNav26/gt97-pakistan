@@ -216,6 +216,10 @@
       S.tyreFX = null;
     }
     rmAndDispose(S.playerHeadGlow);
+    if(S.fieldShadow){
+      rmAndDispose(S.fieldShadow);
+      S.fieldShadow=null;
+    }
     S.beamLight?.dispose?.();
     S.beamLight = null;
     rmAndDispose(S.grassMesh);
@@ -1169,7 +1173,7 @@
   // Rolling frame-time average with hysteresis; never changes faster than every 2.5s.
   function perfFrame(nowMs) {
     const last = PERF.lastT; PERF.lastT = nowMs;
-    if (!last) return;
+    if (!last) { PERF.lastChange = nowMs; return; }
     const d = nowMs - last;
     if (d > 250 || d <= 0) return; // tab switch / stall, ignore
     PERF.ft[PERF.fti] = d; PERF.fti = (PERF.fti + 1) % 60; if (PERF.ftn < 60) PERF.ftn++;
@@ -1181,8 +1185,16 @@
     if (avg > 24 && PERF.resScale > PERF.minScale + 0.001) {
       PERF.resScale = Math.max(PERF.minScale, PERF.resScale - 0.1); PERF.lastChange = nowMs; PERF.ftn = 0; PERF.fti = 0; PERF.floorStrikes = 0;
     } else if (avg > 24) {
-      if (++PERF.floorStrikes >= 3 && PERF.tier !== 'low') { applyTier(PERF.tier === 'high' ? 'med' : 'low'); PERF.lastChange = nowMs; PERF.ftn = 0; PERF.fti = 0; PERF.floorStrikes = 0; }
-    } else if (avg < 16.2 && PERF.resScale < 1) {
+      // Changing the shadow pipeline recompiles materials. Only do that during
+      // the next stage preparation, never while driving or on the grid.
+      if (++PERF.floorStrikes >= 3 && PERF.tier !== 'low') {
+        PERF.nextTier = PERF.tier === 'high' ? 'med' : 'low';
+      }
+    } else {
+      PERF.nextTier = null;
+      PERF.floorStrikes = 0;
+    }
+    if (avg < 16.2 && PERF.resScale < 1) {
       PERF.resScale = Math.min(1, PERF.resScale + 0.05); PERF.lastChange = nowMs; PERF.ftn = 0; PERF.fti = 0;
     }
   }
@@ -1934,7 +1946,12 @@
 
   function prepare(stage) {
     if (!ensureInit()) throw new Error(_lastError || 'WebGL unavailable');
-    PERF.lastT = 0;
+    if (PERF.nextTier && (window.NFSPlatform?.get('quality') || 'auto') === 'auto') {
+      applyTier(PERF.nextTier);
+      PERF.resScale = 1;
+    }
+    PERF.nextTier = null;
+    PERF.lastT = PERF.fti = PERF.ftn = PERF.floorStrikes = PERF.evalCount = 0;
     S.rig = null;
     try { applyStage(stage); }
     catch (error) { S.stageKey=''; throw error; }
@@ -2700,6 +2717,63 @@
     }
   }
 
+  // One depth silhouette per distant racer. The detailed GLBs still draw in
+  // the main pass, while bolts, interiors and wheel spokes no longer submit
+  // hundreds of separate shadow draws. Keep full shadows on nearby High cars.
+  const shadowParts = new WeakMap();
+  function updateFieldShadows(race) {
+    const T=window.THREE;
+    if(!S.fieldShadow) {
+      const profile=[[-.49,.13],[-.49,.47],[-.30,.57],[-.16,.92],
+        [.10,.92],[.28,.56],[.49,.45],[.49,.13]];
+      const coords=[],indices=[];
+      for(const side of [-1,1]) for(const [z,y] of profile)
+        coords.push(side*(y>.8?.37:.46),y,z);
+      const n=profile.length;
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n;
+        indices.push(i,j,i+n,i+n,j,j+n);
+        if(i>0 && i<n-1)indices.push(0,i+1,i,n,n+i,n+i+1);
+      }
+      const hull=new T.BufferGeometry();
+      hull.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+      hull.setIndex(indices);
+      const mat=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide});
+      const batch=S.fieldShadow=new T.InstancedMesh(hull,mat,16);
+      batch.name='Grid shadow silhouettes';
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      batch.frustumCulled=false;
+      batch.castShadow=true;
+      batch.userData.transform=new T.Object3D();
+      S.scene.add(batch);
+    }
+    const batch=S.fieldShadow, t=batch.userData.transform;
+    batch.count=0;
+    for(let i=0;i<race.rivals.length;i++) {
+      const r=race.rivals[i], car=S.rivalPool[i]?.mesh;
+      if(!car?.visible || r.ghost)continue;
+      const dist=car.position.length();
+      const detailed=PERF.tier==='high' && dist<12;
+      let parts=shadowParts.get(car);
+      if(!parts) {
+        parts=[];
+        car.traverse(m=>{if(m.isMesh && m.castShadow) parts.push(m);});
+        shadowParts.set(car,parts);
+      }
+      if(parts.length && parts[0].castShadow!==detailed)
+        for(const part of parts)part.castShadow=detailed;
+      if(detailed || dist>48 || PERF.tier==='low' || batch.count>=16)continue;
+      const [len,width,height]=r.car.dims || [4,1.68,1.43];
+      t.position.copy(car.position);
+      t.quaternion.copy(car.quaternion);
+      t.scale.set(width,height,len);
+      t.updateMatrix();
+      batch.setMatrixAt(batch.count++,t.matrix);
+    }
+    batch.visible=batch.count>0;
+    if(batch.visible)batch.instanceMatrix.needsUpdate=true;
+  }
+
   function updateHeadlamps(p,lamps,x,grade,pct) {
     const light=S.beamLight, patch=S.playerHeadGlow;
     const active=lamps>.025 && !(p.wreckTimer>0);
@@ -2952,6 +3026,7 @@
 
   function render(race, camMode, braking, now, segLen, dt, paused, warmField = false) {
     if (!race || !ensureInit()) return false;
+    const warming = warmField && race.loading;
     if (document.hidden) { PERF.lastT = 0; return true; } // pause rendering while tab hidden
     if (window.NFSPlatform && typeof window.NFSPlatform.get === 'function') {
       const q = window.NFSPlatform.get('quality');
@@ -2959,6 +3034,7 @@
       if (q === 'low' || q === 'med' || q === 'high') {
         if (PERF.tier !== q) applyTier(q);
         PERF.resScale = 1;
+        PERF.nextTier = null;
         PERF.manual = true;
       } else {
         if (PERF.manual) {
@@ -3209,7 +3285,7 @@
       for (const obj of S.visibleProps) obj.visible = false;
       S.visibleProps.length = 0;
 
-      const aheadLim = Math.min(LOOK_AHEAD, PERF.tier==='low' ? 64 : PERF.tier==='med' ? 89 : 115);
+      const aheadLim = warming ? LOOK_AHEAD - 1 : Math.min(LOOK_AHEAD, PERF.tier==='low' ? 64 : PERF.tier==='med' ? 89 : 115);
       const behindStart = camMode === 'hood' ? 0 : -4;
       for (let k = behindStart; k <= aheadLim; k++) {
         const ws = ((baseIdx + k) % track.N + track.N) % track.N;
@@ -3218,7 +3294,7 @@
         if (track.segments[ws].junctionGap) continue;
         // The generous radius covers both sidewalks, tall lights and overhead
         // signs. Keep the contact zone and nearby shadow casters on tight turns.
-        if(k>22) {
+        if(!warming && k>22) {
           S.tmpSphere.center.set(xs[pi],ys[pi]+7,zs[pi]);
           S.tmpSphere.radius=33;
           if(!S.frustum.intersectsSphere(S.tmpSphere)) continue;
@@ -3553,6 +3629,11 @@
       }
     }
 
+    updateFieldShadows(race);
+
+    // During the hidden draw submit one representative of each traffic
+    // type. This covers bikes and carts that enter from outside the frustum.
+    const warmKinds = warming ? new Set() : null;
     // Traffic keyed stably by carLike.id (ZERO mid-race mesh rebuild thrashing!)
     for (let i = 0; i < track.traffic.length; i++) {
       const t = track.traffic[i];
@@ -3561,10 +3642,17 @@
       const fBuf = LOOK_BEHIND + dSeg + basePct;
       const inRange = fBuf >= 1 && fBuf <= TOTAL_SEGS - 1;
       let mesh = S.trafficMap.get(id);
-      if (!inRange) { if (mesh) mesh.visible = false; continue; }
+      const sample = warming && !warmKinds.has(t.kind);
+      if (sample) warmKinds.add(t.kind);
+      if (!inRange && !sample) { if (mesh) mesh.visible = false; continue; }
       if (!mesh) {
         mesh = buildLocalTraffic(t);
         S.scene.add(mesh); S.trafficMap.set(id, mesh);
+      }
+      if (!inRange) {
+        mesh.position.set(0,0,12);
+        mesh.visible=true;
+        continue;
       }
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
       const pf = fBuf - pi;
@@ -4161,14 +4249,25 @@
     window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);
     // Adjacent cars can start just outside a portrait camera. Submit their
     // buffers and materials behind the loader before the field pulls away.
-    const uncull = warmField && race.loading ? [] : null;
-    if (uncull) {
-      for (const {mesh} of S.rivalPool) mesh.traverseVisible(part => {
+    const uncull = warming ? [] : null;
+    if (warming) {
+      // Reuse the real batches so the linked shaders remain resident. The
+      // remaining loader frames restore ordinary visibility before reveal.
+      S.chevronPool[0].visible = true;
+      for (const fx of [S.tyreFX.wakes, S.tyreFX.marks]) {
+        fx.mesh.geometry.setDrawRange(0,6);
+        fx.mesh.visible=true;
+      }
+      const submit = root => root.traverseVisible(part => {
         if (part.isMesh && part.frustumCulled) {
           uncull.push(part);
           part.frustumCulled = false;
         }
       });
+      for (const {mesh} of S.rivalPool) submit(mesh);
+      for (const mesh of S.trafficMap.values()) submit(mesh);
+      for (const obj of S.visibleProps) submit(obj);
+      submit(S.chevronPool[0]);
     }
     try {
       if (S.postFx) {

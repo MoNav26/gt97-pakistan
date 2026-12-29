@@ -24,7 +24,7 @@
   }
   function hide() { screen.hidden = true; }
 
-  async function start(race, ids, active, render, reveal) {
+  async function start(race, ids, active, render, reveal, primeHud) {
     const {stage,seed} = race;
     screen.hidden = false;
     el('loadCity').textContent = stage.city;
@@ -88,7 +88,17 @@
       target=100;
       status('Grid ready');
       while (active() && value<100) await frame();
-      await new Promise(resolve=>setTimeout(resolve,160));
+      if (!active()) return;
+      // Give the browser actual composite frames for the HUD, mirror and
+      // touch layers before the first timed frame. Keep the grid frozen.
+      const holdUntil=performance.now()+160;
+      primeHud?.();
+      for(let i=0;i<5;i++) {
+        await frame();
+        if (!active()) return;
+      }
+      const remaining=holdUntil-performance.now();
+      if (remaining>0) await new Promise(resolve=>setTimeout(resolve,remaining));
       if (!active()) return;
       hide();
       reveal();

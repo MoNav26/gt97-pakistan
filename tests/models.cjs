@@ -73,6 +73,15 @@ async function run() {
     assert.equal(triangleCount(gridModel),triangleCount(model),id+' batching lost triangles');
     assert.ok(Math.abs(bounds.min.y)<.001 && Math.abs(bounds.min.x+bounds.max.x)<.001,id+' grid bounds');
     verifyWheels(id,gridModel,grid.userData.wheels,scene);
+    let batches=0;
+    gridModel.traverseVisible(part=>{
+      if(!part.isMesh)return;
+      batches++;
+      for(const m of [part.material].flat())
+        assert.ok(!m.transmission,id+' race lens scheduled a second scene render');
+    });
+    if(id==='lancer03' || id==='e30')
+      assert.ok(batches<100,id+' lost rigid material batching');
     const box=new THREE.Box3().setFromObject(model,true);
     const size=box.getSize(new THREE.Vector3());
     assert.ok(car.userData.isExternalGLB,id);
