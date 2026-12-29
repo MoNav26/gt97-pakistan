@@ -862,17 +862,46 @@
     }
 
     if (kind === 'gazebo') {
-      const woodMat = lamb(THREE, 0x7c4f2b);
-      addCyl(THREE, g, 3.2, 3.5, 0.55, 8, lamb(THREE, 0xbfa074), 0, 0.275, 0);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        addCyl(THREE, g, 0.1, 0.12, 3.0, 6, woodMat, Math.cos(a) * 2.5, 1.95, Math.sin(a) * 2.5);
+      // Hanna Lake shelters. A shallow, ribbed tin roof shades the six posts,
+      // an open entry, opposing benches and the raised sandstone footing.
+      const timber=lamb(THREE,0x634634), sandstone=lamb(THREE,0xb09574);
+      const finish=Math.abs(seed)%3;
+      const tin=cachedMat(THREE,'lakeTin'+finish,()=>{
+        const cv=makeCanvas(256,256), c=cv.getContext('2d'), random=makeRng(5935);
+        c.fillStyle=['#567271','#70493c','#61705b'][finish];c.fillRect(0,0,256,256);
+        for(let k=0;k<16;k++){
+          c.fillStyle='#2017096b';c.fillRect(k*16,0,3,256);
+          c.fillStyle='#fee7c34b';c.fillRect(k*16+3,0,3,256);
+          for(let j=0;j<4;j++){
+            c.fillStyle='#30251e';c.fillRect(k*16+3,j*64+15,2,2);
+          }
+        }
+        for(let i=0;i<860;i++){
+          c.fillStyle=i%3===0?'#361a1352':'#fce2b631';
+          c.fillRect(256*random(),random()*256,1+random()*2,1+random()*12);
+        }
+        c.fillStyle='#2e231e6f';c.fillRect(0,244,256,12);
+        return new THREE.MeshStandardMaterial({map:ownTex(THREE,cv,3,1),roughness:.61,metalness:.2,flatShading:true});
+      });
+      addCyl(THREE,g,3.21,3.34,.46,12,sandstone,0,.21,0);
+      addCyl(THREE,g,3.16,3.19,.12,12,timber,0,.49,0);
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3, x=2.52*Math.sin(a), z=2.52*Math.cos(a);
+        addBox(THREE,g,.17,2.68,.17,timber,x,1.84,z,0,a);
+        addBox(THREE,g,.31,.43,.31,sandstone,x,.68,z,0,a);
+        const b=a+Math.PI/6;
+        const span=(radius,y,w,h,d)=>addBox(THREE,g,w,h,d,timber,radius*Math.sin(b),y,radius*Math.cos(b),0,b);
+        span(2.18,3.09,2.63,.22,.18);
+        if(j%3!==1) {
+          span(2.18,1.42,2.54,.12,.14);
+          span(1.99,1.02,2.31,.13,.51);
+          span(1.99,.76,1.78,.52,.16);
+        }
       }
-      addCyl(THREE, g, 2.58, 2.58, 0.25, 6, woodMat, 0, 1.15, 0);
-      const roof = new THREE.Mesh(cachedGeo(THREE, 'gzRoof', function () { return new THREE.ConeGeometry(3.6, 1.9, 6); }), std(THREE, 0x1e8390, 0.45, 0.08));
-      roof.position.y = 4.3;
-      g.add(roof);
-      markNight(addSphere(THREE, g, 0.22, 6, 6, basic(THREE, 0xffd27a), 0, 3.15, 0));
+      addCyl(THREE,g,3.16,3.16,.16,6,timber,0,3.21,0);
+      addCyl(THREE,g,.19,3.25,1.35,6,tin,0,3.95,0);
+      addCyl(THREE,g,.06,.26,.49,6,timber,0,4.76,0);
+      markNight(addSphere(THREE,g,.15,6,6,basic(THREE,0xffd27a),0,2.98,0));
       return g;
     }
 

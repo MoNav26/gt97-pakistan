@@ -440,16 +440,96 @@
   }
 
   /* ------------------------------------------------------------ engine layer */
-  function startEngine() {
+  // A four-stroke pressure pulse has a steep attack and a long exhaust tail.
+  // Independent exhaust and intake resonances are driven by the same crank.
+  function exhaustWave(rough) {
+    var real=new Float32Array(25), imag=new Float32Array(25);
+    for(var i=1;i<25;i++) {
+      var mag=Math.exp(-i*(rough ? .085:.18))*(1+.34*Math.cos(i*1.86))/(1+i*.23);
+      var phase=.4+Math.atan(i*.55)+.35*Math.sin(i*2.37);
+      real[i]=mag*Math.cos(phase);imag[i]=mag*Math.sin(phase);
+    }
+    return ctx.createPeriodicWave(real,imag);
+  }
+  function makeField(r,out) {
+    const wave=exhaustWave(false);
+    const field={cars:[],echo:[],mix:r.n(mkGain(1))};
+    field.mix.connect(out);
+    // A bounded pool follows the closest sources. No node churn on passes.
+    for(let i=0;i<(lowTier?2:4);i++){
+      const osc=r.osc('sine',55), filter=r.n(mkFilter('lowpass',580,.55));
+      osc.setPeriodicWave(wave);osc.start();
+      const gain=r.n(mkGain(0)),pan=mkPan(0);
+      osc.connect(filter);filter.connect(gain);
+      if(pan){r.n(pan);gain.connect(pan);pan.connect(field.mix);}else gain.connect(field.mix);
+      field.cars.push({osc,filter,gain,pan,id:null});
+    }
+    for(const side of [-1,1]){
+      const delay=r.n(ctx.createDelay(.25)), tone=r.n(mkFilter('lowpass',1850,.4));
+      delay.delayTime.value=.068;
+      const level=r.n(mkGain(0)),pan=mkPan(.84*side),tail=r.n(mkGain(.23));
+      field.mix.connect(delay);delay.connect(tone);tone.connect(level);
+      tone.connect(tail);tail.connect(delay);
+      if(pan){r.n(pan);level.connect(pan);pan.connect(out);}else level.connect(out);
+      field.echo.push({side,level,delay});
+    }
+    return field;
+  }
+  function passField(list) {
+    const field=eng?.field;
+    if(!field)return;
+    for(const v of list)v.dist=Math.hypot(v.dx,v.dz);
+    list.sort((a,b)=>a.dist-b.dist);
+    const nearest=list.slice(0,field.cars.length);
+    for(const voice of field.cars) {
+      if(!nearest.some(c=>voice.id===c.id))voice.id=null;
+    }
+    for(const v of nearest){
+      const voice=field.cars.find(s=>s.id===v.id)||field.cars.find(s=>s.id===null);
+      if (!voice)continue;
+      voice.id=v.id;
+      const distance=Math.max(1,v.dist);
+      const radial=clamp(v.closing*v.dz/distance,-70,70);
+      const doppler=343/(343-radial);
+      const bike=v.kind==='motorbike',heavy=/truck|bus|van/.test(v.kind);
+      const blocked=nearest.some(c=>c!==v && c.dist<distance-2 && c.dz*v.dz>0 &&
+        Math.abs(c.dx*v.dz-c.dz*v.dx)/distance<.95);
+      const rate=Math.abs(v.speed||0);
+      const fire=(bike?66:heavy?32:42)+Math.min(150,rate*(heavy ? .65:1.25));
+      const level=(heavy ? .245:.19)*Math.min(1,4/(distance+1))*(blocked ? .45:1);
+      setT(voice.osc.frequency,fire*doppler,.049);
+      setT(voice.gain.gain,level,.06);
+      setT(voice.filter.frequency,blocked?355:Math.max(510,2020-distance*49),.05);
+      if(voice.pan)setT(voice.pan.pan,clamp(v.dx/Math.hypot(v.dx,v.dz*.47,1.6),-.96,.96),.043);
+    }
+    for(const voice of field.cars)if(voice.id===null)setT(voice.gain.gain,0,.095);
+  }
+
+
+  function startEngine(description) {
     if (!ready || eng) return;
     var r = new Rig(), E = { rig: r };
     var out = r.n(mkGain(0.0)); out.connect(buses.sfx); E.out = out;
-    var lp = r.n(mkFilter('lowpass', 900, 0.8)); lp.connect(out); E.lp = lp;
-    var hs = lowTier ? [[1, 'sawtooth', 0.35], [0.5, 'triangle', 0.4]] : [[1, 'sawtooth', 0.3], [2, 'square', 0.1], [3, 'sawtooth', 0.06], [0.5, 'triangle', 0.4]];
-    E.osc = [];
-    hs.forEach(function (h) {
-      var o = r.osc(h[1], 60), g = r.n(mkGain(h[2])); o.connect(g); g.connect(lp); o.start(0); E.osc.push({ o: o, m: h[0] });
-    });
+    E.field=makeField(r,out);
+    const cylinder=String(description||'').match(/(?:I|V|flat[ -]?)([3468])/i);
+    E.order=(cylinder?Number(cylinder[1]):4)/2;
+    E.diesel=/diesel/i.test(description);
+    E.turbo=/turbo/i.test(description);
+    var lp=r.n(mkFilter('lowpass',620,.65));lp.connect(E.field.mix); E.lp=lp;
+    const manifold=r.n(mkFilter('peaking',360,.85));manifold.gain.value=4.8;
+    manifold.connect(lp);
+    E.osc=[];
+    for(const [mul,amount,ragged] of [[1,.64,true],[.5,.23,false],[1.006,.19,false]]){
+      const o=r.osc('sine',mul*32),g=r.n(mkGain(amount));
+      o.setPeriodicWave(exhaustWave(ragged));
+      o.connect(g);g.connect(manifold);o.start();
+      E.osc.push({o,m:mul});
+      r.lfo(7.1+mul*1.33,5.4,o.detune);
+    }
+    const flutter=r.n(mkFilter('lowpass',27,.5)),flutterDepth=r.n(mkGain(146));
+    r.noise(true).connect(flutter);flutter.connect(flutterDepth);
+    for(const partial of E.osc)flutterDepth.connect(partial.o.detune);
+    lastGear=0;lastThr=0;traffic={};
     // turbo whistle
     var tb = r.osc('sine', 2500), tg = r.n(mkGain(0)); tb.connect(tg); tg.connect(out); tb.start(0); E.tb = tb; E.tg = tg;
     // intake noise
@@ -457,7 +537,7 @@
     ns.connect(nf); nf.connect(ng); ng.connect(out); E.nf = nf; E.ng = ng;
     eng = E;
     if (!road) road = buildRoad();
-    setT(out.gain, 0.5, 0.3);
+    setT(out.gain, 0.24, 0.3);
     startTimers();
   }
   function stopEngine(immediate) {
@@ -475,7 +555,7 @@
     if (!running() || !s) return;
     var spd = clamp(num(s.speed, 0) / 200, 0, 1.4);
     var thr = clamp(num(s.throttle, 0), 0, 1), load = clamp(num(s.load, thr), 0, 1);
-    var rpm = num(s.rpm, 1000); if (rpm <= 1.5) rpm = 900 + rpm * 7100;
+    var rpm = num(s.rpm, 1000); if (rpm <= 1.5) rpm = 820 + clamp((rpm-.18)/.82,0,1)*(eng?.diesel ? 3450 : 6100) + thr*410;
     rpm = clamp(rpm, 500, 10000);
     var gear = num(s.gear, 0), surface = s.surface || 'road';
     var weatherWet = (s.weather === 'rain' || s.weather === 'storm') ? 0.8 : 0;
@@ -484,15 +564,22 @@
     var isDirt = surface === 'gravel' || surface === 'grass' || surface === 'dirt';
 
     if (eng) {
-      var f = rpm / 60 * 2;
+      var f=rpm/60*eng.order;
+      for(const wall of eng.field.echo) {
+        const side=wall.side;
+        const amount=s.tunnel ? 1 : (s.walls?.[side<0?0:1]??.23);
+        const width=(s.tunnel ? 8.8 : 14.5)-side*6.84*clamp(s.lateral||0,-1,1);
+        setT(wall.delay.delayTime,2*width/343,.19);
+        setT(wall.level.gain,Math.min(.42,amount*2.85/width),.16);
+      }
       for (var i = 0; i < eng.osc.length; i++) setT(eng.osc[i].o.frequency, f * eng.osc[i].m, 0.04);
-      setT(eng.lp.frequency, 500 + load * 2200 + rpm * 0.1 + (s.nitro ? 800 : 0), 0.06);
-      setT(eng.out.gain, 0.3 + load * 0.25 + (rpm / 10000) * 0.15 + (s.nitro ? 0.08 : 0), 0.08);
+      setT(eng.lp.frequency, 270 + load * 530 + rpm * .107 + (s.nitro ? 800 : 0), 0.06);
+      setT(eng.out.gain, 0.23 + load * .24 + (rpm / 10000) * .16 + (s.nitro ? 0.08 : 0), 0.08);
       var boost = s.nitro ? 1 : (s.boost !== undefined ? clamp(num(s.boost, 0), 0, 1) : (thr > 0.6 ? clamp((rpm - 3000) / 5000, 0, 1) : 0));
       setT(eng.tb.frequency, 1800 + boost * 3800, 0.1);
-      setT(eng.tg.gain, boost * Math.max(thr, s.nitro ? 1 : 0) * (lowTier ? 0.015 : 0.03), 0.12);
+      setT(eng.tg.gain, boost * (eng.turbo || s.nitro ? .011 : 0), 0.12);
       setT(eng.nf.frequency, 400 + spd * 600 + thr * 500 + (s.nitro ? 500 : 0), 0.1);
-      setT(eng.ng.gain, 0.02 + thr * 0.06 + (s.nitro ? 0.05 : 0), 0.1);
+      setT(eng.ng.gain, 0.038 + thr * .155 + (s.nitro ? 0.05 : 0), 0.1);
       // gear change blip
       if (lastGear && gear !== lastGear && gear > 0) shiftBlip(gear > lastGear);
       // throttle lift at high rpm -> backfire / blow-off
@@ -501,7 +588,12 @@
     }
     if (road) {
       var onRoad = surface === 'road' || surface === 'wet';
-      setT(road.windG.gain, spd * spd * 0.22, 0.1);
+      setT(road.windG.gain, spd * spd * 0.30, 0.1);
+      if(!road.hiG && rainV>.035){
+        const r=road.rig,n=r.noise(false),filt=r.n(mkFilter('highpass',2350,.5));
+        road.hiG=r.n(mkGain(0));n.connect(filt);filt.connect(road.hiG);road.hiG.connect(road.out);
+      }
+      if(road.hiG)setT(road.hiG.gain,Math.min(1,spd*2.55)*rainV*.155,.065);
       setT(road.windF.frequency, 300 + spd * 1800, 0.1);
       setT(road.roadG.gain, (onRoad ? 0.1 : 0.05) * Math.min(1, spd * 2), 0.1);
       setT(road.roadF.frequency, 120 + spd * 380, 0.1);
@@ -513,7 +605,6 @@
         setT(road.grG.gain, isDirt ? 0.14 * Math.min(1, spd * 3) + skid * 0.1 : 0, 0.08);
         setT(road.cbG.gain, surface === 'curb' ? 0.35 * Math.min(1, spd * 3) : 0, 0.04);
         setT(road.cbO.frequency, 18 + spd * 45, 0.05);
-        setT(road.hiG.gain, (surface === 'wet' ? 1 : 0.6) * rainV * Math.min(1, spd * 2.2) * 0.12, 0.15);
       }
     }
   }
@@ -568,9 +659,9 @@
     os2.frequency.setValueAtTime(f1 * 0.5, t); os2.frequency.exponentialRampToValueAtTime(f2 * 0.5, t + dur);
     os.connect(lp); os2.connect(lp); lp.connect(g);
     lp.frequency.setValueAtTime(700 + sp * 600, t); lp.frequency.linearRampToValueAtTime(350, t + dur);
-    var vol = 0.12 * Math.min(1, 0.4 + sp), last = g, p = mkPan(-side);
+    var vol = 0.042 * Math.min(1, 0.4 + sp), last = g, p = mkPan(side);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    if (p) { g.connect(p); last = p; list.push(p); p.pan.setValueAtTime(clamp(-side * 0.9, -1, 1), t); p.pan.linearRampToValueAtTime(clamp(side * 0.9, -1, 1), t + dur); }
+    if (p) { g.connect(p); last = p; list.push(p); p.pan.setValueAtTime(clamp(side * 0.56, -1, 1), t); p.pan.linearRampToValueAtTime(clamp(side * 0.9, -1, 1), t + dur); }
     last.connect(buses.sfx);
     voices += 2;
     var fin = false;
@@ -581,6 +672,7 @@
   // list of {id, dx (lateral, +right), dz (+ahead of player), rel (relative speed 0..1)}
   function trafficUpdate(list) {
     if (!running() || !list) return;
+    passField(list);
     var seen = {};
     for (var i = 0; i < list.length; i++) {
       var c = list[i]; if (!c) continue;
@@ -688,14 +780,15 @@
   }
 
   /* ------------------------------------------------- high-level & event API */
-  function start(stageId) {
+  function start(stageId, description) {
     if (!ready) init();
     if (!ready) return false;
     resume();
     var c = norm(stageId) || city || 'karachi';
     setCity(c);
     startAmbience();
-    startEngine();
+    if (eng) stopEngine(true);
+    startEngine(description);
     // Play chiptune city theme unless base NFSAudio radio is already active
     var baseActive = false;
     try { baseActive = !!(global.NFSAudio && global.NFSAudio.getTrackerState && global.NFSAudio.getTrackerState().active); } catch (e) { /* */ }
@@ -718,7 +811,7 @@
     var v = clamp(num(intensity, 0.7), 0.05, 1);
     switch (name) {
       case 'crash': crash(v); break;
-      case 'nearMiss': passBy({ side: rnd(-1, 1), speed: clamp(0.4 + v * 0.9, 0.4, 1.4), kind: 'car' }); break;
+      case 'nearMiss': burst({dur:.15,vol:.16*v,type:'bandpass',f:1150,f2:360,q:.55,attack:.035}); break;
       case 'nitro':
         burst({ dur: 0.45, vol: 0.14 * v, type: 'bandpass', f: 600, f2: 2600, q: 0.9, attack: 0.02 });
         tone({ f: 220, f2: 680, dur: 0.4, type: 'sawtooth', vol: 0.07 * v, lp: 2400, attack: 0.02 });

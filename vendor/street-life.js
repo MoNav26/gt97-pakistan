@@ -211,7 +211,7 @@
     return {
       THREE, scene, group, M, keys,
       people: [], carts: [], dhabas: [], bikes: [], birds: [],
-      stage: '', length: 0, rainy: false,
+      stage: '', length: 0, rainy: false, visible: [],
       matrix: new THREE.Matrix4(),
       position: new THREE.Vector3(),
       scale: new THREE.Vector3(),
@@ -247,11 +247,11 @@
     m.setColorAt(i, s.color);
   }
 
-  function setCounts(s, ps, cs, ds, bs, brs, shs) {
+  function setCounts(s, ps, cs, ds, bs, brs, shs, umbrellas=0) {
     const M = s.M;
     M.tunic.count = M.chest.count = M.shawl.count = M.neck.count = ps;
     M.head.count = M.hair.count = M.headwear.count = ps;
-    M.umbrella.count = M.umbrellaPole.count = ps;
+    M.umbrella.count = M.umbrellaPole.count = umbrellas;
     M.leg.count = M.foot.count = M.arm.count = ps * 2;
 
     M.cartBase.count = M.cartTop.count = M.cartCanopy.count = cs;
@@ -487,6 +487,14 @@
         person.travel=person.curSpeed=person.walkSpeed=person.moving=0;
       }
     }
+    for (let i=0;i<people.length;i++) {
+      const e=people[i];
+      e.seed=i*31+Math.round(e.z*3+e.phase*17);
+      e.stride=e.height*(.70+.045*Math.sin(e.phase));
+      e.yawOff=e.counter ? -e.side*HALF_PI : (e.moving?e.walkDir:e.facing)<0 ? Math.PI : 0;
+      e.glance=0;
+    }
+    s.hornAge=2;
     s.seed=race.seed;
     s.lots=lots;
     s.people = people;
@@ -499,6 +507,25 @@
     s.rainy = rainy;
   }
 
+  // A horn is a world event even when sound output is muted. Preserve its
+  // origin so actors passed after the blast do not react to a moving source.
+  function horn() {
+    if (!S || !S.stage || S.hornAge<.56) return;
+    S.hornZ=S.playerZ;
+    S.hornAge=0;
+  }
+
+  function raiseUmbrella(s,e,yaw,hx,hy,hz) {
+    const slot=s.umbrellas++, M=s.M;
+    const len=e.height*.52;
+    const pitch=-.29+.04*Math.sin(e.walkPhase);
+    const roll=-.16;
+    posePivot(s,M.umbrellaPole,slot,hx,hy,hz,0,len*.46,0,yaw,1,len,1,pitch,roll);
+    s.tmpVec.set(0,len*.96-.30,0).applyQuaternion(s.quat);
+    pose(s,M.umbrella,slot,hx+s.tmpVec.x,hy+s.tmpVec.y,hz+s.tmpVec.z,yaw,.99,.57,.99,pitch,roll);
+    colour(s,M.umbrella,slot,e.umbrellaCol);
+  }
+
   function drawPerson(s, e, slot, race, now, dt, project, allowReal, seed) {
     const M = s.M;
     const player = race.player || {};
@@ -509,7 +536,7 @@
 
     // Speed-locked locomotion: real ground displacement drives gait phase directly
     // so feet never slide on the sidewalk and legs slow down naturally when turning.
-    const strideLen = Math.max(0.55, 0.84 * h); // full L+R cycle in metres
+    const strideLen = e.stride;
     let walkAmp = 0;
     if (e.moving && e.walkSpeed > 0) {
       if (e.pauseT > 0) {
@@ -523,15 +550,15 @@
         }
         // Smooth ease-in/out over final 1.4m before turning around
         const ease = clamp(rem / 1.4, 0.18, 1);
-        const targetV = e.pauseT > 0 ? 0 : e.walkDir * e.walkSpeed * ease;
+        const targetV = e.pauseT > 0 ? 0 : e.walkDir * e.walkSpeed * ease * (1-.64*e.react);
         e.curSpeed += (targetV - e.curSpeed) * clamp(dt * 5.2, 0.04, 0.35);
       }
       e.travel = clamp(e.travel + e.curSpeed * dt, -e.stroll, e.stroll);
       const absSpd = Math.abs(e.curSpeed);
-      if (absSpd > 0.02) {
-        e.walkPhase = (e.walkPhase + dt * (TWO_PI * absSpd / strideLen)) % TWO_PI;
+      walkAmp = clamp(absSpd / Math.max(.6,e.walkSpeed),0,1);
+      if (absSpd>.02) {
+        e.walkPhase = (e.walkPhase+dt*TWO_PI*absSpd/(strideLen*Math.max(.35,walkAmp)))%TWO_PI;
       }
-      walkAmp = clamp(absSpd / Math.max(0.6, e.walkSpeed), 0, 1);
     } else {
       e.curSpeed = 0;
       walkAmp = 0;
@@ -539,14 +566,34 @@
 
     const z = wrap(e.z + (e.travel || 0), s.length);
 
-    const close = Math.abs(relative(z, Number(player.z) || 0, s.length));
-    const lateral = Math.abs((e.x - (Number(player.x) || 0)) * ROAD_HALF_M);
-    const speed = Number(player.speed) || 0;
-    const startled = (!e.seated && speed > 40 && close < 18 && lateral < 12) ? (1 - close / 18) : 0;
-    e.react += (startled - e.react) * clamp(dt * 8, 0.06, 0.25);
+    // The first glance precedes a shorter step and a small shift toward
+    // the building. Distances are measured from each oncoming car.
+    const close = relative(z,player.z,s.length);
+    let alert=0;
+    if (close<115) {
+      const lateral=Math.abs(e.x-player.x)*ROAD_HALF_M;
+      if (player.speed>36 && close>-7 && lateral<14) {
+        alert=clamp(1-Math.max(0,close-8)/(player.speed*.24),0,1)*clamp((15-lateral)*.13,0,1);
+      }
+      if (race.rivals && race.metres) for (const r of race.rivals) {
+        if (r.finished || r.eliminated || r.ghost || r.speed<43) continue;
+        const dz=relative(z,r.z*race.metres,s.length);
+        if (dz< -5 || dz>r.speed*.27) continue;
+        const dx=Math.abs(e.x-r.x*.9)*ROAD_HALF_M;
+        alert=Math.max(alert,clamp((14-dx)*.11,0,.8)*clamp(1-Math.max(0,dz-7)/(r.speed*.23),0,1));
+      }
+    }
+    if (s.hornAge<1.2) {
+      const dz=Math.abs(relative(z,s.hornZ,s.length));
+      const delay=.10+e.phase*.035+dz/340;
+      if (dz<46 && s.hornAge>delay && s.hornAge<delay+.75) alert=Math.max(alert,1-dz/76);
+    }
+    const direction=e.side*((e.moving?e.walkDir:e.facing)<0?-1:1);
+    e.glance += (direction*alert-e.glance)*(1-Math.exp(-dt*(alert?11:2.8)));
+    e.react += (alert-e.react)*(1-Math.exp(-dt*(alert?5.1:1.9)));
 
     const swayLat = walkAmp > 0.02 ? Math.sin(e.walkPhase * 0.5) * 0.008 * walkAmp : 0;
-    const targetX = e.side * clamp(Math.abs(e.x) + e.react * 0.055 + swayLat, CLAMP_MIN, CLAMP_MAX);
+    const targetX = e.side * clamp(Math.abs(e.x) + (e.moving ? e.react * 0.043 : 0) + swayLat, CLAMP_MIN, CLAMP_MAX);
     const p = project(z, targetX);
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return false;
 
@@ -558,7 +605,7 @@
     while (dYaw > Math.PI) dYaw -= TWO_PI;
     while (dYaw < -Math.PI) dYaw += TWO_PI;
     e.yawOff += dYaw * clamp(dt * 5.5, 0.04, 0.32);
-    const yaw = baseYaw + e.yawOff + Math.sin(e.walkPhase) * 0.032 * walkAmp + e.side * e.react * 0.32;
+    const yaw = baseYaw + e.yawOff + Math.sin(e.walkPhase)*.032*walkAmp + e.glance*(e.seated ? .06 : .19);
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
     const rightX = cosY, rightZ = -sinY;
 
@@ -579,25 +626,10 @@
       usedReal = window.NFSPeopleModels.place(e, p.x, p.y, p.z, yaw, gaitPhase, walkAmp, cycle, seed, cityId);
     }
     if (usedReal) {
-      // Hide boxy fallback body parts for this slot (keep umbrella rendered on top if rainy!)
-      hide(s, M.tunic, slot); hide(s, M.chest, slot); hide(s, M.shawl, slot);
-      hide(s, M.neck, slot); hide(s, M.head, slot); hide(s, M.hair, slot); hide(s, M.headwear, slot);
-      hide(s, M.leg, slot * 2); hide(s, M.leg, slot * 2 + 1);
-      hide(s, M.foot, slot * 2); hide(s, M.foot, slot * 2 + 1);
-      hide(s, M.arm, slot * 2); hide(s, M.arm, slot * 2 + 1);
-      if (e.umbrella) {
-        // Align umbrella pole directly with raised right hand (-X side, slightly forward +Z)
-        const up = h * 1.24;
-        const hx = p.x - rightX * 0.21 + sinY * 0.22;
-        const hz = p.z - rightZ * 0.21 + cosY * 0.22;
-        pose(s, M.umbrellaPole, slot, hx, p.y + up * 0.72, hz, yaw, 1, up * 0.54, 1, 0, 0);
-        colour(s, M.umbrellaPole, slot, 0x3b3530);
-        pose(s, M.umbrella, slot, hx + rightX * 0.11 - sinY * 0.08, p.y + up + 0.02, hz + rightZ * 0.11 - cosY * 0.08, yaw, 1.02, 1.0, 1.02, 0, 0);
-        colour(s, M.umbrella, slot, e.umbrellaCol || 0x265445);
-      } else {
-        hide(s, M.umbrella, slot); hide(s, M.umbrellaPole, slot);
-      }
-      return true;
+      // Compact the distant instances separately. Rigged actors require
+      // no fallback meshes, even on wet streets with umbrellas.
+      if (e.umbrella && e.grip) raiseUmbrella(s,e,yaw,e.grip.x,e.grip.y,e.grip.z);
+      return 2;
     }
 
     let hipY, thighLen, shinLen;
@@ -673,7 +705,7 @@
     pose(s, M.neck, slot, p.x, neckY, p.z, yaw, h * 0.55, h * 0.065, h * 0.55, lean * 0.6, 0);
     colour(s, M.neck, slot, e.skin);
 
-    const headYaw = yaw + e.side * e.react * 0.42 + (e.seated ? Math.sin(sec * 0.7 + e.phase) * 0.14 : 0);
+    const headYaw = yaw + e.glance*.65 + Math.sin(sec*.7+e.phase)*.12*(1-walkAmp);
     pose(s, M.head, slot, p.x, headY, p.z, headYaw, h * 0.51, h * 0.60, h * 0.55, lean * 0.4, 0);
     colour(s, M.head, slot, e.skin);
 
@@ -724,21 +756,7 @@
       }
     }
 
-    // 5. Open rain/sun umbrella anchored directly inside the raised right hand,
-    //    angled slightly back so the canopy centers overhead.
-    if (e.umbrella) {
-      const shaftLen = h * 0.56;
-      const tilt = 0.22;
-      posePivot(s, M.umbrellaPole, slot, uHandX, uHandY, uHandZ, 0, shaftLen * 0.5, 0, yaw, 1, shaftLen, 1, tilt, 0.14);
-      s.tmpVec.set(0, shaftLen - 0.22, 0).applyQuaternion(s.quat);
-      const uScale = clamp(h * 0.62, 0.88, 1.12);
-      pose(s, M.umbrella, slot, uHandX + s.tmpVec.x, uHandY + s.tmpVec.y, uHandZ + s.tmpVec.z, yaw, uScale, uScale * 0.66, uScale, tilt, 0.14);
-      colour(s, M.umbrella, slot, e.umbrellaCol);
-    } else {
-      hide(s, M.umbrella, slot);
-      hide(s, M.umbrellaPole, slot);
-    }
-
+    if (e.umbrella) raiseUmbrella(s,e,yaw,uHandX,uHandY,uHandZ);
     return true;
   }
 
@@ -872,7 +890,9 @@
     const lateral = Math.abs((b.homeX - (Number(player.x) || 0)) * ROAD_HALF_M);
 
     // Trigger flock takeoff when player car approaches at speed.
-    if (speed > 26 && relZ > -8 && close < 28 && lateral < 13) {
+    const fromHorn=s.hornAge<1 && s.hornAge>.12+b.phase*.043 &&
+      Math.abs(relative(b.homeZ,s.hornZ,s.length))<41;
+    if (fromHorn || (speed > 26 && relZ > -8 && close < 28 && lateral < 13)) {
       b.scared = true;
     } else if (close > 62) {
       b.scared = false;
@@ -925,7 +945,10 @@
     if (S.seed !== race.seed || S.stage !== stage || S.lots!==race.track.lots || Math.abs(S.length - length) > 1) layout(S, race);
 
     const playerZ = Number(race.player && race.player.z) || 0;
-    let ps = 0, cs = 0, ds = 0, bs = 0, brs = 0;
+    let ps = 0, drawn = 0, cs = 0, ds = 0, bs = 0, brs = 0;
+    S.playerZ=playerZ;
+    S.hornAge=(S.hornAge??2)+dt;
+    S.umbrellas=0;
     S.shinSlot = 0;
 
     if (window.NFSPeopleModels && window.NFSPeopleModels.beginFrame) {
@@ -934,16 +957,22 @@
 
     // Sort visible pedestrians nearest-first so the 16 real GLB actor slots
     // always go to the closest sidewalk walkers with stable per-person seeds.
-    const visPeople = [];
-    for (let i = 0; i < S.people.length; i++) {
-      const e = S.people[i], d = relative(e.z, playerZ, length);
-      if (d >= -48 && d <= 265) visPeople.push({ e, d, absD: Math.abs(d), seed: i * 31 + Math.round(e.z * 3 + (e.phase || 0) * 17) });
+    const visPeople=S.visible;
+    visPeople.length=0;
+    for (const e of S.people) {
+      const d=relative(e.z+(e.travel||0),playerZ,length);
+      if (d< -32 || d>238) continue;
+      e.d=d;
+      visPeople.push(e);
     }
-    visPeople.sort((a, b) => a.absD - b.absD);
-    for (let i = 0; i < visPeople.length && ps < PEOPLE_CAP; i++) {
-      const v = visPeople[i];
-      const allowReal = !v.e.seated && v.d >= -28 && v.d <= 125;
-      if (drawPerson(S, v.e, ps, race, now, dt, project, allowReal, v.seed)) ps++;
+    visPeople.sort((a,b)=>Math.abs(a.d)-Math.abs(b.d));
+    const far=race.tier==='low'?45:race.tier==='med'?76:101;
+    for (let i=0;i<visPeople.length && drawn<PEOPLE_CAP;i++) {
+      const e=visPeople[i];
+      const allowReal=!e.seated && e.d>=-9 && e.d<=far;
+      const result=drawPerson(S,e,ps,race,now,dt,project,allowReal,e.seed);
+      if (result) drawn++;
+      if (result===true) ps++;
     }
     if (window.NFSPeopleModels && window.NFSPeopleModels.endFrame) {
       window.NFSPeopleModels.endFrame();
@@ -965,14 +994,15 @@
       if (d >= -36 && d <= 210 && drawBird(S, br, brs, race, now, dt, project)) brs++;
     }
 
-    setCounts(S, ps, cs, ds, bs, brs, S.shinSlot);
+    setCounts(S, ps, cs, ds, bs, brs, S.shinSlot,S.umbrellas);
     commit(S);
-    return { people: ps, carts: cs, dhabas: ds, bikes: bs, birds: brs, group: S.group };
+    return { people: drawn, carts: cs, dhabas: ds, bikes: bs, birds: brs, group: S.group };
   }
 
   function reset() {
     if (!S) return;
     S.stage = '';
+    S.hornAge=2;
     S.people.length = S.carts.length = S.dhabas.length = S.bikes.length = S.birds.length = 0;
     setCounts(S, 0, 0, 0, 0, 0, 0);
     commit(S);
@@ -992,5 +1022,5 @@
     S = null;
   }
 
-  root.StreetLife = { update, reset, dispose };
+  root.StreetLife = { update, reset, dispose, horn };
 })(typeof window !== 'undefined' ? window : globalThis);

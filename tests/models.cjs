@@ -82,6 +82,24 @@ async function run() {
     });
     if(id==='lancer03' || id==='e30')
       assert.ok(batches<100,id+' lost rigid material batching');
+    if(id==='civic96'){
+      const lamps=grid.userData.brakeMats;
+      assert.ok(lamps.length && lamps.every(m=>m.emissiveMap),'Civic diffuser');
+      const sides=new Set(), point=new THREE.Vector3();
+      gridModel.traverse(part=>{
+        if(!part.isMesh || !Array.isArray(part.material))return;
+        const {index,groups,attributes}=part.geometry;
+        for(const group of groups) {
+          if(!lamps.includes(part.material[group.materialIndex]))continue;
+          for(let i=group.start;i<group.start+group.count;i++){
+            point.fromBufferAttribute(attributes.position,index.getX(i)).applyMatrix4(part.matrixWorld);
+            assert.ok(point.z< -1.6,'Civic lit non-tail geometry');
+            sides.add(Math.sign(point.x));
+          }
+        }
+      });
+      assert.equal(sides.size,2,'Both Civic lamp clusters must respond');
+    }
     const box=new THREE.Box3().setFromObject(model,true);
     const size=box.getSize(new THREE.Vector3());
     assert.ok(car.userData.isExternalGLB,id);

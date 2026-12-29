@@ -2169,6 +2169,61 @@
     // named lens materials (e.g. merc70/w123 redglass & clearglass).
     const nativeHeadMats = [];
     const nativeBrakeMats = [];
+    // The Civic's two tail clusters share meshes with its side mirrors and
+    // indicators. Partition the real triangles by car-local position, keeping
+    // glass, brightwork and wheels untouched. No overlaid rectangles.
+    if (carIdStr==='civic96') {
+      inner.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      inner.traverse(o=>{
+        if (!o.isMesh || !/^(Glass_02_MAT|Mirror_MAT)$/.test(o.material?.name)) return;
+        const g=o.geometry, pos=g.attributes.position, idx=g.index;
+        const luminous=[], other=[];
+        for(let i=0;i<(idx||pos).count;i+=3) {
+          const a=idx?idx.getX(i):i, b=idx?idx.getX(i+1):i+1, c=idx?idx.getX(i+2):i+2;
+          v.set((pos.getX(a)+pos.getX(b)+pos.getX(c))/3,
+            (pos.getY(a)+pos.getY(b)+pos.getY(c))/3,
+            (pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3).applyMatrix4(o.matrixWorld);
+          const rear=v.z < -1.76 && Math.abs(v.x)>.54 && v.y>.64 && v.y<.915;
+          (rear?luminous:other).push(a,b,c);
+        }
+        if(!luminous.length)return;
+        const geo=g.clone();
+        geo.userData={...geo.userData};
+        delete geo.userData._nfsShared;
+        geo.clearGroups();
+        geo.setIndex(other.concat(luminous));
+        if(other.length) geo.addGroup(0,other.length,0);
+        geo.addGroup(other.length,luminous.length,1);
+        // Project the same molded diffuser onto both halves. A hot central
+        // filament, concentric reflector ribs and a darker lower chamber
+        // remain visible even when the brake switch is closed.
+        const uv=new THREE.BufferAttribute(new Float32Array(pos.count*2),2);
+        for(const i of luminous) {
+          v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+          uv.setXY(i,(Math.abs(v.x-.01)-.585)/.316,(v.y-.625)/.302);
+        }
+        geo.setAttribute('uv',uv);
+        const pixels=new Uint8Array(96*96*4);
+        for(let y=0;y<96;y++)for(let x=0;x<96;x++) {
+          const u=(x-45)/40,w=(y-58)/27,d=Math.sqrt(u*u+w*w);
+          const lensRib=.75+.19*Math.cos(d*34)+.06*Math.cos(x*1.3);
+          const t=.014+.64*lensRib*Math.exp(-d*d*1.68)+
+            (y>9 && y<32?.115*(.75+.25*Math.sin(y*1.44)):0);
+          const j=(96*y+x)*4;
+          pixels[j]=255*t; pixels[j+1]=255*t*t; pixels[j+2]=180*t*t; pixels[j+3]=255;
+        }
+        const diffuser=new THREE.DataTexture(pixels,96,96);
+        diffuser._nfsOwned=true;
+        diffuser.magFilter=diffuser.minFilter=THREE.LinearFilter;
+        diffuser.needsUpdate=true;
+        const lens=new THREE.MeshStandardMaterial({color:0x6e090c,emissive:0xff6734,
+          emissiveMap:diffuser,emissiveIntensity:.18,roughness:.24,metalness:.14,side:o.material.side});
+        o.material=[o.material,lens];
+        o.geometry=geo;
+        nativeBrakeMats.push(lens);
+      });
+    }
     inner.traverse((o) => {
       if (!o.isMesh || !o.material) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -2181,6 +2236,7 @@
                  (carIdStr==='hilux' && mats[0]?.name==='material_7_16') ||
                  (carIdStr==='bolan' && mats[0]?.name==='Stop') ||
                  (carIdStr==='starlet' && mats[0]?.name==='Material.017') ||
+                 (carIdStr==='e30' && /BMWM_LightGlass_Red/.test(lbl)) ||
                  /^BrakeLights|redglass/i.test(lbl) || mats.some(m => m && /redglass|brakelights|taillight/i.test(m.name || ''))) {
         const cloned = mats.map(m => (m && m.clone) ? m.clone() : m);
         cloned.forEach(m => { if (m && m.emissive && !nativeBrakeMats.includes(m)) { m.emissive.setHex(0xff1e18); m.emissiveIntensity = 0.25; nativeBrakeMats.push(m); } });
@@ -2276,8 +2332,9 @@
       batchRaceCar(inner,wheels);
     }
 
-    // Optional soft ground shadow in race mode
-    if (opts.detail === 'race' && shMats) {
+    // Districts draws the tyre and chassis footprints in the road frame.
+    // Parenting a shadow to the sprung chassis makes it lift when braking.
+    if (opts.detail === 'race' && shMats && !window.Districts) {
       const sh = new THREE.Mesh(getUnitPlane(), shMats.shadow);
       sh.scale.set(Math.max(targetW, size.x) * 1.45, targetL * 1.24, 1);
       sh.rotation.x = -Math.PI / 2;

@@ -216,9 +216,9 @@
       S.tyreFX = null;
     }
     S.beamParams = null;
-    if(S.fieldShadow){
+    if (S.fieldShadow) {
       rmAndDispose(S.fieldShadow);
-      S.fieldShadow=null;
+      S.fieldShadow = null;
     }
     S.beamLight?.dispose?.();
     S.beamLight = null;
@@ -324,7 +324,7 @@
     const cv = document.createElement('canvas');
     cv.width = 128; cv.height = 256;
     const c = cv.getContext('2d');
-    const a = colA || '#f0e6ce', b = colB || '#b82a30';
+    const a = '#c7af74', b = '#333337';
     // Painted concrete kerb blocks with mortar seams, grit & rubber scuff marks
     c.fillStyle = a; c.fillRect(0, 0, 128, 128);
     c.fillStyle = b; c.fillRect(0, 128, 128, 128);
@@ -803,6 +803,7 @@
     c.shadowColor = 'transparent';
     c.shadowBlur = 0;
     const signTex = new THREE.CanvasTexture(cv);
+    if (THREE.SRGBColorSpace) signTex.colorSpace=THREE.SRGBColorSpace;
     signTex.anisotropy = 8;
     signTex._nfsOwned = true;
     const signMat = new THREE.MeshBasicMaterial({ map: signTex, transparent: false, opacity: 1.0 });
@@ -811,22 +812,41 @@
     sign.rotation.y = Math.PI; // Faces -Z (player approaching along +Z) WITHOUT mirroring!
     g.add(sign);
 
-    // Checkered tarmac strip at segment 0
-    const ck = document.createElement('canvas');
-    ck.width = 256; ck.height = 64;
-    const kc = ck.getContext('2d');
-    for (let r = 0; r < 2; r++) {
-      for (let col = 0; col < 10; col++) {
-        kc.fillStyle = (r + col) % 2 === 0 ? checkA : checkB;
-        kc.fillRect(col * 25.6, r * 32, 25.6, 32);
-      }
+    // Keep a clear sightline from the chase camera under the truss. The
+    // finish structure remains on the real timing line when coming back.
+    for(const part of g.children) {
+      if(part.geometry.parameters.height===5.55) {
+        part.scale.y=8.35/5.55;
+        part.position.y=8.35/2;
+      } else part.position.y+=2.8;
     }
-    const ckTex = new THREE.CanvasTexture(ck); ckTex._nfsOwned = true;
-    const ckMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(ROAD_HALF_W * 2, 2.2),
-      new THREE.MeshBasicMaterial({ map: ckTex, polygonOffset: true, polygonOffsetFactor: -2 })
+    // A worn paint stencil follows the asphalt rather than a luminous slab.
+    const ck = document.createElement('canvas');
+    ck.width=1536; ck.height=96;
+    const kc=ck.getContext('2d');
+    for(let j=0;j<32;j++) {
+      kc.fillStyle=checkA;
+      kc.fillRect(j*48,(j%2)*48,48,48);
+    }
+    kc.fillRect(0,0,1536,3);
+    kc.fillRect(0,93,1536,3);
+    kc.globalCompositeOperation='destination-out';
+    for(let i=0;i<5800;i++) {
+      const x=seeded01(i,123)*1536;
+      const worn=Math.abs((x%512)-256);
+      kc.globalAlpha=.25+.65*seeded01(i,32);
+      kc.fillRect(x,seeded01(i,47)*96,1+seeded01(i,78)*3,
+        (Math.abs(worn-74)<26 ? 14:4)*seeded01(i,79));
+    }
+    const ckTex=new THREE.CanvasTexture(ck);ckTex._nfsOwned=true;ckTex.anisotropy=4;
+    const ckMesh=new THREE.Mesh(
+      new THREE.PlaneGeometry(ROAD_HALF_W*1.86,.96),
+      new THREE.MeshStandardMaterial({map:ckTex,transparent:true,opacity:.56,roughness:.68,
+        depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
     );
-    ckMesh.rotation.x = -Math.PI / 2; ckMesh.position.y = 0.04;
+    ckMesh.receiveShadow=true;
+    ckMesh.rotation.x=-Math.PI/2;
+    ckMesh.position.y=.018;
     g.add(ckMesh);
     return g;
   }
@@ -1318,6 +1338,7 @@
   }
 
   function teardownForRestore() {
+    window.GTRuts?.dispose(S.roadMat);
     window.StreetLife?.dispose();
     if (S.scene) window.GTTerrain?.dispose(S.scene);
     if (S.scene) window.GTLighting?.dispose(S.scene);
@@ -2801,7 +2822,10 @@
     const rig=S.rig, k=1-Math.exp(-dt*8), slow=1-Math.exp(-dt*4.8);
     const boosted=p.nitroActive ? 1 : p.driftBoostTimer>0 ? .65 : p.slingshotTimer>0 ? .46 : 0;
     rig.boost+=((reduced?0:boosted)-rig.boost)*(1-Math.exp(-dt*(boosted?9:4)));
-    rig.surge+=(Math.min(.05, Math.max(-.05,p.squat || 0))-rig.surge)*k;
+    // The camera lags longitudinal body load. A brake application closes
+    // the chase gap and pitches a hood-mounted camera toward the road.
+    const plunge = Math.min(.04,Math.max(-.04,p.squat || 0));
+    rig.surge+=(plunge-rig.surge)*k;
 
     // Foreshorten the preview on switchbacks where the far chord folds back.
     const {xs,ys,zs}=BUF;
@@ -2815,26 +2839,29 @@
     const pitch=.67*at(ys,near)/zn+.33*at(ys,far)/zf;
     rig.pan+=(pan-rig.pan)*(reset?1:k);
     rig.pitch+=(pitch-rig.pitch)*(reset?1:k);
-    rig.roll+=((reduced?0:-(race.roll||0)*.48 - rig.pan*.025)-rig.roll)*k;
+    rig.roll+=((reduced?0:-(p.lean||0)*(hood?.37:.14) - rig.pan*.025)-rig.roll)*k;
     rig.x+=(x-rig.x)*(1-Math.exp(-dt*(reduced?18:10)));
 
     const wreck=p.wreckTimer>0 && !reduced ? Math.min(1,Math.max(0,(1.6-p.wreckTimer)*2.5))*2.1 : 0;
     const travel=reduced?0:Math.min(speed,1);
-    const pull=rig.boost*.5+rig.surge*(reduced?0:4);
+    const pull=rig.boost*.5+rig.surge*(reduced?0:10);
     const gap=(close?4.48:6.95)+(length-4.1)*.55+extra*.88+narrow*2.2;
     const back=hood ? -.88 : gap+pull+wreck+travel*.44;
     const elevation=hood ? 1.22+extra*.38 : (close?1.87:2.78)+extra*.89+wreck*.24-travel*.18;
     const shake=dt>0 && !reduced ? Math.min(.65,race.shake||0)*.052 : 0;
     const sx=Math.cos(now*.031)*shake, sy=Math.sin(now*.047)*shake;
     const viewX=hood ? x : rig.x - rig.pan*back*.68;
-    const cy=elevation+back*Math.tan(grade)+sy+(p.bounce||0)*(hood? .012:.004);
+    const rebound=reduced?0:plunge-rig.surge;
+    const cy=elevation+back*Math.tan(grade)+sy+(p.bounce||0)*(hood? .015:.005)
+      + (hood && !reduced ? plunge*1.2 : -rebound*1.6);
     // Keep camera inside the kerb when drifting around the outside of a bend.
     const kerb=at(xs,LOOK_BEHIND-back/ROAD_SEG_LEN);
     const cx=Math.max(kerb-7.6,Math.min(kerb+7.6,viewX))+sx;
     const focus=hood?26:close?16:20;
     const eye=hood ? .74 : (close? .62:.88)+extra*.4;
     camera.position.set(cx,cy,-back);
-    camera.lookAt((hood?x:rig.x)+rig.pan*focus,eye+focus*rig.pitch,focus);
+    const nod=reduced?0:hood?plunge*.94:rebound*.26;
+    camera.lookAt((hood?x:rig.x)+rig.pan*focus,eye+focus*(rig.pitch+nod),focus);
     camera.rotateZ(rig.roll);
 
     const target=(hood?69:close?59:57)+travel*(hood?8:7)+rig.boost*4.7+narrow*6;
@@ -2912,7 +2939,7 @@
       const speed=Math.max(0,v.speed||0);
       const lock=isPlayer?braking:v.braking;
       const skid=Math.min(1,Math.max(v.skid||0, Math.abs(v.drift||0)*.82,lock && speed>75 ? .27 : 0));
-      const splash=Math.min(1,Math.max(0,(speed-16)/82))*dampness;
+      const splash=Math.min(1,Math.max(0,(speed-12)/72))*(v.water ?? dampness);
       const dust=v.offroad && speed>25;
       const spin=v.wreckTimer>0;
       const smoke=spin || (isPlayer && v.damage>=3);
@@ -2936,7 +2963,7 @@
         particle.x=cx+Math.sin(angle)*offset+side*width*Math.cos(angle);
         particle.z=v.z+(Math.cos(angle)*offset-side*width*Math.sin(angle))*segLen/ROAD_SEG_LEN;
         particle.life=1;
-        particle.ttl=engine ? .93:splash>.05 ? .39:.58;
+        particle.ttl=engine ? .93:splash>.05 ? .66:.58;
         particle.wind=side*(.52+seeded01(n,42)*1.34)+(seeded01(n,31)-.5)*1.26;
         particle.lift=(engine?2.5:splash>.05 ? .63:1.14)*(.62+seeded01(n,3)*.8);
         particle.base=engine ? .68:.11;
@@ -2944,7 +2971,7 @@
         particle.r=engine ? .19:dust ? .54:.69;
         particle.g=engine ? .19:dust ? .34:.75;
         particle.b=engine ? .20:dust ? .18:.83;
-        particle.opacity=(engine ? .3:strength*(splash>.06 ? .29:.47))*(low?1.3:1)*(reduced ? .55:1);
+        particle.opacity=(engine ? .3:strength*(splash>.06 ? .41:.47))*(low?1.3:1)*(reduced ? .55:1);
         particle.trail=null;
         if(stamp && !engine) {
           particle.trail=previous?.[j] || null;
@@ -3003,6 +3030,41 @@
     }
   }
 
+  // The GLB normalizer provides an independent axle frame shared by four
+  // wheel pivots. Keep this frame road-aligned and rotate the sprung shell
+  // around a point near the axle centres. All translations are in metres.
+  function mountSuspension(root) {
+    const data=root.userData;
+    if (!data.isExternalGLB || data.wheels?.length!==4) return;
+    const axle=data.wheels[0].parent;
+    if (!axle || axle===root || !data.wheels.every(w=>w.parent===axle)) return;
+    const body=new window.THREE.Group();
+    body.name='Sprung body';
+    root.attach(axle);
+    for (const part of root.children.slice()) {
+      if (part!==axle && !data.headCones?.includes(part) && part.geometry?.type!=='PlaneGeometry') body.add(part);
+    }
+    root.add(body);
+    data.sprungBody=body;
+  }
+
+  function poseSuspension(root, v, grade) {
+    const body=root.userData.sprungBody;
+    const pitch=-(v.squat||0)*1.4, roll=-(v.lean||0)*.52;
+    const lift=(v.bounce||0)*.015;
+    if (!body) {
+      root.rotation.x=grade+pitch;
+      root.rotation.z=roll;
+      root.position.y+=lift;
+      return;
+    }
+    root.rotation.x=grade;
+    root.rotation.z=0;
+    const h=root.userData.wheelR || .32;
+    body.rotation.set(pitch,0,roll,'XYZ');
+    body.position.set(h*Math.sin(roll),lift+h*(1-Math.cos(pitch)*Math.cos(roll)),-h*Math.sin(pitch)*Math.cos(roll));
+  }
+
   function render(race, camMode, braking, now, segLen, dt, paused, warmField = false) {
     if (!race || !ensureInit()) return false;
     const warming = warmField && race.loading;
@@ -3026,7 +3088,7 @@
     } else {
       perfFrame(performance.now());
     }
-    if (race.loading) PERF.lastT=0;
+    if (race.loading || race.cameraShot) PERF.lastT=0;
     const stepDt = paused ? 0 : Math.min(0.05, Math.max(0.001, dt || 0.016));
     const track = race.track, p = race.player;
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
@@ -3049,6 +3111,7 @@
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
       S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true });
+      mountSuspension(S.playerGroup);
       S.playerGroup.rotation.order = 'YXZ';
       S.playerGroup.traverse((o) => {
         if (o.isMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
@@ -3073,6 +3136,7 @@
     const contBaseIdx = Math.round(S.totalZ / segLen - basePct);
     const minY = sampleTrackPath(track, baseIdx, basePct);
     updateRibbons(contBaseIdx);
+    window.GTRuts?.update(window.THREE,S.roadMat,race,contBaseIdx,baseIdx);
 
     // Keep ground plane strictly beneath the lowest visible downhill segment & scroll texture locked to road!
     S.groundMesh.position.y = Math.min(-0.6, minY - 0.5);
@@ -3082,12 +3146,10 @@
 
     const targetPx = -p.x * ROAD_HALF_W * 0.90;
     const pWreckSpin = (p.wreckTimer || 0) > 0 ? (1.6 - p.wreckTimer) * 7.5 : 0;
-    S.playerGroup.position.set(targetPx, (p.bounce || 0) * 0.015, 0);
+    S.playerGroup.position.set(targetPx, 0, 0);
     S.playerGroup.rotation.y = -(p.bodyYaw || 0) * 0.45 + pWreckSpin;
-    // Outward body roll under centrifugal cornering force!
-    S.playerGroup.rotation.z = -(p.lean || 0) * 0.52;
     const grade = BUF.pitches[LOOK_BEHIND] * (1-basePct) + BUF.pitches[LOOK_BEHIND+1] * basePct;
-    S.playerGroup.rotation.x = grade - (p.squat || 0) * 1.4;
+    poseSuspension(S.playerGroup,p,grade);
     const bm = S.playerGroup.userData.brakeMats;
     if (bm) for (const lens of bm) lens.emissiveIntensity = braking ? 3.4 : 0.48;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
@@ -3106,6 +3168,15 @@
     const reduced = !!window.NFSPlatform?.reducedMotion;
     const pTopSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
     updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
+    if (race.cameraShot) {
+      const shot=race.cameraShot;
+      const back=shot.radius*Math.cos(shot.yaw);
+      const cx=targetPx+Math.sin(shot.yaw)*shot.radius;
+      S.camera.position.set(Math.max(-7.3,Math.min(7.3,cx)),shot.lift+back*Math.tan(grade),-back);
+      S.camera.lookAt(targetPx,(p.car.dims?.[2]||1.4)*.53,0);
+      S.camera.fov=shot.fov+Math.max(0,1-S.camera.aspect)*26;
+      S.camera.updateProjectionMatrix();
+    }
     S.camera.updateMatrixWorld();
     S.projScreenMat.multiplyMatrices(S.camera.projectionMatrix,S.camera.matrixWorldInverse);
     S.frustum.setFromProjectionMatrix(S.projScreenMat);
@@ -3178,14 +3249,32 @@
       if (Math.abs(lateral)>1.1 && !space((baseIdx+i-LOOK_BEHIND+track.N)%track.N,off,.35)) return null;
       return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
-    const lots=window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum);
+    const lots=window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum, S.camera.position);
+    // The same lots and junction openings that frame the route also break up
+    // its early sound reflections. Screen right is negative scene X.
+    if(lots && (S.lastAcousticSegment!==baseIdx || !race.acousticWalls)){
+      S.lastAcousticSegment=baseIdx;
+      let left=0,right=0;
+      const shore=['clifton','dodarya','hanna-lake'].includes(S.currentZone?.id);
+      for(let j=-12;j<=12;j+=6){
+        const n=(Math.round(baseIdx/6)*6+j+track.N)%track.N;
+        const seg=track.segments[n];
+        for(let k=0;k<2;k++){
+          if(seg.junctionGap & (k?1:2)) continue;
+          const site=lots.sites[2*n+k];
+          const wall=lots.open[2*n+k] ? .04 : /fern|garden|orchard|scrub/.test(site) ? .19 : .88;
+          if(k)left+=wall;else right+=wall;
+        }
+      }
+      race.acousticWalls=[shore ? .06:left*.2,right*.2];
+    }
     window.GTRaceMarkers?.update(window.THREE, S.scene, race, BUF, baseIdx, LOOK_BEHIND);
     // Pedestrian spacing, walking speed and reaction distances are in scene metres.
     const metres = ROAD_SEG_LEN / segLen;
     if (warming) window.NFSPeopleModels?.warm?.(S.scene);
     window.StreetLife?.update(window.THREE, S.scene, {
       seed:race.seed, stage:race.stage, track: {length: track.length * metres, lots},
-      player: {x:p.x*.9, z:p.z*metres, speed:p.speed}
+      player: {x:p.x*.9, z:p.z*metres, speed:p.speed}, rivals:race.rivals, metres, tier:PERF.tier
     }, now, (z,x)=>{
       const q=project(z/metres,x);
       if (!q) return null;
@@ -3209,7 +3298,9 @@
           ys[pi] + (ys[pi + 1] - ys[pi]) * pf,
           zs[pi] + (zs[pi + 1] - zs[pi]) * pf
         );
+        S.gantryGroup.rotation.order='YXZ';
         S.gantryGroup.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf;
+        S.gantryGroup.rotation.x = pitches[pi] + (pitches[pi+1]-pitches[pi])*pf;
       } else {
         S.gantryGroup.visible = false;
       }
@@ -3399,6 +3490,7 @@
 
       }
 
+      window.Districts?.groundProps?.(S.scene, S.visibleProps, race, BUF, LOOK_BEHIND, baseIdx);
       // ---- Destructible roadside props & streetlamps (launch flying + debris burst!) ----
       const BREAKABLE_RE = /sign|barrier|billboard|stall|cart|rack|foliage|lamp|flag|beacon|clutter|kerb|dhaba|busstop|utilitypole|parked/i;
       const smashDt = Math.min(0.05, Math.max(0.008, (now - (S.lastSmashNow || now)) * 0.001));
@@ -3482,8 +3574,10 @@
           }
         }
       };
-      testSmashList(S.visibleProps);
-      testSmashList(S.visibleLamps);
+      if(!paused) {
+        testSmashList(S.visibleProps);
+        testSmashList(S.visibleLamps);
+      }
 
       // Step flying props under gravity
       for (let i = S.flyingProps.length - 1; i >= 0; i--) {
@@ -3573,6 +3667,7 @@
         if(!r.ghost) entry.mesh.traverse(ch=>{
           if(ch.isMesh && !ch.material?.transparent) ch.receiveShadow=true;
         });
+        mountSuspension(entry.mesh);
         S.scene.add(entry.mesh); entry.key = rKey;
       }
       const dSeg = relDist(r.z, p.z) / segLen;
@@ -3582,12 +3677,11 @@
       const pf = fBuf - pi;
       const rBlink = (r.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
       entry.mesh.visible = !rBlink;
-      place(entry.mesh, pi, -r.x * ROAD_HALF_W * .90, (r.bounce || 0) * .015, pf);
+      place(entry.mesh, pi, -r.x * ROAD_HALF_W * .90, 0, pf);
       entry.mesh.rotation.order = 'YXZ';
       const rWreckSpin = (r.wreckTimer || 0) > 0 ? (1.5 - r.wreckTimer) * 7.8 : 0;
       entry.mesh.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf - (r.bodyYaw || 0) * 0.35 + rWreckSpin;
-      entry.mesh.rotation.x = pitches[pi] + (pitches[pi + 1] - pitches[pi]) * pf - (r.squat || 0) * 1.1;
-      entry.mesh.rotation.z = -(r.lean || 0) * 0.45;
+      poseSuspension(entry.mesh,r,pitches[pi] + (pitches[pi + 1] - pitches[pi])*pf);
       const rbm = entry.mesh.userData.brakeMats;
       if (rbm) for (const lens of rbm) lens.emissiveIntensity = r.braking ? 3.2 : 0.42;
       if (entry.mesh.userData.wheels) {
@@ -3989,7 +4083,7 @@
     if (S.roadMat) {
       const wet = Math.max(0, Math.min(1, (rainAmt - 0.25) / 0.65));
       S.roadMat.roughness = S.baseRoadRoughness + (0.50 - S.baseRoadRoughness) * wet;
-      S.roadMat.metalness = S.baseRoadMetalness + (0.06 - S.baseRoadMetalness) * wet;
+      S.roadMat.metalness = S.baseRoadMetalness * (1 - wet);
       if (S.roadMat.normalMap && S.roadMat.normalScale) {
         S.roadMat.normalScale.setScalar(S.baseRoadNormalScale * (1 - wet * 0.55));
       }
@@ -4128,6 +4222,14 @@
       }
     }
 
+    if(race.cameraShot) {
+      for(const wheel of S.playerGroup.userData.wheels || []) wheel.rotation.x=p.z*ROAD_SEG_LEN/segLen/wr;
+      S.rivalPool.forEach((entry,i)=>{
+        const v=race.rivals[i];
+        if(v)for(const wheel of entry.mesh.userData.wheels || [])
+          wheel.rotation.x=v.z*ROAD_SEG_LEN/segLen/(entry.mesh.userData.wheelR||.33);
+      });
+    }
     updateTyreEffects(race, stepDt, segLen, basePct, rainAmt, braking, reduced);
 
     if (S.landmarkPool.length) {
@@ -4218,7 +4320,7 @@
     if (p.backfire > 0 && S.playerGroup.userData.exhaustLocal) {
       const ex = S.playerGroup.userData.exhaustLocal;
       S.tmpVec.set(ex[0], ex[1], ex[2]);
-      S.playerGroup.localToWorld(S.tmpVec);
+      (S.playerGroup.userData.sprungBody || S.playerGroup).localToWorld(S.tmpVec);
       S.tmpVec.project(S.camera);
       exhaustScreen = { x: (S.tmpVec.x * 0.5 + 0.5) * w, y: (-S.tmpVec.y * 0.5 + 0.5) * h };
     }
@@ -4267,7 +4369,8 @@
     } finally {
       if (uncull) for (const part of uncull) part.frustumCulled = true;
     }
-    renderOverlay(race, camMode, paused ? 0 : now, w, h, exhaustScreen);
+    if (race.cameraShot) S.overlayCanvas.style.display='none';
+    else renderOverlay(race, camMode, paused ? 0 : now, w, h, exhaustScreen);
     return true;
   }
 
@@ -4295,5 +4398,9 @@
     return Object.assign({}, S.todState);
   }
 
-  window.NFSThreeRace = { isSupported, prepare, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
+  function endShot() {
+    S.rig=null;
+    PERF.lastT=0;
+  }
+  window.NFSThreeRace = { endShot, isSupported, prepare, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
 })();

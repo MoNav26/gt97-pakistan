@@ -3072,6 +3072,41 @@ kbd {
   width: 100%;
 }
 
+#pauseReplay {width:min(380px,100%);min-height:42px;padding:7px;background:#11263a;color:#9adfff;border-color:#59baff99}
+#pauseReplay[hidden],body.replaying #pause {display:none !important}
+body.replaying #app {visibility:hidden}
+#gtReplay:not([hidden]) {
+  visibility:visible;position:fixed;inset:0;z-index:100010;display:flex;flex-direction:column;
+  justify-content:space-between;align-items:center;color:#f1ede2;touch-action:none;pointer-events:auto;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:linear-gradient(#03061673,transparent 19%,transparent 72%,#03061685)
+}
+#replayDrag {position:absolute;inset:0;touch-action:none;cursor:grab}
+#gtReplay button {border:1px solid #efe7c64d;background:#080e1def;color:inherit;border-radius:5px;min-height:42px;
+  font:800 italic 14px var(--display);text-transform:uppercase;letter-spacing:.045em;padding:6px 12px;touch-action:manipulation}
+#gtReplay button:hover,#gtReplay button:focus-visible {background:#163352;border-color:#96d9ff}
+#gtReplay :disabled {opacity:.55}
+.replay-top,.replay-actions,.replay-caption {position:relative;display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%}
+.replay-top span,.replay-caption {font:700 11px var(--ui);text-transform:uppercase;letter-spacing:.12em;text-shadow:0 2px 4px black;text-align:center}
+.replay-transport {position:relative;width:min(510px,100%);border:1px solid #b6cdef42;padding:9px;background:#070d1ce8;border-radius:8px}
+.replay-actions button {flex:1}
+#gtReplay #replayAngle {flex:1.6;white-space:nowrap}
+#gtReplay #replayPlay {background:#ffad45;color:#10111e;border-color:#ffc072}
+#gtReplay #replaySave {color:#ffd391}
+#gtReplay #replayTime {margin:0;display:block;width:100%;height:30px;accent-color:#ffaf41;cursor:ew-resize;touch-action:none}
+.replay-caption {font-size:10px;font-variant-numeric:tabular-nums}
+@media(max-height:460px){
+  #pause .pause-note,#pause .menu-hint,#pause .eyebrow {display:none}
+  #pause .pause-title {font-size:32px}
+  #pause .pause-actions {margin-top:0}
+  .replay-transport {padding:5px}
+  #gtReplay #replayTime {height:23px}
+}
+@media(max-width:490px){
+  #gtReplay button {font-size:12px;min-width:38px;padding:4px 7px}
+  #replayVenue {font-size:9px;letter-spacing:.02em}
+  .replay-caption {font-size:9px}
+}
 /* results */
 .results {
   z-index: 65;
@@ -7692,6 +7727,23 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 
   <!-- ============================================================ -->
   <!-- PAUSE                                                       -->
+  <div id="gtReplay" hidden role="dialog" aria-label="Instant replay" aria-modal="true">
+    <div id="replayDrag" aria-hidden="true"></div>
+    <div class="replay-top">
+      <button id="replayExit">Back</button>
+      <span id="replayVenue"></span>
+      <button id="replaySave">Save photo</button>
+    </div>
+    <div class="replay-transport">
+      <div class="replay-caption"><span>Drag to orbit</span><output id="replayClock"></output></div>
+      <input id="replayTime" type="range" min="0" max="1000" value="1000" aria-label="Replay timeline">
+      <div class="replay-actions">
+        <button id="replayPlay">Play</button><button id="replayRate">½×</button>
+        <button id="replayAngle" aria-label="Cycle camera angle">Rear ¾</button>
+        <button id="replayOut" aria-label="Zoom out">−</button><button id="replayIn" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+  </div>
   <!-- ============================================================ -->
   <section id="pause" class="screen pause" aria-label="Race paused">
     <div class="pause-shell">
@@ -7699,6 +7751,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
         <span class="eyebrow">Race suspended</span>
         <h2 class="pause-title">Paused</h2>
         <p class="pause-note">Engine idling. The city waits.</p>
+        <button type="button" class="btn" id="pauseReplay">Instant replay</button>
         <div class="pause-actions">
           <button id="pauseResume" class="btn btn-primary" type="button">Resume</button>
           <button id="pauseRestart" class="btn" type="button">Restart</button>
@@ -13407,22 +13460,22 @@ window.NFS_CAR_PHOTOS = {};
 </script>
 <script src="./vendor/light-transport.js?v=76"></script>
 <script src="./vendor/three-shaders.js?v=76"></script>
-<script src="./vendor/three-postfx.js?v=76"></script>
-<script src="./vendor/car-models.js?v=76.3"></script>
+<script src="./vendor/three-postfx.js?v=77"></script>
+<script src="./vendor/car-models.js?v=77"></script>
 <script src="./vendor/three-showroom.js?v=76"></script>
-<script src="./vendor/tracks/karachi.js?v=76"></script>
+<script src="./vendor/tracks/karachi.js?v=77"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
 <script src="./vendor/tracks/islamabad.js?v=76"></script>
 <script src="./vendor/tracks/peshawar.js?v=76"></script>
-<script src="./vendor/tracks/quetta.js?v=76"></script>
+<script src="./vendor/tracks/quetta.js?v=77"></script>
 <script src="./vendor/tracks/murree.js?v=76"></script>
 <script src="./vendor/nfs-platform.js?v=76"></script>
-<script src="./vendor/nfs-audio-ext.js?v=76"></script>
+<script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
-<script src="./vendor/districts.js?v=76"></script>
-<script src="./vendor/people-models.js?v=76.4"></script>
-<script src="./vendor/street-life.js?v=76"></script>
+<script src="./vendor/districts.js?v=77"></script>
+<script src="./vendor/people-models.js?v=77"></script>
+<script src="./vendor/street-life.js?v=77"></script>
 <script src="./vendor/env-models.js?v=76"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
@@ -13432,9 +13485,11 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/city-blocks.js?v=76"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
-<script src="./vendor/rear-view.js?v=76"></script>
-<script src="./vendor/three-race.js?v=76.4"></script>
-<script src="./vendor/race-loading.js?v=76.3"></script>
+<script src="./vendor/rear-view.js?v=77"></script>
+<script src="./vendor/instant-replay.js?v=77"></script>
+<script src="./vendor/road-film.js?v=77"></script>
+<script src="./vendor/three-race.js?v=77"></script>
+<script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
 /* ============================================================
@@ -14004,7 +14059,7 @@ window.NFS_CAR_PHOTOS = {};
     const balance = drive==='FWD' ? .61 : drive==='AWD' ? .56 : drive==='4WD' ? .53 : .51;
     const front = clamp(balance - .0033*a.accel + .085*brake, .36, .72);
     const lateral = clamp(corner * Math.min(1,v.speed/100) / Math.max(.5,grip), 0, .94);
-    const traction = 49 * grip * Math.sqrt(1-lateral*lateral);
+    const traction = 36.5 * grip * Math.sqrt(1-lateral*lateral);
     const fMax = traction * front;
     const rMax = traction * (1-front) * (hand ? .15 : 1);
     // A centre differential can bias torque toward the loaded axle. The
@@ -14022,6 +14077,49 @@ window.NFS_CAR_PHOTOS = {};
     a.yaw = lateral * (.055*(rUse*rUse-fUse*fUse) + .16*(a.rearSlip-a.frontSlip));
     a.turn = clamp(1+a.yaw, .82, 1.16);
     return a;
+  }
+
+  // Integrate a tapered tractive effort curve to the card's 0–100 time.
+  // Acceleration uses km/h/s, brake prediction and weight transfer use SI.
+  function motorPull(v, spec, fraction) {
+    if (!v.pull) {
+      const top = Math.max(105,spec.topSpeed);
+      v.pull = top*(1-Math.pow(1-100/top,.38)) / (.38*Math.max(4.5,spec.accel || 14));
+    }
+    return v.pull*Math.pow(Math.max(.08,1-fraction),.62);
+  }
+
+  function brakeLimit(spec, grip) {
+    return (5.45 + .044*(spec.braking || 60))*grip;
+  }
+
+  // Damped pitch, roll and heave respond to acceleration, not pedal position.
+  // Substep only these three small springs so a dropped frame cannot launch the car.
+  function ride(v, prevSpeed, lateral, dt) {
+    const sprung = v.suspension || (v.suspension = {pitchRate:0,rollRate:0,liftRate:0,lift:0});
+    const g = 9.81*3.6;
+    const load = clamp((v.speed-prevSpeed)/(dt*g),-1.25,1);
+    const height = v.car.dims?.[2] || 1.45;
+    const softness = clamp(height/1.46,.88,1.24);
+    const pitch = .028*load*softness;
+    const roll = .093*clamp(lateral,-1.3,1.3)*softness;
+    const z = v.z*.012;
+    const roughness = v.offroad ? .021 : .004;
+    const lift = roughness*(Math.sin(z*1.21)+.6*Math.sin(z*.57)) + (v.potholeBounce || 0)*.013;
+    const hz = 10.5/softness;
+    const steps = Math.ceil(dt*120), h = dt/steps;
+    let q = v.squat || 0, l = v.lean || 0;
+    for (let i=0;i<steps;i++) {
+      sprung.pitchRate += h*hz*(hz*(pitch-q)-1.12*sprung.pitchRate);
+      sprung.rollRate += h*hz*(hz*(roll-l)-1.25*sprung.rollRate);
+      sprung.liftRate += h*hz*(hz*(lift-sprung.lift)-.88*sprung.liftRate);
+      q += h*sprung.pitchRate;
+      l += h*sprung.rollRate;
+      sprung.lift += h*sprung.liftRate;
+    }
+    v.squat = clamp(q,-.040,.040);
+    v.lean = clamp(l,-.14,.14);
+    v.bounce = clamp(sprung.lift,-.04,.056)/.015;
   }
 
   const RIVAL_PERSONALITIES = ['aggressive', 'smooth', 'blocker', 'lateBraker', 'chaotic', 'steady', 'underdog'];
@@ -14103,6 +14201,7 @@ window.NFS_CAR_PHOTOS = {};
     save.carId = car.id; save.color = selectedColor; persist();
 
     if (mode==='champ') ensureSeason();
+    window.GTReplay?.release();
     const raceSeed = mpOpts?.seed ?? Math.floor(Math.random()*4294967296);
     const track = buildTrack(stage, raceSeed);
     if (mode === 'time') { track.traffic = []; track.potholes = []; }
@@ -14240,6 +14339,7 @@ window.NFS_CAR_PHOTOS = {};
     const activeRacers = rivals.filter(r => !r.ghost).length + 1;
     $('hudPosOf').textContent = String(activeRacers);
     $('pauseRestart').disabled=mode==='multiplayer';
+    if ($('pauseReplay')) $('pauseReplay').hidden=mode==='multiplayer';
     $('hudLap').textContent = '1';
     $('hudLaps').textContent = String(laps);
     $('hudTime').textContent = '00:00.00';
@@ -14258,7 +14358,7 @@ window.NFS_CAR_PHOTOS = {};
     const ea = $('eventAlert'); if (ea) ea.classList.remove('show');
     const mp = $('hudModePill'); if (mp) mp.classList.remove('show', 'good', 'bad', 'warn');
     $('raceHint').textContent = TOUCH_DEVICE
-      ? 'Gas · Brake · Steer · NOS boost · DRIFT · II pause'
+      ? 'Gas · Brake · NOS · DRIFT · Tap wheel hub for horn'
       : '↑↓←→ / WASD drive · SHIFT drift · E/N/X nitro · C cam · H horn';
     const grid = race;
     if (window.GTLoading) {
@@ -14293,8 +14393,9 @@ window.NFS_CAR_PHOTOS = {};
     applyUxSettings();
     try { window.NFSPlatform?.setRaceActive?.(true); } catch (e) {}
     if (save.settings.music) { try { window.NFSAudio.playRadio(stage.radio || stage.id); } catch (e) {} }
-    try { window.NFSAudio.startEngine(); } catch (e) {}
-    try { window.NFSAudioExt?.start?.(stage.id); } catch (e) {}
+    let engineReady=false;
+    try { engineReady=window.NFSAudioExt?.start?.(stage.id,car.specs?.engine); } catch (e) {}
+    if (!engineReady) try { window.NFSAudio.startEngine(); } catch (e) {}
     updateChampProgress();
   }
 
@@ -14318,6 +14419,13 @@ window.NFS_CAR_PHOTOS = {};
     return d;
   }
 
+  function soundHorn() {
+    if (!race || race.loading || currentScreen!=='race') return;
+    window.StreetLife?.horn();
+    try { window.NFSAudio.horn(); } catch (e) {}
+    try { window.NFSAudioExt?.event?.('horn', .9); } catch (e) {}
+  }
+
   function pollPlatformInput() {
     let axes = null;
     try {
@@ -14330,10 +14438,7 @@ window.NFS_CAR_PHOTOS = {};
           if (btns.pause && (currentScreen === 'race' || currentScreen === 'pause')) togglePause();
           if (btns.camera && currentScreen === 'race') cycleCamera();
           if (btns.restart && currentScreen === 'race') restartRace();
-          if (btns.horn && currentScreen === 'race') {
-            try { window.NFSAudio.horn(); } catch (e) {}
-            try { window.NFSAudioExt?.event?.('horn', 0.9); } catch (e) {}
-          }
+          if (btns.horn) soundHorn();
         }
       }
     } catch (e) {}
@@ -14625,7 +14730,7 @@ window.NFS_CAR_PHOTOS = {};
       return;
     }
     let weighted = 0, strongest = 0, strongestOffset = 0;
-    const horizon = clamp(Math.ceil(p.speed / 3.6 * 2.1 / track.metresPerSegment),16,72);
+    const horizon = clamp(Math.ceil(p.speed / 3.6 * 3.2 / track.metresPerSegment),16,92);
     for (let i = 2; i <= horizon; i += 2) {
       const curve = track.segments[(base + i) % track.N].curve || 0;
       // Report the first bend of a chicane before looking through to the next.
@@ -14643,7 +14748,7 @@ window.NFS_CAR_PHOTOS = {};
     }
     const direction = (strongest || weighted) > 0 ? 'RIGHT' : 'LEFT';
     const advised = apexSpeed(severity,p.eff||p.car);
-    const decel = (50 + (p.eff?.braking || 60) * 1.18) * (1 - race.fx.rain*.20);
+    const decel = brakeLimit(p.eff||p.car,roadGrip(race.fx.rain,race.fx.dust))*3.6;
     const brakingTime = Math.max(0,p.speed-advised) / decel;
     const brake = p.speed > advised + 7 && strongestOffset * track.metresPerSegment <= p.speed/3.6*(.75+brakingTime);
     a.label = brake ? `BRAKE · ${direction} ${Math.round(advised)}` : `APEX ${direction} · ${Math.round(advised)}`;
@@ -14701,6 +14806,7 @@ window.NFS_CAR_PHOTOS = {};
 
     if (race.mode !== 'time') updateCityEvents(dt);
     if (race.mode === 'checkpoint') race.checkpoint.timer -= dt;
+    window.GTRuts?.step(race,SEG_LEN);
     updatePlayer(dt, padAxes);
     if (race.mode === 'checkpoint' && race.checkpoint.timer <= 0 && race.player.lap < race.laps) {
       race.checkpoint.timer = 0;
@@ -14732,9 +14838,6 @@ window.NFS_CAR_PHOTOS = {};
     race.player.rpm = calcRpm(race.player);
     race.player.gear = calcGear(race.player);
     // exhaust backfire pop on high-RPM upshift
-    if (race.player.gear !== prevGear && race.player.speed > 45) {
-      try { window.NFSAudioExt?.shiftBlip?.(race.player.gear > prevGear); } catch (e) {}
-    }
     if (race.player.gear > prevGear && race.player.speed > 45 && Math.random() < 0.72) {
       race.player.backfire = 0.16;
       spawnSparks(W / 2 + (Math.random() - 0.5) * 24 + 42, H * 0.83, 6, '#7ce2ff');
@@ -14768,15 +14871,21 @@ window.NFS_CAR_PHOTOS = {};
             speed: p.speed, rpm: p.rpm, throttle: throttleIn, gear: p.gear,
             load: throttleIn > 0.1 ? 1 : 0.2, skid: p.skid,
             surface: surf, weather: race.stage.weather,
-            wet: race.fx.rain, rain: race.fx.rain,
+            wet: p.water ?? race.fx.rain, rain: race.fx.rain,
+            walls:race.acousticWalls, lateral:p.x, tunnel:!!curSeg.tunnel,
             nitro: p.nitroActive, boost: p.nitroActive ? 1 : 0
           });
-          if (window.NFSAudioExt.trafficUpdate && race.track.traffic.length) {
+          if (window.NFSAudioExt.trafficUpdate) {
             const near = [];
-            for (const t of race.track.traffic) {
-              const dz = relZ(t.z, p.z);
-              if (Math.abs(dz) < 900) near.push({ id: t.carLike.id, dx: t.x - p.x, dz: dz / SEG_LEN, rel: p.speed - t.speed, kind: t.kind });
+            function listen(t,id) {
+              const dz = relZ(t.z, p.z)*race.track.metresPerSegment/SEG_LEN;
+              if(Math.abs(dz)>48 || t.ghost || t.eliminated || t.finished) return;
+              const dx=(t.x-p.x)*6.84;
+              near.push({id,dx,dz,closing:(p.speed-t.speed)/3.6,
+                rel:Math.abs(p.speed-t.speed)/120,speed:t.speed,kind:t.kind||'rival'});
             }
+            race.track.traffic.forEach((t,i)=>listen(t,i));
+            race.rivals.forEach((v,i)=>listen(v,'r'+i));
             window.NFSAudioExt.trafficUpdate(near);
           }
         }
@@ -14848,8 +14957,8 @@ window.NFS_CAR_PHOTOS = {};
     // Weather & surface multipliers
     const wet = race.fx.rain > 0.25 ? race.fx.rain : 0;
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
-    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : 1);
-    const brakeGrip = (1 - wet * 0.20) * (p.offroad ? 0.72 : 1);
+    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1));
+    const brakeGrip = surfaceGrip * (1 - wet*.09);
 
     // Nitro boost logic
     const wasNitro = p.nitroActive;
@@ -14944,11 +15053,11 @@ window.NFS_CAR_PHOTOS = {};
     p.skid = (hand && p.speed > 36) ? clamp((p.speed - 36) / 85, 0, 1)
       : (p.offroad && p.speed > 25 ? 0.38 : (wet > 0.5 && Math.abs(p.steer) > 0.75 && p.speed > 95 ? 0.35 : 0));
 
-    // Longitudinal: balanced arcade launch acceleration, hill slope, brake, softer drift drag
+    const prevSpeed = p.speed;
     const hillForce = -(seg.hill || 0) * 0.35; // uphill slows, downhill boosts
     let demand = 0;
     if (throttle > 0.02 && p.speed < topCap) {
-      const a = (100 / Math.max(4.5, eff.accel)) * 2.45 * throttle * Math.pow(Math.max(0.08, 1 - speedPct), 0.62);
+      const a = motorPull(p,eff,speedPct) * throttle * (1-brake);
       const boostMul = p.nitroActive ? (1.42 * (eff.nitroPower || 1)) : (p.driftBoostTimer > 0 ? 1.32 : (p.slingshotTimer > 0 ? 1.18 : 1));
       demand = a * (hand ? .80 : 1) * boostMul;
     }
@@ -14958,11 +15067,16 @@ window.NFS_CAR_PHOTOS = {};
     p.speed += axles.accel * dt;
     p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip);
     if (brake > 0.02) {
-      const b = (50 + eff.braking * 1.18) * brake * brakeGrip * dt;
+      const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,.75);
+      const b = 3.6*brakeLimit(eff,brakeGrip)*brake*Math.sqrt(1-cornerLoad*cornerLoad)*dt;
       p.speed = Math.max(0, p.speed - b);
     }
     p.speed = Math.max(0, p.speed + (p.speed > 0 || throttle > .02 ? hillForce * dt : 0));
-    if (throttle <= 0.02 && brake <= 0.02) p.speed = Math.max(0, p.speed - (8 + p.speed * 0.16) * dt);
+    if (throttle <= .02 && brake <= .02) {
+      // Rolling resistance and engine drag plus quadratic aerodynamic loss.
+      const drag = 1.75 + 1.24*(p.rpm||0) + .000112*p.speed*p.speed*1100/(car.weight||1100);
+      p.speed = Math.max(0,p.speed-drag*dt);
+    }
     if (hand) p.speed = Math.max(0, p.speed - 6 * dt);
     // Gentle off-road drag that keeps a crawl floor so players never stall stuck
     if (p.offroad) {
@@ -15019,14 +15133,13 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     p.drift = damp(p.drift, hand && p.speed > 48 ? p.steer * driftSlip : 0, 5.2, dt);
-    p.squat = damp(p.squat, p.nitroActive ? 0.022 : throttle > 0.2 ? 0.013 : brake > 0.2 ? -0.016 : 0, 6.5, dt);
-    const dynLean = clamp(p.speed / 55, 0.3, 1.15) * (klass === 'GT' ? 1.15 : 1);
-    p.lean = damp(p.lean, (p.steer * 0.075 + clamp(seg.curve * 0.011, -0.06, 0.06)) * dynLean, 5.5, dt);
-    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer * (.32 + axles.yaw) + p.drift * .42) * clamp(p.speed / 55, 0.3, 1.15), -0.55, 0.55), 8, dt);
+    const moving = clamp(p.speed/55,0,1);
+    ride(p,prevSpeed,(p.steer*.83 + clamp(seg.curve*.125,-.56,.56))*moving,dt);
+    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.42)*moving,-.55,.55),8,dt);
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
-    const advance = (p.speed / 3.6) * SEG_LEN / race.track.metresPerSegment * dt;
+    const advance = ((p.speed+prevSpeed) / 7.2) * SEG_LEN / race.track.metresPerSegment * dt;
     const startZ = p.z;
     if (race.speedTrace) {
       const i=Math.floor(startZ / race.track.length * race.speedTrace.length);
@@ -15097,7 +15210,7 @@ window.NFS_CAR_PHOTOS = {};
     p.potholeMsgCd = Math.max(0, (p.potholeMsgCd || 0) - dt);
     p.potholeBounce = damp(p.potholeBounce || 0, 0, 11, dt);
     const bScale = save.settings.reducedMotion ? 0.2 : 1;
-    p.bounce = ((p.offroad ? Math.sin(race.time * 35) * 2.2 : 0) + Math.sin(race.time * 8 + p.z * 0.005) * Math.min(1.5, p.speed / 120) + (p.potholeBounce || 0)) * bScale;
+    p.bounce *= bScale;
 
   }
 
@@ -15105,15 +15218,15 @@ window.NFS_CAR_PHOTOS = {};
     const top = (p.eff || p.car).topSpeed;
     const t = p.speed / top;
     for (let i = 0; i < GEAR_SPLIT.length; i++) if (t <= GEAR_SPLIT[i]) return i + 1;
-    return 5;
+    return GEAR_SPLIT.length;
   }
   function calcRpm(p) {
     if (p.speed < 1) return 0.18;
     const top = (p.eff || p.car).topSpeed;
     const gear = calcGear(p);
-    const lo = gear === 1 ? 0 : GEAR_SPLIT[gear - 2] * top;
     const hi = GEAR_SPLIT[gear - 1] * top;
-    return clamp(0.2 + 0.78 * ((p.speed - lo) / Math.max(8, hi - lo)), 0.18, 1);
+    // Speed and revs remain coupled across the shift instead of dropping to idle.
+    return clamp(Math.max(.18,.96*p.speed/hi),.18,1);
   }
 
   // Forecast the next bend in metres. Each sample is a speed limit at the apex.
@@ -15134,7 +15247,7 @@ window.NFS_CAR_PHOTOS = {};
     const pressure = clamp(-lead / 155,-1,1);
     const speedLimit = cap * (0.94 + (skill-.90)*.30 + (style==='aggressive' ? .016:0))
       * r.aiScale * (1+pressure*(race.difficulty==='elite' ? .042:.057)) * (1-.047*wet);
-    const brake = (14 + (spec.braking || 60)*.105 + (style==='lateBraker'?4:0)) * (1-.24*wet-.09*dust);
+    const brake = brakeLimit(spec,roadGrip(wet,dust))*(style==='lateBraker'?1.08:1);
     const speed = r.speed / 3.6;
     const horizon = Math.ceil((24 + speed*.47 + speed*speed/(2*brake)) / m);
     let limit = speedLimit, apex = 0, distance = Infinity;
@@ -15175,6 +15288,7 @@ window.NFS_CAR_PHOTOS = {};
       path.cost = shift*4 + Math.abs(path.x-ideal)*(style==='smooth'?11:8)
         + Math.abs(path.x-r.targetX)*(r.laneLock>0 ? 55 : 3);
       path.limit = limit;
+      path.brake = brake;
     }
     let immediate = limit;
     function obstacle(o, width, length, intent) {
@@ -15203,6 +15317,9 @@ window.NFS_CAR_PHOTOS = {};
         if (!merging) continue;
         if (gap>0) {
           path.limit=Math.min(path.limit,safe);
+          // When every exit closes, budget enough relative deceleration to
+          // finish matching the leader's speed just before the buffer.
+          if (closing>0) path.brake=Math.max(path.brake,closing*closing/(2*Math.max(.5,room)));
           path.cost+=clamp((buffer+Math.max(1,closing)*1.85-gap)*1.3,0,95);
         } else if (forecast>-length-2 && Math.abs(dx)<width+.04) {
           path.cost+=Math.abs(shift)>.12 ? 150 : 18;
@@ -15246,7 +15363,8 @@ window.NFS_CAR_PHOTOS = {};
     r.boostClear=!blocked && !apex && r.pace>=speedLimit-.01 && Math.abs(best.x-r.x)<.16;
     if(r.boostClear && r.nitroActive)r.pace*=1+.10*spec.nitroPower;
     r.cap = cap;
-    r.decel = brake * 3.6;
+    // Last-resort evasive braking only if a blocked lane leaves no safe option.
+    r.decel = 3.6*Math.min(14,best.brake);
   }
 
   // The network publishes poses at ~18 Hz. Interpolate corrections between
@@ -15285,8 +15403,9 @@ window.NFS_CAR_PHOTOS = {};
   function updateRivals(dt) {
     const track = race.track;
     const pTop = (race.player.eff || race.player.car).topSpeed;
-    const surface = roadGrip(race.fx.rain,race.fx.dust);
+    const pavement = roadGrip(race.fx.rain,race.fx.dust);
     for (const r of race.rivals) {
+      const surface = pavement * (r.filmGrip || 1);
       if (r.ghost) continue;
       r.collisionCd = Math.max(0, (r.collisionCd || 0) - dt);
       if (r.remote) { followPeer(r,dt); continue; }
@@ -15330,7 +15449,7 @@ window.NFS_CAR_PHOTOS = {};
       const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
       const rPct = clamp(r.speed / Math.max(40, r.cap), 0, 1.25);
       const demand = target > r.speed
-        ? (100 / Math.max(4.5, spec.accel || 14)) * 2.3 * (r.nitroActive?1.42*spec.nitroPower:1) * Math.pow(Math.max(0.08, 1 - rPct), 0.62)
+        ? motorPull(r,spec,rPct) * (r.nitroActive?1.42*spec.nitroPower:1)
         : 0;
       r.braking = target < r.speed - 4;
       const axles = driveForces(r, demand, surface, Math.min(.67,Math.abs(desired-r.x)*32) +
@@ -15338,10 +15457,10 @@ window.NFS_CAR_PHOTOS = {};
       const rAccel = target > r.speed ? axles.accel : r.decel;
       r.x += clamp(desired-r.x,-laneRate*dt*axles.turn,laneRate*dt*axles.turn);
       const latVel = (r.x-prevRx)/Math.max(.004,dt);
-      r.lean = damp(r.lean || 0, clamp(latVel * 0.08 + look.curve * 0.008, -0.14, 0.14), 6, dt);
+      const prevSpeed = r.speed;
       r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * (.18+axles.yaw), -0.35, 0.35), 7, dt);
-      r.squat = damp(r.squat || 0, r.braking ? -0.015 : (target > r.speed + 6 ? 0.012 : 0), 6, dt);
       r.speed += clamp(target - r.speed, -rAccel * dt, rAccel * dt);
+      ride(r,prevSpeed,(latVel*.71 + look.curve*.095)*clamp(r.speed/55,0,1),dt);
       r.z += r.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
       if (r.z >= track.length) {
         r.z -= track.length; r.lap++;
@@ -15674,9 +15793,9 @@ window.NFS_CAR_PHOTOS = {};
     const pushAmt = kind === 'rear' ? 0.06 : 0.12 + sev * 0.10;
     p.x = clamp(p.x + sep * pushAmt, -1.85, 1.85);
     // Physical chassis reaction: roll lean, steer kick, nose dive, camera shake & sparks
-    p.lean = clamp((p.lean || 0) + sep * (0.14 + sev * 0.22), -0.45, 0.45);
+    if (p.suspension) p.suspension.rollRate += sep*(.74+sev*1.18);
     p.steer = clamp(p.steer + sep * (0.18 + sev * 0.26), -1.35, 1.35);
-    if (kind === 'rear') p.squat = clamp((p.squat || 0) - 0.16 * sev, -0.35, 0.35);
+    if (kind === 'rear' && p.suspension) p.suspension.pitchRate -= .57*sev;
     const shakeMul = save.settings.reducedMotion ? 0.2 : 1;
     race.shake = Math.max(race.shake || 0, (0.28 + sev * 0.58) * shakeMul);
     p.collisionCd = kind === 'side' ? 0.38 : 0.52;
@@ -16580,7 +16699,7 @@ window.NFS_CAR_PHOTOS = {};
 
     const assistEl = $('hudAssist'), assistK = $('hudAssistK'), assistV = $('hudAssistV');
     if (assistEl && assistK && assistV) {
-      const showAssist = !!save.settings.assist && race.state === 'racing' && !(TOUCH_DEVICE && race.assist?.arrow);
+      const showAssist = !!save.settings.assist && race.msgTimer<=0 && race.msg2Timer<=0 && race.state === 'racing' && !(TOUCH_DEVICE && race.assist?.arrow);
       assistEl.classList.toggle('show', showAssist);
       assistEl.classList.toggle('warn', showAssist && !!race.assist?.caution);
       if (showAssist) {
@@ -17066,6 +17185,7 @@ window.NFS_CAR_PHOTOS = {};
       return;
     }
     if (race.state === 'finished') return;
+    window.GTReplay?.record(race,keys.down || race.player.braking,true);
     paused = true;
     touchSteer = 0;
     document.querySelector('#pause .pause-note').textContent = 'Engine idling. The city waits.';
@@ -17078,6 +17198,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function quitToMenu() {
+    window.GTReplay?.release();
     window.GTLoading?.hide();
     if (race?.mode==='multiplayer' && race.loading) window.NFSMultiplayer?.leaveLobby();
     try { window.NFSAudio.stopEngine(); } catch (e) {}
@@ -17117,11 +17238,14 @@ window.NFS_CAR_PHOTOS = {};
     requestAnimationFrame(frame);
     const dt = clamp((now - lastFrame) / 1000 || 0.016, 0.001, 0.05);
     lastFrame = now;
-    if (currentScreen === 'pause') { pollPlatformInput(); return; }
+    if (currentScreen === 'pause') { if (!window.GTReplay?.active) pollPlatformInput(); return; }
     if (raceActive && race && !paused && currentScreen === 'race') {
       if (race.loading) return;
       updateRace(dt);
-      if (currentScreen === 'race') renderRace(now, dt);
+      if (currentScreen === 'race') {
+        window.GTReplay?.record(race,keys.down || race.player.braking);
+        renderRace(now,dt);
+      }
     }
     if (currentScreen === 'garage') drawGaragePreview(now);
     if (currentScreen === 'mainMenu') drawMenuPreview(now);
@@ -17241,11 +17365,14 @@ window.NFS_CAR_PHOTOS = {};
     if (e.repeat) return;
     ensureAudio();
     if (currentScreen === 'race') {
+      if (e.code==='KeyP' && !mapped && race?.mode!=='multiplayer' && race?.state==='racing' && window.GTReplay) {
+        e.preventDefault();togglePause();window.GTReplay.open(race,race.player.braking);return;
+      }
       if (e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
       if (keyMatches(e, 'camera')) { cycleCamera(); return; }
       if (keyMatches(e, 'restart')) { restartRace(); return; }
       if (keyMatches(e, 'mute')) { toggleMute(); return; }
-      if (keyMatches(e, 'horn')) { try { window.NFSAudio.horn(); window.NFSAudioExt?.event?.('horn', 0.9); } catch (err) {} return; }
+      if (keyMatches(e,'horn')) { if (!e.repeat) soundHorn(); return; }
     }
     if (currentScreen === 'pause' && e.key === 'Escape') { togglePause(); return; }
     if (currentScreen === 'splash' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromSplash(); return; }
@@ -17387,6 +17514,7 @@ window.NFS_CAR_PHOTOS = {};
     });
 
     $('pauseResume').addEventListener('click', togglePause);
+    $('pauseReplay')?.addEventListener('click',()=>window.GTReplay?.open(race,race?.player.braking));
     $('hudPause').addEventListener('click', e => { e.preventDefault(); togglePause(); });
     const hpd = $('hudPauseDesk');
     if (hpd) {
@@ -17476,7 +17604,7 @@ window.NFS_CAR_PHOTOS = {};
     const wheel = $('tWheel');
     if (wheel) {
       const ring = wheel.querySelector('.twheel-ring');
-      let wheelPtr = null, startX = 0, lastAngle = 0, dragged = false;
+      let wheelPtr = null, startX = 0, lastAngle = 0, dragged = false, hubTap=false;
       const setSteerVisual = deg => {
         const clamped = Math.max(-105, Math.min(105, deg));
         lastAngle = clamped;
@@ -17490,7 +17618,8 @@ window.NFS_CAR_PHOTOS = {};
       const releaseWheel = e => {
         if (!e || e.pointerId === wheelPtr) {
           try { if (e && wheel.releasePointerCapture) wheel.releasePointerCapture(e.pointerId); } catch (err) {}
-          wheelPtr = null; dragged = false; lastAngle = 0;
+          if (e?.type==='pointerup' && hubTap && !dragged) soundHorn();
+          wheelPtr = null; dragged = false; lastAngle = 0; hubTap=false;
           wheel.classList.remove('grabbing');
           touchSteer = 0;
           keys.left = false; keys.right = false;
@@ -17506,7 +17635,8 @@ window.NFS_CAR_PHOTOS = {};
         // Instant response if user taps left/right side of the wheel
         const rect = wheel.getBoundingClientRect();
         const rel = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
-        if (Math.abs(rel) > 0.18) setSteerVisual(rel * 72);
+        hubTap=Math.hypot(rel,(e.clientY-rect.top)*2/rect.height-1)<.30;
+        if (!hubTap && Math.abs(rel) > 0.18) setSteerVisual(rel * 72);
         ensureAudio();
       }, { passive: false });
       wheel.addEventListener('pointermove', e => {

@@ -130,7 +130,10 @@
 
   function disposeActor(actor) {
     if (!actor) return;
+    if (actor.person) actor.person.actor=null;
     if (actor.group && actor.group.parent) actor.group.parent.remove(actor.group);
+    // Cloned skinned actors own bone textures, geometry and source materials
+    // remain shared by templates and must outlive a pool replacement.
     actor.group?.traverse(node=>{ if(node.isSkinnedMesh) node.skeleton?.dispose?.(); });
     if (actor.clonedMats) {
       for (const m of actor.clonedMats) {
@@ -157,6 +160,9 @@
       else if (nm === 'UpperArmR') bones.armR = n;
       else if (nm === 'LowerArmL') bones.foreL = n;
       else if (nm === 'LowerArmR') bones.foreR = n;
+      else if (nm === 'FootL') bones.footL = n;
+      else if (nm === 'FootR') bones.footR = n;
+      else if (nm === 'HandR') bones.handR = n;
       else if (nm === 'Torso') bones.torso = n;
       else if (nm === 'Head') bones.head = n;
     });
@@ -167,6 +173,23 @@
       if (b.parent) b.parent.getWorldQuaternion(pw);
       b.userData._parentWorldRest = pw;
       b.userData._parentWorldRestInv = pw.clone().invert();
+    }
+    // Rest angles differ across the short and tall rigs. Measure once on
+    // the unposed skeleton and solve subsequent footfalls in character space.
+    const joint = bone => bone.getWorldPosition(new THREE.Vector3());
+    const leg = (hip,knee,ankle) => {
+      if (!hip || !knee || !ankle) return null;
+      const a=joint(hip), b=joint(knee), c=joint(ankle);
+      const up=Math.atan2(b.z-a.z,a.y-b.y);
+      return {hip,knee,ankle,up,bend:up-Math.atan2(c.z-b.z,b.y-c.y),
+        thigh:Math.hypot(b.z-a.z,a.y-b.y),calf:Math.hypot(c.z-b.z,b.y-c.y),
+        height:a.y-c.y,offset:c.z-a.z};
+    };
+    bones.left=leg(bones.legL,bones.shinL,bones.footL);
+    bones.right=leg(bones.legR,bones.shinR,bones.footR);
+    if (bones.foreR && !bones.handR) {
+      const elbow=joint(bones.foreR);
+      bones.grip=bones.foreR.worldToLocal(elbow.clone().sub(joint(bones.armR)).multiplyScalar(.95).add(elbow));
     }
     return bones;
   }
@@ -195,6 +218,29 @@
     bone.quaternion.copy(_Q3);
   }
 
+  // The stance foot moves backward at pavement speed. The opposite foot
+  // lifts through a Hermite return with equal velocity at toe-off and strike.
+  function poseLeg(leg, phase, stride, sink, amp) {
+    if (!leg) return;
+    let offset=.25-phase, lift=0, toe=0;
+    if (phase>.5) {
+      const t=2*phase-1, arch=Math.sin(Math.PI*t);
+      offset=-.25+t*(t*(3-2*t)-.5);
+      lift=arch*leg.height*.112*amp;
+      toe=arch*(.42-.64*t)*amp;
+    }
+    const dz=leg.offset+stride*offset;
+    const dy=leg.height-sink-lift;
+    const {thigh,calf}=leg;
+    const cos=(dy*dy+dz*dz-thigh*thigh-calf*calf)/(2*thigh*calf);
+    const flex=Math.acos(Math.max(-1,Math.min(1,cos)));
+    const a=leg.up-Math.atan2(dz,dy)-Math.atan2(calf*Math.sin(flex),thigh+calf*Math.cos(flex));
+    const k=flex-leg.bend;
+    applyCharRot(leg.hip,a,0,0);
+    applyCharRot(leg.knee,k,0,0);
+    applyCharRot(leg.ankle,toe-a-k,0,0);
+  }
+
   function ensureLoading() {
     if (loading || !window.THREE?.GLTFLoader) return loading;
     const loader = new window.THREE.GLTFLoader();
@@ -218,7 +264,7 @@
       poolGroup.name = 'RealPeoplePool';
       scene.add(poolGroup);
       parentScene = scene;
-      for(const actor of POOL) disposeActor(actor);
+      for (const actor of POOL) disposeActor(actor);
       POOL.length = 0;
     }
     return poolGroup;
@@ -228,7 +274,8 @@
     if (!readyCount) return null;
     const wantWoman = !!person.female;
     const candidates = [];
-    for (const { def } of TEMPLATES.values()) {
+    for (const def of DEFS) {
+      if (!TEMPLATES.has(def.key)) continue;
       if (wantWoman && def.role !== 'woman') continue;
       if (!wantWoman && def.role === 'woman') continue;
       let w = def.weight;
@@ -238,7 +285,7 @@
       for (let i = 0; i < w; i++) candidates.push(def);
     }
     if (!candidates.length) {
-      for (const { def } of TEMPLATES.values()) candidates.push(def);
+      for (const def of DEFS) if (TEMPLATES.has(def.key)) candidates.push(def);
     }
     return candidates[Math.abs(seed) % candidates.length] || null;
   }
@@ -290,54 +337,79 @@
 
   function place(person, x, y, z, yaw, gaitPhase, walkAmp, idlePhase, seed, cityId) {
     if (!poolGroup || !readyCount || person.seated) return false;
-    const preferred = person.rigChoice || pickDef(person, seed, cityId);
-    if (!preferred) return false;
-    const actor = acquireActor(preferred, seed);
+    // Keep the same outfit across depth sorting and avoid rebuilding the
+    // weighted model list every frame. Released actor references expire on recycle.
+    if (!person.model || person.modelCount!==readyCount) {
+      person.model = pickDef(person, seed, cityId);
+      person.modelCount = readyCount;
+    }
+    let def=person.model;
+    if (!def) return false;
+    const previous=person.actor;
+    const actor=previous?.key===def.key && previous.group.parent===poolGroup && previous.usedFrame!==frameTag
+      ? previous : acquireActor(def,seed);
     if (!actor) return false;
-    const def = person.rigChoice = actor.def;
+    def=person.model=actor.def;
+    if (previous && previous!==actor) previous.person=null;
+    if (actor.person && actor.person!==person) actor.person.actor=null;
+    person.actor=actor; actor.person=person; actor.usedFrame=frameTag;
     const g = actor.group;
     g.visible = true;
     const amp = Math.max(0, Math.min(1, Number(walkAmp) || 0));
-    const s = Math.sin(gaitPhase) * amp;
-    const c = Math.cos(gaitPhase) * amp;
-    const breath = Math.sin(idlePhase * 0.65) * 0.025 * (1 - amp * 0.6);
-    // Inverted-pendulum walk bob: highest at passing (cos=±1), lowest at full split (sin=±1)
-    const bob = amp > 0.02 ? Math.abs(Math.cos(gaitPhase)) * 0.026 * amp : Math.sin(idlePhase * 0.6) * 0.005;
-    const sway = Math.sin(gaitPhase) * 0.012 * amp;
-    g.position.set(x, y + bob, z);
-    g.rotation.set(0, yaw, sway);
-    const hs = (person.height || def.height) / def.height;
-    g.scale.setScalar(Math.max(0.68, Math.min(1.12, hs)));
-
-    // Animate ALL 7 real skeletons in character-space axes (+X left, +Y up, +Z front).
-    // Speed-matched gait: both phase rate AND swing amplitude taper smoothly with ground speed.
-    // Negative rx swings a downward limb forward (+Z); positive rx bends knees backward (-Z).
-    const b = actor.bones;
+    const phase=(gaitPhase/(2*Math.PI)+.75)%1;
+    const s=Math.cos(phase*2*Math.PI)*amp;
+    const c=Math.sin(phase*2*Math.PI)*amp;
+    const breath=Math.sin(idlePhase*.97)*.025*(1-amp*.6);
+    const hs=Math.max(.66,Math.min(1.12,(person.height||def.height)/def.height));
+    const stride=(person.stride || .74*(person.height || def.height))*amp/hs;
+    const b=actor.bones;
+    const support=phase<.5 ? b.left : b.right;
+    const footOffset=(.25-(phase%.5))*stride + (support?.offset||0);
+    const height=support?.height || .76;
+    const sink=amp ? Math.max(0,height-Math.sqrt(Math.max(.04,height*height-footOffset*footOffset)))+.005*amp : 0;
+    const shift=.026*c+.011*Math.sin(idlePhase*.83)*(1-amp);
+    g.position.set(x+Math.cos(yaw)*shift,y-sink*hs,z-Math.sin(yaw)*shift);
+    g.rotation.set(0,yaw,0);
+    g.scale.setScalar(hs);
     if (b) {
       const drop = def.armDrop || 0;
-
-      // Legs + anatomically correct swing-phase knee bend (knee bends when passing forward!)
-      applyCharRot(b.legL, -s * 0.44, 0, 0);
-      applyCharRot(b.legR,  s * 0.44, 0, 0);
-      applyCharRot(b.shinL, Math.max(0,  c) * 0.44 + Math.max(0, -s) * 0.12, 0, 0);
-      applyCharRot(b.shinR, Math.max(0, -c) * 0.44 + Math.max(0,  s) * 0.12, 0, 0);
+      const notice=person.react||0, glance=person.glance||0;
+      const chat=person.role==='chat'||person.role==='vendor';
+      const gesture=chat ? Math.max(0,Math.sin(idlePhase*.85+person.phase))**3*(1-notice) : 0;
+      if (amp>.001) {
+        poseLeg(b.left,phase,stride,sink,amp);
+        poseLeg(b.right,(phase+.5)%1,stride,sink,amp);
+        actor.striding=true;
+      } else if (actor.striding) {
+        for (const leg of [b.left,b.right]) {
+          if (!leg) continue;
+          for (const joint of [leg.hip,leg.knee,leg.ankle]) joint.quaternion.copy(joint.userData._restQuat);
+        }
+        actor.striding=false;
+      }
 
       // Left arm (+X): drop from T-pose (-drop around Z) + natural contralateral swing
-      applyCharRot(b.armL, s * 0.34 + breath, 0, -drop);
-      if (b.foreL) applyCharRot(b.foreL, -0.08 * (1 - amp) - (0.14 + Math.max(0, -s) * 0.28) * amp, 0, 0);
+      applyCharRot(b.armL, s*.32+breath-.28*gesture-.12*notice, 0, -drop+.11*notice);
+      applyCharRot(b.foreL,-.13-Math.max(0,-s)*.32-.93*gesture-.45*notice,0,0);
 
       // Right arm (-X): drop from T-pose (+drop around Z), or raise cleanly forward to hold umbrella
       if (person.umbrella) {
-        applyCharRot(b.armR, -0.95, 0, drop * 0.92);
-        if (b.foreR) applyCharRot(b.foreR, -0.55, 0, drop * 0.25);
+        applyCharRot(b.armR, -.39, 0, drop*.95);
+        applyCharRot(b.foreR, -1.47, 0, 0);
       } else {
         applyCharRot(b.armR, -s * 0.34 - breath, 0, drop);
         if (b.foreR) applyCharRot(b.foreR, -0.08 * (1 - amp) - (0.14 + Math.max(0, s) * 0.28) * amp, 0, 0);
       }
 
       // Subtle forward lean + counter-twist scaled by walk speed; gentle head scan when idle
-      applyCharRot(b.torso, 0.038 * amp + breath * 0.28, s * 0.085, 0);
-      applyCharRot(b.head, 0, -s * 0.055 + Math.sin(idlePhase * 0.45) * 0.14 * (1 - amp * 0.8), 0);
+      applyCharRot(b.torso,.038*amp+breath*.28-.047*notice,s*.085+glance*.25,-.024*c);
+      applyCharRot(b.head,.064*gesture-.027*notice,glance*.61-s*.055+
+        Math.sin(idlePhase*.45)*.14*(1-amp*.8)*(1-notice),.018*c);
+      if (person.umbrella && b.foreR) {
+        const grip=person.grip || (person.grip=new THREE.Vector3());
+        if (b.handR) b.handR.getWorldPosition(grip);
+        else b.foreR.localToWorld(grip.copy(b.grip));
+      }
     }
     return true;
   }

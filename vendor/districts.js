@@ -89,9 +89,14 @@
         c.fillRect(x,y,.45+2.2*random(),random()*.9+1);
       }
       // Rain leaves narrow streaks on vertical concrete faces below the coping.
-      for(let i=0;i<36;i++) {
-        c.fillStyle='rgba(70,59,47,.055)';
+      for(let i=0;i<65;i++) {
+        c.fillStyle='rgba(70,59,47,.11)';
         c.fillRect(256*random(),0,1+random()*3,random()*random()*140);
+        const x=256*random(), r=4+random()*22;
+        const stain=c.createRadialGradient(x,252,0,x,252,r);
+        stain.addColorStop(0,'rgba(73,67,44,.23)');
+        stain.addColorStop(1,'rgba(86,76,50,0)');
+        c.fillStyle=stain;c.fillRect(x-r,252-r,r*2,r+4);
       }
     });
   }
@@ -178,6 +183,48 @@
     });
   }
 
+  // Measure the box face in metres. A twenty metre apartment should have
+  // many more masonry courses than its rooftop service room. A second,
+  // untiled mask supplies capillary staining and water runs below the coping.
+  function wallFinish(T, material, wear, brick) {
+    if (+T.REVISION<187) return material;
+    const rain={value:0};
+    material.userData.rain=rain;
+    material.customProgramCacheKey=()=>brick?'gt-lime-brick':'gt-lime-stone';
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.gtWash={value:wear};
+      shader.uniforms.gtRain=rain;
+      const header='varying vec4 gtWall;\n';
+      shader.vertexShader=header+shader.vertexShader.replace('#include <uv_vertex>',`
+        #include <uv_vertex>
+        float faceWidth=length(mat3(instanceMatrix)*vec3(normal.z,0.,-normal.x));
+        float faceHeight=length(instanceMatrix[1].xyz);
+        vec2 extent=vec2(faceWidth,faceHeight);
+        vec2 course=uv*extent*${brick?'vec2(.131,.165)':'vec2(.193,.205)'};
+        float phase=fract(dot(instanceColor,vec3(3.82,4.91,12.7))+faceWidth*.712);
+        gtWall=vec4(mix(uv.x,1.-uv.x,step(.5,phase)),uv.y,faceHeight,phase);
+        if(abs(normal.y)<.2) {
+          vMapUv=course+vec2(phase,.0);
+          vBumpMapUv=vMapUv;
+        }else gtWall.z=0.;
+      `);
+      shader.fragmentShader=header+'uniform sampler2D gtWash; uniform float gtRain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec3 age=texture2D(gtWash,gtWall.xy).rgb;
+        float height=gtWall.z*gtWall.y;
+        float top=gtWall.z-height;
+        float damp=1.-smoothstep(.05,1.38+gtWall.w*.7,height);
+        float cornice=1.-smoothstep(.0,.72,top);
+        float courseHeight=mod(top,3.2);
+        float overhang=(1.-smoothstep(.03,.51,courseHeight))*smoothstep(3.9,5.,gtWall.z);
+        vec3 patina=mix(vec3(1.),age,.46+gtRain*.18);
+        patina*=1.-damp*vec3(.39,.37,.33)-cornice*.36-overhang*.21;
+        diffuseColor.rgb*=mix(vec3(1.),patina,smoothstep(.35,1.42,gtWall.z));
+      `);
+    };
+    return material;
+  }
+
   // Reflected roof silhouettes and partly drawn curtains for residential
   // glazing. Behind a storefront the same glass reveals stocked shelves.
   function glazing(T, shop, lit) {
@@ -225,6 +272,10 @@
         }
       }
       if (!lit && !shop) {
+        for(let k=0;k<70;k++){
+          c.fillStyle=k%3?'#bcbbb223':'#231e151e';
+          c.fillRect(random()*256,12,.5+random()*2,5+random()*75);
+        }
         // Interior blinds, reflected cables and deep frame reveal.
         for (let y=16;y<48;y+=6) {
           c.fillStyle='rgba(194,207,203,.28)'; c.fillRect(0,y,256,2);
@@ -309,11 +360,11 @@
   // Trace the viewing ray to the back, floor or side of a window-sized room.
   // Derive the tangent frame from the instance so it follows curves, bends,
   // opposite sides of the street and oblique views in the water pass.
-  function recess(T, material, atlas, shop) {
+  function recess(T, material, atlas, shop, unlit=false) {
     if (+T.REVISION<187) return material;
     const amount={value:1};
     material.userData.depthMix=amount;
-    material.customProgramCacheKey=()=>shop?'gt-shop-1':'gt-flat-1';
+    material.customProgramCacheKey=()=>shop?'gt-shop-2':unlit?'gt-day-room':'gt-flat-2';
     material.onBeforeCompile=shader=>{
       shader.uniforms.uRoomAtlas={value:atlas};
       shader.uniforms.uRoomMix=amount;
@@ -341,13 +392,16 @@
         float past=clamp(1.-hit.z/.73,0.,1.);
         vec2 localUV=mix(hit.xy,vec2(.5),past*.19);
         vec2 atlasUV=(clamp(localUV,.015,.985)+vec2(vRoomType,${shop?'0.':'1.'}))*.5;
-        vec3 radiance=texture2D(uRoomAtlas,atlasUV).rgb*mix(1.22,.32,smoothstep(.0,.31,past));
+        vec3 gtRoomLight=texture2D(uRoomAtlas,atlasUV).rgb*mix(1.22,.32,smoothstep(.0,.31,past));
         vec2 margins=min(pane,1.-pane);
         float opening=smoothstep(.026,.067,margins.y)*smoothstep(.02,.07,margins.x);
         float bar=${shop?'abs(margins.x-.37)':'abs(pane.x-.5)'};
         opening*=smoothstep(.007,.018,bar)*smoothstep(.006,.018,abs(pane.y-.77));
         opening*=smoothstep(.05,.47,vRoomRay.z)*uRoomMix;
-        diffuseColor.rgb=mix(diffuseColor.rgb,radiance*diffuseColor.a,${shop?'.77':'.69'}*opening);
+        // A small share of interior light filters through daylight glazing.
+        // Viewed along the façade it gives way to reflected sky.
+        vec3 gtInterior=gtRoomLight*diffuseColor.a*${unlit?'vec3(.21,.26,.31)':'vec3(1.)'};
+        diffuseColor.rgb=mix(diffuseColor.rgb,gtInterior,${shop?'.77':unlit?'.52':'.69'}*opening);
       `);
     };
     return material;
@@ -604,45 +658,51 @@
         c.strokeStyle=col;c.lineWidth=width;
         c.beginPath();c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.stroke();
       }
-      line(256,512,0,-477,'#594b33',12);
-      for(let k=0;k<29;k++) for(const side of [-1,1]) {
-        const t=(k+random()*.64)/29, y=504-t*448;
-        const dx=side*(.68+.32*random())*(210-166*t);
+      line(256,512,0,-477,'#493923',9);
+      // Deliberate openings between sprays survive minification. Keep the
+      // strongest twigs opaque so the crown remains legible at a distance.
+      for(let k=0;k<19;k++) for(const side of [-1,1]) {
+        const t=(k+random()*.94)/19, y=504-t*448;
+        const dx=side*(.51+.49*random())*(204-164*t);
         const dy=-Math.min(y*.7,(.32+.55*random())*166);
         line(256,y,dx,dy,'#42553f',5);
         for(let j=0;j<19;j++) {
           const u=j/19, x=256+u*dx, yy=y+u*dy;
           const len=(.24+random()*.76)*(1-t*.5)*63;
           const vx=side*len*(j%2?.84:-.29), vy=-len*(j%2?.23:1);
-          const light=(24+u*16+t*12+random()*9)|0;
-          const color='hsl('+(98+random()*28)+',25%,'+light+'%)';
-          line(x,yy,vx,vy,color,7);
+          const light=(22+u*13+t*11+random()*11)|0;
+          const color='hsl('+(99+random()*21)+',19%,'+light+'%)';
+          line(x,yy,vx,vy,color,4.9);
           for(let l=0;l<11;l++){
             const f=l/11;
             line(x+vx*f,yy+vy*f,side*(random()*27-10),-3-random()*24,
-              l%4===0?'#abbf89':color,2+random()*2);
+              l%5===0?'#acb086':color,1.5+random()*1.8);
           }
         }
       }
     });
-    const vertices=[],indices=[],uv=[];
+    const vertices=[],indices=[],uv=[],color=[];
     for(let i=0;i<15;i++) {
       const shoot=i>=9, a=i*2.39996+.08*Math.sin(i*6.7);
       const length=shoot ? .46+.17*Math.cos(i*4.47) : .87+.18*Math.sin(i*4.15+.93);
       const pitch=shoot ? .56+.18*Math.sin(i*5.3) : .22*Math.sin(i*7.9);
-      const twist=.63*Math.cos(i*3.75);
+      const twist=.78*Math.cos(i*3.75);
       for(let j=0;j<=3;j++) for(let k=-1;k<=1;k++) {
-        const t=j/3,r=t*length,w=k*(.28+.16*Math.sin(t*Math.PI)-.08*t)*(shoot ? .83 : 1);
+        const t=j/3,r=t*length,w=k*(.2+.21*Math.sin(t*Math.PI)-.062*t)*(shoot ? .69 : 1);
         const y=pitch*t+(shoot ? .065*Math.sin(t*Math.PI) : -.42*t*t+.081*Math.sin(5*t)+.19*t**6);
         vertices.push(Math.cos(a)*r+Math.sin(a)*w,y-Math.abs(w)*.64+twist*w,
           Math.sin(a)*r-Math.cos(a)*w);
         uv.push((k+1)*.5,t);
+        const exposure=.38+.63*t+(shoot?.15:0)+.09*Math.sin(i*1.82);
+        color.push(exposure,exposure,exposure*(1.08-.12*t));
         const q=vertices.length/3-1;
         if(j&&k>-1) indices.push(q-4,q-1,q,q-4,q,q-3);
       }
     }
-    return [surface(T,vertices,indices,uv),new T.MeshLambertMaterial({
-      map:needles, alphaTest:.32, side:T.DoubleSide
+    const crown=surface(T,vertices,indices,uv);
+    crown.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    return [crown,new T.MeshLambertMaterial({
+      map:needles,vertexColors:true,alphaTest:.36,side:T.DoubleSide
     })];
   }
 
@@ -651,11 +711,11 @@
     const rings=finish(T,256,512,(c,random)=>{
       c.fillStyle='#75644d'; c.fillRect(0,0,256,512);
       for(let j=-1;j<=32;j++)for(let i=-1;i<=6;i++) {
-        const x=(i+(j%2)*.5)*256/6, y=j*16;
+        const x=(i+(j%2)*.5)*256/6+random()*4-2, y=j*16+random()*6-3;
         const wash=c.createLinearGradient(x,y-14,x,y+14);
         wash.addColorStop(0,'#4e392b');
         wash.addColorStop(.63,'hsl(32,26%,'+(39+random()*16)+'%)');
-        wash.addColorStop(.85,'#ccb493');
+        wash.addColorStop(.85,'#ad916c');
         wash.addColorStop(1,'#624b36');
         c.fillStyle=wash;c.beginPath();
         c.moveTo(x,y-14);c.lineTo(x+21,y);c.lineTo(x,y+14);c.lineTo(x-21,y);
@@ -665,6 +725,16 @@
           c.fillRect(x+random()*28-14,y-6,.5+random(),3+random()*9);
         }
       }
+      // Grey sun-bleached and abraded old bark interrupted by pruning scars.
+      for(let j=0;j<460;j++) {
+        const x=random()*256,y=190+random()*320;
+        c.fillStyle=j%3?'#44372970':'#a898827a';
+        c.fillRect(x,y,1+random()*5,2+random()*26);
+      }
+      const salt=c.createLinearGradient(0,0,0,512);
+      salt.addColorStop(0,'#65553c00');salt.addColorStop(.76,'#8c806b7c');
+      salt.addColorStop(.96,'#6d6557a6');salt.addColorStop(1,'#1f231fb3');
+      c.fillStyle=salt;c.fillRect(0,0,256,512);
     });
     const p=[],uv=[],faces=[];
     for(let i=0;i<=18;i++)for(let k=0;k<=10;k++) {
@@ -789,21 +859,27 @@
 
   // Project the whole route in metres. Adjacent road strips share coordinates,
   // even through bends, and the second octave breaks up repeated features.
-  function naturalMaterial(T,base,basis,scale) {
+  function naturalMaterial(T,base,basis,scale,datum) {
     const mat=new T.MeshLambertMaterial({map:base});
     mat.customProgramCacheKey=()=> 'survey-ground-'+scale;
     mat.onBeforeCompile=shader=>{
       shader.uniforms.gtBasis={value:basis};
-      shader.vertexShader='uniform vec4 gtBasis; varying vec2 gtUV;\n'+shader.vertexShader.replace(
+      shader.uniforms.gtDatum=datum;
+      shader.vertexShader='uniform vec4 gtBasis; uniform vec2 gtDatum; varying vec2 gtUV;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
         vec3 field=(instanceMatrix*vec4(position,1.)).xyz;
         vec2 survey=mat2(gtBasis.x,gtBasis.y,-gtBasis.y,gtBasis.x)*field.xz+gtBasis.zw;
-        gtUV=(survey+field.y*vec2(.31,.56))*${scale.toFixed(4)};`);
-      shader.fragmentShader='varying vec2 gtUV;\n'+shader.fragmentShader.replace(
+        gtUV=(survey+(field.y+gtDatum.x)*vec2(.31,.56))*${scale.toFixed(4)};`);
+      shader.fragmentShader='uniform vec2 gtDatum; varying vec2 gtUV;\n'+shader.fragmentShader.replace(
         '#include <map_fragment>',`
         vec3 fine=texture2D(map,gtUV).rgb;
         vec3 broad=texture2D(map,mat2(.26,.18,-.18,.26)*gtUV).rgb;
-        diffuseColor.rgb*=mix(fine,broad,.26);
+        // Reuse the existing low-frequency sample for moss, dry straw and
+        // runoff patches. The light/dark grain stays fixed when climbing.
+        float gtPatch=smoothstep(.016,.19,dot(broad,vec3(.34,.52,.14)));
+        vec3 gtAlbedo=mix(fine,broad,.26);
+        vec3 gtTint=mix(vec3(.62,.85,.77),vec3(1.17,1.09,.92),gtPatch);
+        diffuseColor.rgb*=gtAlbedo*mix(vec3(1.),gtTint,${scale===.22?'gtDatum.y':'.18'});
         `);
     };
     return mat;
@@ -841,17 +917,20 @@
     batch('box',   new T.BoxGeometry(), 8000, wallMat);
     for (const key of ['paving', 'brick', 'stone']) {
       const map=masonry(T,key);
-      batch(key, new T.BoxGeometry(), key === 'paving' ? 330 : 120,
-        new T.MeshStandardMaterial({map, roughness:.89, bumpMap:map, bumpScale:key==='brick' ? .032 : .014}));
+      map.wrapS=map.wrapT=T.RepeatWrapping;
+      const material=new T.MeshStandardMaterial({map,roughness:.89,bumpMap:map,bumpScale:key==='brick'?.032:.014});
+      batch(key,new T.BoxGeometry(),key==='paving'?330:120,
+        key==='paving'?material:wallFinish(T,material,grainTex,key==='brick'));
     }
     batch('lattice',new T.PlaneGeometry(),240,lattice(T));
     batch('reveal',reveal(T),700,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
     batch('sheet',new T.BoxGeometry(),180,new T.MeshStandardMaterial({
       map:foldedMetal(T), metalness:.3, roughness:.49
     }));
-    batch('glass', new T.BoxGeometry(), 1660, new T.MeshStandardMaterial({
-      map: glazing(T,false,false), roughness:.21,metalness:.18,envMapIntensity:.82
-    }));
+    const atlas=+T.REVISION>=187 ? roomAtlas(T) : null;
+    batch('glass', new T.BoxGeometry(), 1660, recess(T,new T.MeshStandardMaterial({
+      map: glazing(T,false,false),roughness:.14,metalness:.24,envMapIntensity:.82
+    }),atlas,false,true));
     // Curved end windows use a continuous wrap of glazing. Four mullioned
     // panels meet at each half turn around the bay.
     const curve=glazing(T,false,false);
@@ -862,22 +941,22 @@
     batch('ledge',new T.CylinderGeometry(.5,.5,1,20),440,wallMat);
     pools.ledge.castShadow=true;
     pools.lattice.castShadow=true;
-    const interiors=+T.REVISION>=187 ? roomAtlas(T) : null;
-    batch('room', new T.BoxGeometry(), 920, recess(T,new T.MeshBasicMaterial({map: glazing(T,false,true)}),interiors,false));
-    batch('display', new T.BoxGeometry(), 140, recess(T,new T.MeshBasicMaterial({map: glazing(T,true,false)}),interiors,true));
+    batch('room', new T.BoxGeometry(), 920, recess(T,new T.MeshBasicMaterial({map: glazing(T,false,true)}),atlas,false));
+    batch('display', new T.BoxGeometry(), 140, recess(T,new T.MeshBasicMaterial({map: glazing(T,true,false)}),atlas,true));
     batch('light', new T.BoxGeometry(), 840,  new T.MeshBasicMaterial());
     batch('gable', makeGableGeo(T), 120, wallMat);
     batch('arch',  makeArchGeo(T),  180, wallMat);
     batch('dome',  makeDomeGeo(T),  120, wallMat);
     batch('cyl',   new T.CylinderGeometry(0.5, 0.5, 1, 10), 440, trimMat);
     batch('dish',  makeDishGeo(T),  72,  new T.MeshLambertMaterial({ side: T.DoubleSide }));
-    const basis=new T.Vector4(1,0,0,0);
-    batch('shelf', shelf(T), 96, naturalMaterial(T,grainTex,basis,.19));
-    batch('verge',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.22));
-    batch('earth',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.27));
+    const basis=new T.Vector4(1,0,0,0), datum={value:new T.Vector2()};
+    batch('shelf', shelf(T), 96, naturalMaterial(T,grainTex,basis,.19,datum));
+    batch('verge',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.22,datum));
+    batch('earth',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.27,datum));
     const stone=pools.stone.material.map;
     let applied;
-    function setSurfaces(id,route,base,c,s,x,z) {
+    function setSurfaces(id,route,base,c,s,x,z,y) {
+      datum.value.set((route?.elevation[base]||0)-y, id==='murree'?1:id==='karachi'?.15:.64);
       if (route) basis.set(c,s,-route.east[base]-c*x+s*z,route.north[base]-s*x-c*z);
       if (applied===pack) return;
       applied=pack;
@@ -977,7 +1056,7 @@
     g.addColorStop(1, 'rgba(9,7,18,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 256);
-    batch('shade', new T.PlaneGeometry().rotateX(-Math.PI / 2), 240, new T.MeshBasicMaterial({
+    batch('shade', new T.PlaneGeometry().rotateX(-Math.PI / 2), 336, new T.MeshBasicMaterial({
       map: new T.CanvasTexture(cv), transparent: true, depthWrite: false
     }));
 
@@ -997,6 +1076,24 @@
       depthWrite:false, opacity:.34, toneMapped:false
     }));
 
+    // A prefiltered, broken lobe for grazing reflections on rough, wet asphalt.
+    // Reuse one instanced pass for both lenses of the entire field.
+    const tail=document.createElement('canvas');
+    tail.width=64; tail.height=128;
+    const tc=tail.getContext('2d');
+    for(let row=0;row<128;row++) {
+      const v=(row-63.5)/64, grit=.58+.42*Math.sin(row*2.431)*Math.cos(row*9.147);
+      for(let col=0;col<64;col++) {
+        const u=(col-31.5+2*Math.sin(row*7.32))/32;
+        const fall=Math.max(0,1-u*u-v*v);
+        tc.fillStyle='rgba(255,255,255,'+fall*fall*grit*(.77+.23*Math.sin(col*8.1+row*11.2))+')';
+        tc.fillRect(col,row,1,1);
+      }
+    }
+    batch('tail',new T.PlaneGeometry().rotateX(-Math.PI/2),32,new T.MeshBasicMaterial({
+      map:new T.CanvasTexture(tail),transparent:true,blending:T.AdditiveBlending,
+      depthWrite:false,toneMapped:false, fog:false
+    }));
     // Place the whole cross-section in its own right/forward frame, including
     // small details like veranda posts that used to drift away on bends.
     let ox = 0, oz = 0, heading = 0, cos = 1, sin = 0;
@@ -2280,7 +2377,7 @@
     }
   }
 
-  function update(T, scene, race, path, behind, base, tier, night, project, smashed, frustum) {
+  function update(T, scene, race, path, behind, base, tier, night, project, smashed, frustum, eye) {
     if (!scenes.has(scene)) scenes.set(scene, build(T, scene));
     const { pools, put, frame, face, seenCities, localBoards } = scenes.get(scene);
     scenes.get(scene).setView(frustum,tier!=='low');
@@ -2318,7 +2415,7 @@
     const river=pools[basin]?.material;
     const route=race.track.route;
     const yaw=(route?.heading[base] || 0)+yaws[behind], c=Math.cos(yaw), s=Math.sin(yaw);
-    scenes.get(scene).setSurfaces(id,route,base,c,s,xs[behind],zs[behind]);
+    scenes.get(scene).setSurfaces(id,route,base,c,s,xs[behind],zs[behind],ys[behind]);
     if (river && route && (coast || dry)) {
       river.uniforms.uWaveBasis.value.set(c,s,
         -route.east[base]-c*xs[behind]+s*zs[behind],
@@ -2330,12 +2427,17 @@
     pools.glass.material.envMapIntensity=.88*daylight;
     pools.bow.material.envMapIntensity=1.11*daylight;
     if(pools.room.material.userData.depthMix) {
+      pools.glass.material.userData.depthMix.value=low?0:1;
       pools.room.material.userData.depthMix.value=low?0:1;
       pools.display.material.userData.depthMix.value=low?0:1;
     }
     pools.paving.material.roughness=.86-wet*.54;
     pools.paving.material.color.setScalar(1-.34*wet);
     pools.sheet.material.roughness=.52-wet*.22;
+    for (const wall of [pools.stone.material,pools.brick.material]) {
+      wall.roughness=.89-wet*.19;
+      if (wall.userData.rain) wall.userData.rain.value=wet;
+    }
     pools.spray.material.emissive.setRGB(.024*daylight,.038*daylight,.009*daylight);
     pools.pine.material.emissive.setRGB(.012*daylight,.027*daylight,.017*daylight);
     pools.spill.material.opacity = .42 * lights;
@@ -2460,7 +2562,9 @@
 
         // Continuous raised paving (7.97..12.57m), drainage curb, and outer earth/water slab
         if (!junction && clearance >= 12.6) {
-          strip(rural ? 'earth' : 'paving', side * 10.27, -.19, 4.6, .66, rural ? 0xe9dfce : 0xc4b6a7);
+          const planted=rural && !dry;
+          strip(planted?'verge':rural?'earth':'paving',side*10.27,-.19,4.6,.66,
+            planted?(hill?0xe9efcd:0xdae8c5):rural?0xe9dfce:0xc4b6a7);
           strip('box', side * 8.12, .09, .28, .20, n % 2 ? 0x393732 : 0xe6c987);
         }
         // Keep the beach and verge off the next carriageway at switchbacks.
@@ -2551,16 +2655,18 @@
         const sway = (.021+gust*.025)*Math.sin(time*1.63+n*.19)+.014*Math.sin(time*2.62+seed*.37);
         if (treeSlot) {
           const spreading=avenue && seed%5!==0;
-          const x=at(spreading?9.84+(seed%5)*.16:9.08);
-          const h=(spreading?6.25:4.25)+(seed%29)*.106;
-          put('shade', x, y + .16, z, 5, 1, 5, 0xffffff, 0, 0, grade);
+          const x=at(spreading?9.84+(seed%5)*.16:9.19+(seed%11)*.069);
+          const h=(spreading?6.23:hill?5.12:4.13)+(seed%29)*(hill?.167:.118);
+          put('shade',x,y+.155,z,4.42,1,5.58,0xffffff,0,0,grade);
+          if(!far) put('shade',x,y+(rural?.167:.192),z,1.47,1,1.95,0xffffff,0,0,grade);
           if (!rural) {
             box(x,y+.155,z,.95,.045,1.6,0x594937);
             for (const s of [-1,1]) box(x+s*.495,y+.2,z,.096,.105,1.72,0xbeb2a0);
           }
           if (!low&&!far) for(let j=-1;j<=1;j+=2) {
-            put('tuft',x+.115*j,y+.19,z+j*.46,.56,.54+.24*Math.sin(seed+j),.62,
-              dry?0xbc995d:hill?0x71964d:0x92ae51,seed*3+j,sway);
+            const pos=j*(rural?.62:.46), scale=rural?.96:.56;
+            put('tuft',x+.115*j,y+.176-pos*Math.tan(grade),z+pos,scale,.54+.24*Math.sin(seed+j),scale,
+              dry?0xbc995d:hill?0x819150:0x92ae51,seed*3+j,sway);
           }
           if (coast && !spreading) {
             const lean=.024+.089*Math.sin(seed), stemH=h*1.23;
@@ -2582,13 +2688,13 @@
                 a%2?0xb1853d:0x88602b,angle,-.31);
             }
           } else if (hill) {
-            const tall=1.36+.29*(seed%7)/6, tiers=low||far?7:10;
+            const tall=1.44+.37*(seed%7)/6, tiers=low||far?7:10;
             put('stem',x,y+h*tall*.5,z,.218,h*tall,.218,0x80654d);
             for(let a=0;a<tiers;a++) {
-              const t=a/(tiers-1), w=(.38-.307*t)*h*(.98+.13*Math.cos(seed*7+a*2.9));
-              const tier=tall*(.36+t*.634+.021*Math.sin(seed+a*4));
+              const t=a/(tiers-1), w=(.31-.248*t)*h*(.98+.19*Math.cos(seed*7+a*2.9));
+              const tier=tall*(.32+t*.67+.03*Math.sin(seed+a*4));
               put('pine',x,y+h*tier,z,w,w*(.96+.41*t**3+.13*Math.sin(seed+a)),w,
-                t<.3?0x85a992:t>.75?0xc2d7ad:0xacc8b7,seed+a*2.31,
+                t<.3?0x83988b:t>.75?0xc2cab2:0xafb5a6,seed+a*2.31,
                 sway*(a+1)*.21+.123*Math.cos(seed+a*2.18),.126*Math.sin(seed+a));
             }
           } else {
@@ -2628,7 +2734,9 @@
           if (!dry) {
             for(let j=0;j<(far||low?1:2);j++) {
               const x=at(14.8+((seed+j*3)%6)), h=5+(seed+j*7)%6, along=j*5-2;
-              put(hill?'stem':'trunk',x,y+h*.49,along,.21,h*1.05,.21,0x6a523f);
+              const floor=y-.08-along*Math.tan(grade);
+              put(hill?'stem':'trunk',x,floor+h*.49,along,.21,h*1.05,.21,0x6a523f);
+              if(!far)put('shade',x,floor+.026,along,4.84,1,4.57,0xffffff,0,0,grade);
               const tiers=far||low ? 4 : hill ? 7 : 5;
               for(let tier=0;tier<tiers;tier++) {
                 const a=tier*(4/(tiers-1));
@@ -2643,13 +2751,16 @@
         if (rural && !water && !low && !far && clearance>17 && radius>21 && offset%3===1) {
           for(let j=-1;j<=1;j++) {
             const scale=.65+.39*Math.cos(seed+j*2.4);
-            put('tuft',at(12.97+1.4*Math.abs(Math.sin(seed+j))),y-.066,z+j*.64,scale,
-              scale*(dry?.66:1),scale,dry?0xceaf77:hill?0x719148:0xa7b968,seed+j*2.03,sway,grade);
+            const inside=hill&&j!==1, pos=j*.64;
+            const x=inside?11.64+.58*Math.sin(seed+j):12.97+1.4*Math.abs(Math.sin(seed+j));
+            put('tuft',at(x),y+(inside?.147:-.066)-pos*Math.tan(grade),z+pos,scale,
+              scale*(dry?.66:hill?.73:1),scale,dry?0xceaf77:hill?(seed%3?0x84955c:0xbaae75):0xa7b968,seed+j*2.03,sway,grade);
           }
         }
 
         // Staggered planters with recessed earth, leaf clusters and small blooms.
         if (!far && !rural && !treeSlot && offset%8===5) {
+          put('shade',at(8.93),y+.158,z,1.73,1,3.49,0xe9d7c9,0,0,grade);
           box(at(8.93),y+.34,z,.78,.42,2.25,wall);
           box(at(8.93),y+.57,z,.84,.08,2.34,0xd1c6b2);
           box(at(8.93),y+.619,z,.69,.035,2.16,0x372925);
@@ -2725,17 +2836,43 @@
     }
 
     frame(0, 0, 0); // project() returns world coordinates.
+    // Keep occlusion on the road as the chassis moves. Wheels create four
+    // compact dark cores inside the broad, softer underbody penumbra.
     function shadow(v) {
-      const q = project(v.z, v.x * 0.9);
-      if (!q || v.ghost || v.finished || v.eliminated) return;
-      put('shade', q.x, q.y - .105, q.z, 3.6, 1, 6.2, 0xffffff, q.yaw,0,q.pitch);
-      if (lights < .03 || q.z > 95 || !v.car) return;
-      const rear = -(v.car.dims?.[0] || 4.1)*.5 - .55 - wet;
-      const width = (v.car.dims?.[1] || 1.7)*.34;
+      const q = project(v.z, v.x * .9);
+      if (!q || v.ghost || v.finished || v.eliminated || q.z < -12 || q.z > 148) return;
+      const length=v.car?.dims?.[0] || (v.kind==='motorbike'?2:4.1);
+      const width=v.car?.dims?.[1] || (v.kind==='motorbike'?.64:1.7);
+      const angle=q.yaw-(v.bodyYaw||0)*(v===race.player?.45:.35);
+      const c=Math.cos(angle), s=Math.sin(angle), y=q.y-.086;
+      const pitch=Math.tan(q.pitch), gradeX=Math.sin(q.yaw)*pitch, gradeZ=Math.cos(q.yaw)*pitch;
+      const near=q.z<(low?14:34);
+      put('shade',q.x,y,q.z,width*1.72,1,length*1.46,0xffffff,angle,0,q.pitch);
+      if (near && v.car) {
+        for (const side of [-1,1]) for (const axle of [-1,1]) {
+          const off=side*width*.413, z=axle*length*.316;
+          const dx=c*off+s*z, dz=c*z-s*off;
+          put('shade',q.x+dx,y-dx*gradeX-dz*gradeZ,q.z+dz,.64,1,1.14,0xffffff,angle,0,q.pitch);
+        }
+      }
+      // Reflect the lamp about the local road plane. The eye-to-virtual-lamp
+      // intersection sets the hotspot, pulling it toward the observer at low angles.
+      if (!eye || wet<.045 || q.z>78 || !v.car || v.wreckTimer>0) return;
+      const lampHeight=(v.car.dims?.[2] || 1.42)*.52;
+      const eyeHeight=eye.y-y+(eye.x-q.x)*gradeX+(eye.z-q.z)*gradeZ;
+      const t=lampHeight/(lampHeight+Math.max(1,eyeHeight));
+      const braking=v.braking || v.speed<4;
+      const intensity=wet*(braking?.85:.25)*(.44+.56*lights)*Math.min(1,(78-q.z)/28);
+      const red=new T.Color().setRGB(intensity,.026*intensity,.008*intensity);
       for(const side of [-1,1]){
-        const red = v.braking || v.speed < 4 ? 0xff1707 : 0x840800;
-        put('spill',q.x+Math.sin(q.yaw)*rear+Math.cos(q.yaw)*side*width,q.y-.092-Math.sin(q.pitch)*rear,
-          q.z+rear*Math.cos(q.yaw)-Math.sin(q.yaw)*side*width,1.04,1,2.4+wet*5,red,q.yaw,0,q.pitch);
+        const lx=q.x+c*side*width*.36-s*length*.49;
+        const lz=q.z-s*side*width*.36-c*length*.49;
+        const dx=eye.x-lx,dz=eye.z-lz;
+        if(dx*s+dz*c>=0)continue;
+        const dist=Math.min(t,5/Math.max(.1,Math.hypot(dx,dz)));
+        const x=lx+dist*dx,z=lz+dist*dz;
+        const h=y-gradeX*(x-q.x)-gradeZ*(z-q.z);
+        put('tail',x,h,z,.55+.36*wet,1,1.5+wet*Math.min(6,1+q.z*.15),red,Math.atan2(dx,dz),0,-q.pitch);
       }
     }
     shadow(race.player);
@@ -2752,5 +2889,42 @@
     return lots;
   }
 
-  window.Districts = { update, layout, loadSurfaces, surfaceMap };
+  // The track module places its model trees after the district pass. Project
+  // the exact roots onto the grass/sand and append AO to the same draw.
+  function groundProps(scene,props,race,path,behind,base) {
+    const state=scenes.get(scene);
+    if(!state)return;
+    const {pools,put}=state, shade=pools.shade, start=shade.count;
+    const N=race.track.N, coast=race.stage.id==='karachi', lake=race.stage.id==='quetta';
+    const zones=window.NFSTracks[race.stage.id].zones;
+    for(const obj of props) {
+      const tag=obj.userData, kind=tag.kind;
+      const tree=tag._isFoliageGLB || /tree|pine|cedar|palm|acacia|neem/i.test(kind);
+      if(!tree && !/beachHut|dhaba|cottage|gazebo|stall/i.test(kind))continue;
+      const ws=tag.assignedWs, idx=(ws-base+N+behind)%N;
+      if(idx<0 || idx+1>=path.ys.length)continue;
+      const pos=obj.position, a=path.yaws[idx];
+      const grade=-Math.atan2(path.ys[idx+1]-path.ys[idx],
+        Math.hypot(path.xs[idx+1]-path.xs[idx],path.zs[idx+1]-path.zs[idx]));
+      const waterside=tag.side>0 && (lake||coast) && zones.some(z=>ws/N>=z.startFrac && ws/N<z.endFrac &&
+        (z.id==='clifton'||z.id==='dodarya'||z.id==='hanna-lake'));
+      if(waterside && lake && tree) {obj.visible=false;continue;}
+      const level=path.ys[idx]+(waterside?(lake?-.22:.04):-.08);
+      // The renderer resets each object to the road datum before every call.
+      pos.y=level-(tree?.085:.03);
+      if(idx>behind+31 || waterside && lake)continue;
+      const cluster=tree && /cluster/i.test(kind);
+      const w=tree?(cluster?5.57:3.71):7.87;
+      put('shade',pos.x,level+.021,pos.z,w,1,w*1.19,0xffffff,a,0,grade);
+      if(tree && idx<behind+19)
+        put('shade',pos.x,level+.026,pos.z,1.21,1,1.35,0xffffff,a,0,grade);
+    }
+    if(start!==shade.count) {
+      shade.visible=true;
+      upload(shade.instanceMatrix,shade.count);
+      upload(shade.instanceColor,shade.count);
+    }
+  }
+
+  window.Districts = { update, layout, loadSurfaces, surfaceMap, groundProps };
 })();

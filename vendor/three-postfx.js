@@ -177,24 +177,33 @@
         '  }',
         '  rgb*=1.-min(.44,.19*ao)*(1.-smoothstep(42.,105.,-p.z));',
         // Only trace glossy reflections on nearby upward-facing, wet ground.
-        '  if(uWet>.08 && uQuality>.5 && p.y<-.8 && norm.y>.90 && p.z>-40.) {',
+        '  float film=1.-textureLod(tScene,vUv,0.).a;',
+        '  if(uWet>.06 && film>.035 && p.y<-.45 && norm.y>.77 && p.z>-46.) {',
         '    vec3 ray=reflect(normalize(p),norm);',
-        '    float previous=-1.;',
+        '    float previous=-1., prevT=.05;',
         '    for(int i=0;i<14;i++){',
-        '      float t=.17+.155*float((i+1)*(i+1));',
+        '      float t=.14+mix(.205,.125,uQuality)*float((i+1)*(i+1));',
         '      vec3 probe=p+norm*.07+t*ray;',
         '      if(probe.z>-.2) break;',
         '      vec2 uv=.5-.5*probe.xy/(probe.z*uLens);',
         '      if(any(greaterThan(abs(uv-.5),vec2(.497)))) break;',
         '      float diff=-probe.z-viewDistance(uv);',
-        '      if(previous<0. && diff>0. && diff<.45+.19*t){',
+        '      if(previous<0. && diff>0.){',
+        '        float lo=prevT, hi=t;',
+        '        for(int j=0;j<4;j++){',
+        '          float mid=.5*(lo+hi);',
+        '          vec3 point=p+norm*.07+mid*ray;',
+        '          vec2 q=.5-.5*point.xy/(point.z*uLens);',
+        '          if(-point.z>viewDistance(q)){hi=mid;uv=q;} else lo=mid;',
+        '        }',
+        '        if(-(p.z+norm.z*.07+hi*ray.z)-viewDistance(uv)>.24+.035*t)break;',
         '        float edge=1.-smoothstep(.38,.5,max(abs(uv.x-.5),abs(uv.y-.5)));',
-        '        vec2 offset=uTexel*vec2(1.,2.)*(1.+t*.12);',
+        '        vec2 offset=uTexel*vec2(1.2,3.)*(1.+t*.075)*(1.45-film);',
         '        vec3 reflection=(textureLod(tScene,uv,0.).rgb*2.+textureLod(tScene,uv+offset,0.).rgb+textureLod(tScene,uv-offset,0.).rgb)*.25;',
-        '        rgb=mix(rgb,reflection,uWet*edge*.31*(1.-smoothstep(16.,38.,-p.z)));',
+        '        rgb=mix(rgb,reflection,min(.61,film*.76)*edge*(1.-smoothstep(20.,46.,-p.z)));',
         '        break;',
         '      }',
-        '      previous=diff;',
+        '      previous=diff; prevT=t;',
         '    }',
         '  }',
         '  return rgb;',
@@ -410,7 +419,7 @@
           compMat.uniforms.uLens.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5]);
           compMat.uniforms.uClip.value.set(camera.near,camera.far);
           compMat.uniforms.uWet.value=Math.min(1,opts.wet || 0);
-          compMat.uniforms.uQuality.value=opts.tier==='high' ? 1 : 0;
+          compMat.uniforms.uQuality.value=opts.tier==='high' ? 1 : .45;
           const sun=opts.solar, shadow=sun?.shadow, u=compMat.uniforms;
           u.uMist.value=0;
           u.tSunDepth.value=shadow?.map?.depthTexture || null;

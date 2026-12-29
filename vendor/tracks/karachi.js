@@ -996,9 +996,103 @@
   // --------------------------------------------------------------------------
   // Architecture & Props (realistic car/human scale: door 2.1m, story 3.2m)
   // --------------------------------------------------------------------------
+  // The original kiosk entrance faces the beach. Give the street side a
+  // working tea or juice counter too, including shutters, stocks and an old
+  // painted fascia. Bake into the wall so the passing fleet pays no new pass.
+  function kioskWall(T, seed) {
+    const tea=seed%5<3, key=tea?'chai':'juice';
+    return cachedMat(T, 'beachSide|'+key, () => {
+      const map=makeCanvasTex(T,512,512,c=>{
+        let state=tea?3571:4277;
+        const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+        const box=(x,y,w,h,ink)=>{c.fillStyle=ink;c.fillRect(x,y,w,h);};
+        const paint=tea?'#357069':'#b35331', dark=tea?'#203f3c':'#4a2b26';
+        box(0,0,512,320,'#d6c9ac');
+        box(0,228,512,92,paint);
+        for(let x=0;x<512;x+=16) {
+          box(x,0,2,320,'#35281972');
+          box(x+2,0,1,307,'#fce4af8c');
+        }
+        box(44,10,424,69,dark);
+        box(48,13,416,60,'#edd8a3');
+        box(51,16,410,54,paint);
+        c.textAlign='center'; c.fillStyle='#fff4cc';
+        c.font='bold 36px Georgia,serif';
+        c.fillText(tea?'SEA VIEW CHAI':'FRESH JUICE',194,57,261);
+        c.font='bold 34px Arial,sans-serif';
+        c.fillText(tea?'چائے':'تازہ جوس',396,53,110);
+        box(53,82,406,165,'#40352a');
+        box(60,88,392,145,'#181a19');
+        for(let y=123;y<=216;y+=46) {
+          for(let x=78;x<431;x+=13) {
+            if(rand()<.2)continue;
+            const h=13+rand()*12;
+            box(x,y-h,10,h,['#946031','#b69154','#506546','#763d34'][(rand()*4)|0]);
+            box(x+3,y-h-8,4,8,'#746f46');
+            box(x+1,y-h+4,8,6,'#d4bb8d');
+            box(x+1,y-h,1,h,'#f4e1b941');
+          }
+          box(68,y,376,5,'#624933');
+          box(68,y,376,1,'#94734e');
+        }
+        const glow=c.createRadialGradient(206,96,2,206,96,135);
+        glow.addColorStop(0,'#ffb34794');glow.addColorStop(1,'#f2ad5700');
+        box(65,90,374,140,glow);
+        box(134,92,156,4,'#ffedc1');
+        for(const x of [18,395]) {
+          box(x,80,99,168,'#46332b');
+          for(let j=0;j<17;j++){
+            box(x+6,86+9*j,87,7,paint);
+            box(x+6,86+9*j,87,2,'#e4d6ad72');
+          }
+        }
+        for(const x of [114,252,390]) box(x,80,7,152,'#3b2719');
+        box(23,225,466,14,'#49362a');
+        box(23,225,466,4,'#d9b88a');
+        const ao=c.createLinearGradient(0,0,0,320);
+        ao.addColorStop(0,'#170e0b9a');ao.addColorStop(.14,'#42231000');
+        ao.addColorStop(.69,'#22130a00');ao.addColorStop(.76,'#22130a78');
+        ao.addColorStop(.9,'#2c1b163d');ao.addColorStop(1,'#2c1b16bf');
+        box(0,0,512,320,ao);
+        for(let n=0;n<3600;n++)box(rand()*512,rand()*320,.4+rand()*2,rand()*4,n%2?'#eee4be36':'#3f2e262a');
+        // The remaining faces carry siding and high screened vents. Reserve
+        // the middle of these faces for the entrance and its shutter.
+        box(0,320,512,192,'#c6b698');
+        box(0,458,512,54,paint);
+        for(let x=0;x<512;x+=24){
+          box(x,320,2,192,'#43362488');
+          box(x+2,320,2,177,'#efdfbe96');
+        }
+        for(let x=38;x<500;x+=163){
+          box(x,337,102,22,'#514537');
+          for(let n=0;n<10;n++)box(x+3,339+n*2,96,1,'#b09e84');
+        }
+        for(let x=0;x<512;x+=509) box(x,320,4,192,'#4f3b29');
+        for(let n=0;n<110;n++)box(rand()*512,320,1+rand()*6,rand()*rand()*98,'#31221326');
+        box(0,506,512,6,'#3a2d26');
+      });
+      return new T.MeshStandardMaterial({map,roughness:.81,metalness:.02});
+    });
+  }
+
+  // Both stalls use the same two atlases. The dhaba has a freestanding
+  // painted sign, so its serving window skips the top 80px of the atlas.
+  function kioskShell(T, dhaba) {
+    return cachedGeo(T,dhaba?'dhabaShell':'beachKiosk',()=>{
+      const geo=dhaba?new T.BoxGeometry(5.4,3.1,2.2):new T.BoxGeometry(4.2,2.7,3);
+      const {normal,uv}=geo.attributes;
+      for(let i=0;i<uv.count;i++) {
+        const hatch=dhaba?normal.getZ(i)>.5:normal.getZ(i)<-.5;
+        const range=hatch?(dhaba?238:318):190;
+        uv.setY(i,((hatch?193:1)+uv.getY(i)*range)/512);
+      }
+      return geo;
+    });
+  }
+
   function buildBeachHut(T, seed) {
     const g = new T.Group();
-    const wallMat = lambert(T, pick([0xf0e1cc, 0xf2d1c1, 0xd8eaf0, 0xf2e6b6], seed));
+    const wallMat = kioskWall(T,seed);
     const roofMat = lambert(T, pick([0xc94a42, 0x2674a6, 0xd97324, 0x168a73], seed + 1));
     const woodMat = lambert(T, 0x734b2e);
     const plinthMat = lambert(T, 0xbfb39f);
@@ -1011,7 +1105,12 @@
     addBox(T, g, 4.9, 0.12, 4.3, woodMat, 0, 0.44, 0);
 
     // Hut walls (realistic 2.9m ceiling, 2.1m door)
-    addBox(T, g, 4.2, 2.7, 3.0, wallMat, 0, 1.85, -0.35);
+    const hut=new T.Mesh(kioskShell(T,false),wallMat);
+    hut.position.set(0,1.85,-.35);
+    g.add(hut);
+    // A projecting ledge holds tea glasses on the road-facing side.
+    addBox(T, g, 3.87,.105,.49,woodMat,0,1.27,-2.03);
+    addBox(T, g, 4.62,.11,.83,roofMat,0,2.59,-2.18,-.12);
     // Recessed doorway + frame
     addBox(T, g, 1.15, 2.2, 0.12, woodMat, -0.95, 1.58, 1.16);
     addBox(T, g, 0.96, 2.08, 0.1, doorMat, -0.95, 1.52, 1.19);
@@ -1044,7 +1143,7 @@
     const g = new T.Group();
     const deckMat = lambert(T, 0xb8ab96);
     const woodMat = lambert(T, 0x69452a);
-    const wallMat = lambert(T, 0xe9dbc2);
+    const wallMat = kioskWall(T, seed);
     const awningMat = lambert(T, pick([0xc83e3b, 0x0e7448, 0xd87f20, 0x1e608e], seed));
     const darkMat = standard(T, 0x2c2826, 0.65, 0.3);
     const steelMat = standard(T, 0xa8b0b8, 0.35, 0.72);
@@ -1055,8 +1154,11 @@
     addBox(T, g, 5.9, 0.12, 4.9, woodMat, 0, 0.38, 0);
 
     // Back kiosk & warm interior opening (3.2m story height)
-    addBox(T, g, 5.4, 3.1, 2.2, wallMat, 0, 1.98, -1.2);
-    const glowInt = addBox(T, g, 4.2, 1.65, 0.12, basic(T, 0xffbe66), 0, 1.72, -0.07);
+    const shell = new T.Mesh(kioskShell(T,true),wallMat);
+    shell.position.set(0,1.98,-1.2);
+    g.add(shell);
+    addBox(T,g,5.65,.14,2.52,woodMat,0,3.54,-1.2);
+    const glowInt = addBox(T, g, 2.2, .075, .12, bulbMat, 0, 2.61, -.07);
     markNight(glowInt);
 
     // Tiled karahi counter + steel hood
@@ -1106,7 +1208,12 @@
       const b = addSphere(T, g, 0.1, 6, 5, bulbMat, i * 1.18, 2.74 - Math.abs(i) * 0.04, 2.18);
       markNight(b);
     }
-    return g;
+    // The track places a shop's local -Z toward traffic. Serve the
+    // pavement instead of turning the kitchen's bare back to the road.
+    g.rotation.y = Math.PI;
+    const shop = new T.Group();
+    shop.add(g);
+    return shop;
   }
 
   function buildNeonSign(T, seed) {

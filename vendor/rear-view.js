@@ -20,18 +20,35 @@
     root.GTRouteGeometry.sample(route,base,u%1,path,length);
     const {xs,ys,zs,yaws,pitches}=path;
     const slope=pitches[length], eye=player.x*half*.9;
-    const night=(root.NFSThreeRace?.getTimeOfDay?.()?.nightFactor||0)>.36;
-    const hill=race.stage.id==='murree', dry=race.stage.id==='quetta';
-    const sky=ctx.createLinearGradient(0,0,0,48);
-    sky.addColorStop(0,night?'#182135':'#7eaac7');
-    sky.addColorStop(1,night?'#a37876':'#f7e7cd');
-    ctx.fillStyle=sky;
-    ctx.fillRect(0,0,420,88);
-    ctx.fillStyle=night?'#242835':dry?'#998168':'#647054';
+    const id=race.stage.id, hill=id==='murree', dry=id==='quetta', coast=id==='karachi';
+    const wet=Math.max(0,Math.min(1,race.fx?.rain||0));
+    const dusk=root.NFSThreeRace?.getTimeOfDay?.()?.nightFactor || 0;
+    const night=dusk>.45, lamps=dusk>.18 || wet>.3, low=tier==='low';
+    const zones=root.NFSTracks?.[id]?.zones;
+    const plan=track.segments && zones ? root.Districts?.layout(track,id) : null;
+    const sky=ctx.createLinearGradient(0,0,0,38);
+    sky.addColorStop(0,night?'#202942':wet>.45?'#8395a2':coast?'#7085a5':'#83afd0');
+    sky.addColorStop(.72,night?'#955849':wet>.45?'#b2bec5':coast?'#e69465':'#f7e5c9');
+    ctx.fillStyle=sky;ctx.fillRect(0,0,420,88);
+    const pale=night?'#aca090':'#e3dfd1';
+    const road=wet>.35?(night?'#222633':'#424c59'):(night?'#2c2a34':'#53565b');
+    const shade=night?'#252335':dry?'#c3aa84':hill?'#626b50':'#a59788';
+    const water=night?'#373a54':coast?'#686380':'#607c8a';
+    const wall=night?'#43313a':id==='lahore'?'#944f3b':id==='peshawar'?'#896748':id==='islamabad'?'#acb4b3':'#b4a091';
+    const tint=night?'#152627':dry?'#69733f':hill?'#204236':'#425d38';
+    // The ridge stays on its geographic bearing as the car rounds bends.
+    if(hill || dry || id==='islamabad'){
+      ctx.fillStyle=night?'#34303f':dry?'#bfa17f':'#798d89';
+      ctx.beginPath();ctx.moveTo(0,38);
+      const bearing=route.heading[base]+route.turn[base]*(u%1);
+      for(let px=0;px<=432;px+=12){
+        const a=bearing+Math.atan((px-cx)/focal);
+        ctx.lineTo(px,13+Math.sin(a*13)*4+Math.cos(a*27)*2+Math.sin(a*5)*4);
+      }
+      ctx.lineTo(432,38);ctx.fill();
+    }
+    ctx.fillStyle=night?'#252733':dry?'#a48a67':'#60684c';
     ctx.fillRect(0,horizon,420,88-horizon);
-    const road=night?'#282634':'#50545b', pale=night?'#a39b8d':'#d8d2bf';
-    const tint=night?'#1c2c2b':dry?'#787046':hill?'#284439':'#425d38';
-    const shade=night?'#100f1a':dry?'#c9aa7b':hill?'#526a50':'#9b9584';
     function quad(x0,y0,x1,y1,x2,y2,x3,y3,color) {
       ctx.fillStyle=color;
       ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);
@@ -60,26 +77,75 @@
       const w=half*k*Math.max(.45,Math.cos(yaws[i]));
       if(i>first) {
         const band=(a,b,color)=>quad(x0+a*w0,y0-.5,x0+b*w0,y0-.5,x+b*w,y+.5,x+a*w,y+.5,color);
-        band(-1.42,1.42,shade);
+        const zone=zones?.find(z=>n>=z.startFrac*route.N && n<z.endFrac*route.N)?.id;
+        const coastSide=zone==='clifton'||zone==='dodarya'||zone==='hanna-lake';
+        const rural=(hill&&zone!=='mall-road')||(dry&&zone!=='jinnah-road')||
+          zone==='margalla'||zone==='shakarparian'||zone==='iqbal_park';
+        if(coastSide)band(-14,-1.31,water);
+        band(-1.52,1.52,shade);
         band(-1,1,road);
+        if(n===0){
+          for(let j=0;j<16;j++)band(j/8-1,(j+1)/8-1,j%2?'#27282b':pale);
+        }
+        const gap=route.gap[n];
+        const market=id==='lahore'||id==='peshawar';
         for(const s of [-1,1]){
           band(.957*s,.977*s,pale);
           if(n%4<2)band(.308*s,.325*s,pale);
-          const px=x+s*w*1.29;
-          if(px < -50 || px>470)continue;
-          if((n+(s>0?3:0))%6===0 && !route.gap[n]){
-            const h=4.1+(n%7)*.32;
-            ctx.fillStyle=night?'#201e20':'#534e42';
-            ctx.fillRect(px-k*.14,y-h*k,k*.28,h*k);
+          if(gap & (s<0?1:2)) {
+            band(.98*s,3.2*s,road);
+            continue;
+          }
+          const quay=s<0&&coastSide, verge=rural||quay;
+          const px=x+s*w*1.22;
+          if(px < -90 || px>510)continue;
+          if(verge){
+            const rail=x+s*w*1.13, old=x0+s*w0*1.13;
+            quad(old,y0-.69*w0/half,old,y0-.87*w0/half,rail,y-k*.87,rail,y-k*.69,night?'#4d515a':'#989b98');
+            if(!(n%2)){
+              ctx.fillStyle='#342e2e';ctx.fillRect(rail,y-k*.8,Math.max(1,.13*k),.84*k);
+            }
+          } else if(n%5===0 && (s<0?route.left[n]:route.right[n])>18) {
+            const plot=plan?.sites[2*n+(s<0?1:0)];
+            const xx=x+s*w*1.75;
+            const sideWidth=k*(7+n%6), h=k*(7+3*((n+(s<0?1:3))%4));
+            const left=xx-(s<0?sideWidth:0);
+            if(!plot || plot==='gate') {
+              ctx.fillStyle=wall;ctx.fillRect(left,y-h,sideWidth,h);
+              ctx.fillStyle=night?'#261c28':'#5d5450';ctx.fillRect(left,y-2.7*k,sideWidth,2.7*k);
+              ctx.fillStyle=n%2?(market?'#904137':'#315250'):'#624e3a';
+              ctx.fillRect(left-k*.25,y-2.94*k,sideWidth+.5*k,.44*k);
+              if(!low)for(let a=1;a<=3;a++){
+                ctx.fillStyle=lamps&&(n+a)%3===1?'#ffca87':'#35383f';
+                ctx.fillRect(left+sideWidth*(a*.26-.075),y-5.2*k,sideWidth*.14,1.7*k);
+              }
+            }
+          }
+          const spacing=coast?10:hill?9:11;
+          if((n+(s<0?3:0))%spacing===2 && n%14 && n%48!==18) {
+            const h=(coast?5:4)+(n%7)*.43;
+            ctx.fillStyle=night?'#221e21':'#594439';
+            ctx.fillRect(px-k*.13,y-h*k,.26*k,h*k);
             ctx.fillStyle=tint;
-            ctx.beginPath();ctx.ellipse(px,y-h*k,1.82*k,(hill?3.8:1.95)*k,0,0,Math.PI*2);ctx.fill();
-            ctx.fillStyle=night?'#24372e':dry?'#8a834f':hill?'#345343':'#5f7849';
-            ctx.beginPath();ctx.ellipse(px+s*.79*k,y-(h+.6)*k,1.25*k,(hill?2.6:1.58)*k,0,0,Math.PI*2);ctx.fill();
-          } else if(n%14===0){
-            ctx.fillStyle=night?'#4d4745':'#605953';
-            ctx.fillRect(px,y-5.7*k,Math.max(.7,k*.11),5.7*k);
-            ctx.fillStyle=night?'#ffdf9f':'#958878';
-            ctx.fillRect(px-(s===1?1.3*k:0),y-5.7*k,1.3*k,Math.max(1,k*.18));
+            if(hill) {
+              for(let j=0;j<3;j++) {
+                const top=y-(h+3-j*1.2)*k, width=k*(1.5+j*.45);
+                ctx.beginPath();ctx.moveTo(px,top);ctx.lineTo(px-width,top+4*k);
+                ctx.lineTo(px+width,top+4*k);ctx.fill();
+              }
+            } else if(coast) {
+              for(let j=-2;j<=2;j++) {
+                ctx.beginPath();ctx.moveTo(px,y-h*k);ctx.quadraticCurveTo(px+j*k,y-(h+2)*k,px+j*1.62*k,y-(h+.6-Math.abs(j)*.64)*k);
+                ctx.lineTo(px+j*.67*k,y-(h+.56)*k);ctx.fill();
+              }
+            } else {
+              ctx.beginPath();ctx.ellipse(px,y-h*k,2.4*k,2.23*k,0,0,Math.PI*2);ctx.fill();
+            }
+          } else if(n && n%14===0 && s===(n%28?-1:1)){
+            ctx.fillStyle='#4d4745';ctx.fillRect(px,y-5.7*k,Math.max(.7,k*.1),5.7*k);
+            ctx.fillStyle=lamps?'#ffe0a7':'#958878';
+            ctx.fillRect(px-(s===1?1.6*k:0),y-5.7*k,1.6*k,Math.max(1,k*.18));
+            if(wet>.2)band(.66*s,.81*s,'rgba(255,213,134,.26)');
           }
         }
         while(car<behind.length && behind[car].f<=i) {
@@ -97,7 +163,14 @@
           const color=v.color||v.car?.colors?.[v.colorIdx];
           root.NFSArt.drawCarSprite(ctx,v.car||{id:'mirror-'+v.kind},color,px,py,width*(v.kind?1.65:2.55),
             {kind:v.kind||'car',yaw:Math.PI,shadow:.26});
-          if(night) {
+          if(lamps) {
+            if(wet>.24) {
+              ctx.fillStyle='rgba(242,217,166,.25)';
+              for(const side of [-1,1]) {
+                const x=px+width*side*.32;
+                quad(x-width*.09,py,x+width*.09,py,x+width*.035,py+width*.5,x-width*.035,py+width*.5,ctx.fillStyle);
+              }
+            }
             ctx.fillStyle='#fff4d7';
             for(const s of [-1,1])ctx.fillRect(px+width*(s*.34-.095),py-width*.32,
               Math.max(1,width*.19),Math.max(1,width*.075));
