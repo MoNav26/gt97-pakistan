@@ -71,7 +71,7 @@
       for (let i=0; i<6; i++) {
         await frame();
         if (!active()) return;
-        render();
+        render(i===0);
         if (i===1) await window.NFSThreeRace.waitForGrid();
         target+=i<2 ? 6 : 2;
       }

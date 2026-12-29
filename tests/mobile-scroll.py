@@ -66,6 +66,7 @@ def run(page, session, width, height):
     for screen, target in [('stageScreen','stageGo'), ('garage','garageConfirm'),
                            ('mainMenu','btnCredits'), ('options','optionsBack'),
                            ('credits','creditsBack'), ('multiplayerScreen','mpBackBtn'),
+                           ('multiplayerScreen','mpCreateBtn'), ('multiplayerScreen','mpJoinBtn'),
                            ('pause','pauseQuit'), ('results','resultsQuit'),
                            ('champScreen','champContinue'), ('splash','splashStart')]:
         failure=page.evaluate("""([screen,target])=>{
@@ -77,7 +78,7 @@ def run(page, session, width, height):
           return action.contains(hit)?null:[box.top,box.bottom,hit?.outerHTML.slice(0,80),el.scrollTop,el.scrollHeight];
         }""",[screen,target])
         assert not failure, (width,height,screen,target,failure)
-    print(width,height,'touch scrolling, six city taps and ten menu actions passed',flush=True)
+    print(width,height,'touch scrolling, six city taps and menu actions passed',flush=True)
 
 
 def main():
@@ -95,7 +96,7 @@ def main():
         assert page.evaluate('!!window.NFS_GAME')
         # Only exercise the live menus and input handlers, skip 3D animation frames.
         page.evaluate('window.requestAnimationFrame = () => 0; window.GTLoading = null')
-        for size in [(390,844),(844,390),(320,568),(932,430),(1024,768)]:
+        for size in [(390,844),(844,390),(320,568),(568,320),(932,430),(1024,768)]:
             run(page,session,*size)
             overlaps=menu_overlaps(page)
             assert not overlaps, (size, overlaps)

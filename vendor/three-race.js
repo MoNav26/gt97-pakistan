@@ -2950,7 +2950,7 @@
     }
   }
 
-  function render(race, camMode, braking, now, segLen, dt, paused) {
+  function render(race, camMode, braking, now, segLen, dt, paused, warmField = false) {
     if (!race || !ensureInit()) return false;
     if (document.hidden) { PERF.lastT = 0; return true; } // pause rendering while tab hidden
     if (window.NFSPlatform && typeof window.NFSPlatform.get === 'function') {
@@ -4159,19 +4159,34 @@
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
     window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);
-    if (S.postFx) {
-      S.postFx.render(S.renderer, S.scene, S.camera, {
-        speed: p.speed || 0,
-        wet: rainAmt,
-        solar:S.sun, haze: Math.max(race.fx.fog||0,race.fx.dust||0,rainAmt*.6),
-        topSpeed: pTopSpd,
-        nitro: !!(p.nitroOn || p.nitroActive),
-        reduced,
-        nightFactor: S.todState ? S.todState.nightFactor : 0,
-        tier: PERF.tier
+    // Adjacent cars can start just outside a portrait camera. Submit their
+    // buffers and materials behind the loader before the field pulls away.
+    const uncull = warmField && race.loading ? [] : null;
+    if (uncull) {
+      for (const {mesh} of S.rivalPool) mesh.traverseVisible(part => {
+        if (part.isMesh && part.frustumCulled) {
+          uncull.push(part);
+          part.frustumCulled = false;
+        }
       });
-    } else {
-      S.renderer.render(S.scene, S.camera);
+    }
+    try {
+      if (S.postFx) {
+        S.postFx.render(S.renderer, S.scene, S.camera, {
+          speed: p.speed || 0,
+          wet: rainAmt,
+          solar:S.sun, haze: Math.max(race.fx.fog||0,race.fx.dust||0,rainAmt*.6),
+          topSpeed: pTopSpd,
+          nitro: !!(p.nitroOn || p.nitroActive),
+          reduced,
+          nightFactor: S.todState ? S.todState.nightFactor : 0,
+          tier: PERF.tier
+        });
+      } else {
+        S.renderer.render(S.scene, S.camera);
+      }
+    } finally {
+      if (uncull) for (const part of uncull) part.frustumCulled = true;
     }
     renderOverlay(race, camMode, paused ? 0 : now, w, h, exhaustScreen);
     return true;
