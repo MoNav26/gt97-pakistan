@@ -45,12 +45,19 @@ def measure(page, session, city, width, height, out, threshold):
       m.city=g.race.stage.id;
       m.cars=g.race.rivals.map(v=>v.car.id);
     }""", city)
-    page.wait_for_function("m.go && raceLoading.hidden", timeout=120000)
+    page.locator('#raceLoading').wait_for(state='hidden', timeout=120000)
     btn = page.locator('#tAccel').bounding_box()
     session.send('Input.dispatchTouchEvent', dict(type='touchStart', touchPoints=[
         dict(x=btn['x']+btn['width']/2, y=btn['y']+btn['height']/2, id=1)]))
     try:
-        page.wait_for_function("m.done", polling=170, timeout=60000)
+        # Poll in the driver. Playwright's in-page wait_for_function uses
+        # eval, which is intentionally blocked by the production CSP.
+        for _ in range(350):
+            page.wait_for_timeout(170)
+            if page.evaluate('m.done'):
+                break
+        else:
+            raise TimeoutError('Race failed to advance')
     finally:
         session.send('Input.dispatchTouchEvent', dict(type='touchEnd', touchPoints=[]))
     data = page.evaluate("""()=>{
