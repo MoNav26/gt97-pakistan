@@ -1143,7 +1143,9 @@
       else if (/Mali-G[3-5]\d|Adreno \(TM\) 5\d\d|Apple GPU/i.test(r) && mob) score += 0;
       const lose = g && g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     } catch (e) { /* ignore */ }
-    return score <= 1 ? 'low' : score <= 3 ? 'med' : 'high';
+    // Core count and RAM alone don't justify a full second scene for water
+    // reflections on a phone. High remains available as an explicit choice.
+    return score <= 1 ? 'low' : mob || score <= 3 ? 'med' : 'high';
   }
   function resolutionLimit(w, h) {
     const cw = Math.max(1, w || window.innerWidth || 1280);
@@ -1943,7 +1945,7 @@
   function waitForGrid() {
     const gl = S.renderer.getContext();
     if (gl.isContextLost()) throw new Error('WebGL context lost');
-    if (!gl.fenceSync) return; // WebGL 1 uses the two warm-up frames alone.
+    if (!gl.fenceSync) return; // WebGL 1 uses the warm-up frames alone.
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) return;
     gl.flush();
@@ -2969,6 +2971,7 @@
     } else {
       perfFrame(performance.now());
     }
+    if (race.loading) PERF.lastT=0;
     const stepDt = paused ? 0 : Math.min(0.05, Math.max(0.001, dt || 0.016));
     const track = race.track, p = race.player;
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);

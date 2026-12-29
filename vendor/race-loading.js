@@ -66,11 +66,14 @@
       await Promise.all([scenery,cars,people]);
       if (!active()) return;
       status('Warming up the grid');
-      for (let i=0; i<2; i++) {
+      // The first frames upload buffers and compile pipelines. Exercise normal
+      // draws again after the upload fence before handing the scene to the HUD.
+      for (let i=0; i<6; i++) {
         await frame();
         if (!active()) return;
         render();
-        target+=10;
+        if (i===1) await window.NFSThreeRace.waitForGrid();
+        target+=i<2 ? 6 : 2;
       }
       await window.NFSThreeRace.waitForGrid();
       if (!active()) return;

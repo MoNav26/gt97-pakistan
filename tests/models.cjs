@@ -67,6 +67,12 @@ async function run() {
     NFSCarModels.registerExternalModel(id,scene);
     const car=NFSCarModels.buildCar(spec,'#e46622',{detail:'high'});
     const model=car.children[0];
+    const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race'});
+    const gridModel=grid.children[0];
+    const bounds=new THREE.Box3().setFromObject(gridModel,true);
+    assert.equal(triangleCount(gridModel),triangleCount(model),id+' batching lost triangles');
+    assert.ok(Math.abs(bounds.min.y)<.001 && Math.abs(bounds.min.x+bounds.max.x)<.001,id+' grid bounds');
+    verifyWheels(id,gridModel,grid.userData.wheels,scene);
     const box=new THREE.Box3().setFromObject(model,true);
     const size=box.getSize(new THREE.Vector3());
     assert.ok(car.userData.isExternalGLB,id);

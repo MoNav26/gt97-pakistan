@@ -6345,6 +6345,7 @@ body.touch-device #hud #hudNitroWrap {
 }
 body.touch-device #hud .hud-nitro-head { font-size:9px; letter-spacing:.04em; margin-bottom:3px; }
 body.touch-device #hud .hud-nitro-bar { height:5px; }
+body.touch-device #hud .hud-nitro-fill { background:#5ee7ff; box-shadow:none; }
 body.touch-device #hud #hudLiveBadge {
   position:absolute; inset:auto 0 140px auto !important; padding:3px 6px;
   transform:none; font-size:11px; letter-spacing:.05em;
@@ -6365,6 +6366,9 @@ body.touch-device #hud #eventAlert {font-size:10px; letter-spacing:.04em;}
 body.touch-device #hud .hud-center {width:auto; gap:3px; padding:0 !important;}
 body.touch-device #hud .race-msg {font-size:14px; line-height:1.2;}
 body.touch-device #hud .race-msg-sub {font-size:11px; line-height:1.25; letter-spacing:.03em;}
+/* Avoid re-blurring the moving scene for every mobile HUD panel. */
+body.touch-device #hud * { -webkit-backdrop-filter:none; backdrop-filter:none; }
+body.touch-device #hud .hud-gauge-wrap {filter:none;}
 body.touch-device #hud #countdown {top:48%;font-size:clamp(42px,14dvh,80px);}
 
 body.touch-device #hud:has(#countdown:not(:empty)) :is(#hudTurnCue,#hudAssist,#zonePopup,#eventAlert,.hud-center),
@@ -13382,7 +13386,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=76"></script>
 <script src="./vendor/three-shaders.js?v=76"></script>
 <script src="./vendor/three-postfx.js?v=76"></script>
-<script src="./vendor/car-models.js?v=76"></script>
+<script src="./vendor/car-models.js?v=76.1"></script>
 <script src="./vendor/three-showroom.js?v=76"></script>
 <script src="./vendor/tracks/karachi.js?v=76"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -13407,8 +13411,8 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=76"></script>
-<script src="./vendor/three-race.js?v=76"></script>
-<script src="./vendor/race-loading.js?v=76"></script>
+<script src="./vendor/three-race.js?v=76.1"></script>
+<script src="./vendor/race-loading.js?v=76.1"></script>
   <script>
 
 /* ============================================================
@@ -13442,6 +13446,13 @@ window.NFS_CAR_PHOTOS = {};
   const TOUCH_DEVICE = (navigator.maxTouchPoints || 0) > 0 ||
     (window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(any-pointer: coarse)').matches));
   const HANDHELD = TOUCH_DEVICE && Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 1100;
+  // Prefer CPU raster for the three small, low-frequency instruments. This
+  // keeps their first path and gradient draws off the race's GPU queue.
+  if (TOUCH_DEVICE) {
+    for (const id of ['hudGauge', 'minimap', 'rearView']) {
+      document.getElementById(id).getContext('2d', {willReadFrequently:true});
+    }
+  }
   const SEG_LEN = 200;          // world units per track segment
   const ROAD_W = 2000;          // half-width of the road, world units
   const PERF = { props: true, cars: true, fx: true, hud: true, lanes: true };

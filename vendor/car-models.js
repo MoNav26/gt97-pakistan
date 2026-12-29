@@ -1626,6 +1626,82 @@
     return tag;
   }
 
+  // Batch only opaque, rigid pieces sharing the exact same material. Preserve
+  // the original indexed topology and leave each steering/spin pivot independent.
+  function batchRaceCar(body, wheels) {
+    const T=window.THREE;
+    body.updateMatrixWorld(true);
+    const groups=new Map([body,...wheels].map(node=>[node,new Map()]));
+    body.traverseVisible(mesh=>{
+      const g=mesh.geometry, m=mesh.material;
+      if (!mesh.isMesh || mesh.children.length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
+          mesh.morphTargetInfluences || !m || Array.isArray(m) || m.transparent || m.transmission ||
+          !g?.attributes.normal || g.drawRange.start || g.drawRange.count!==Infinity) return;
+      let base=mesh.parent;
+      while(base && !groups.has(base)) base=base.parent;
+      if (!base) return;
+      const keys=Object.keys(g.attributes).sort();
+      if (keys.some(k=>!['position','normal','uv','uv1','uv2','color'].includes(k))) return;
+      const key=m.uuid+'|'+keys.map(k=>k+g.attributes[k].itemSize).join(',');
+      const buckets=groups.get(base);
+      if(!buckets.has(key)) buckets.set(key,[]);
+      buckets.get(key).push(mesh);
+    });
+    const matrix=new T.Matrix4(), normal=new T.Matrix3(), v=new T.Vector3();
+    for (const [base,buckets] of groups) {
+      const inverse=base.matrixWorld.clone().invert();
+      for(const pieces of buckets.values()) {
+        if(pieces.length<2) continue;
+        const first=pieces[0], geo=new T.BufferGeometry();
+        let vertices=0, indices=0;
+        for(const {geometry:g} of pieces) {
+          vertices+=g.attributes.position.count;
+          indices+=(g.index||g.attributes.position).count;
+        }
+        for(const [key,attr] of Object.entries(first.geometry.attributes)) {
+          geo.setAttribute(key,new T.BufferAttribute(new Float32Array(vertices*attr.itemSize),attr.itemSize));
+        }
+        const index=vertices<65535 ? new Uint16Array(indices) : new Uint32Array(indices);
+        let offset=0, cursor=0;
+        for(const piece of pieces) {
+          const g=piece.geometry;
+          matrix.multiplyMatrices(inverse,piece.matrixWorld);
+          normal.getNormalMatrix(matrix);
+          for(const [key,out] of Object.entries(geo.attributes)) {
+            const src=g.attributes[key];
+            for(let i=0;i<src.count;i++) {
+              const j=i+offset;
+              if (key==='position' || key==='normal') {
+                v.fromBufferAttribute(src,i);
+                if(key==='position') v.applyMatrix4(matrix); else v.applyNormalMatrix(normal);
+                out.setXYZ(j,v.x,v.y,v.z);
+              } else {
+                out.setXY(j,src.getX(i),src.getY(i));
+                if(src.itemSize>2) out.setZ(j,src.getZ(i));
+                if(src.itemSize>3) out.setW(j,src.getW(i));
+              }
+            }
+          }
+          const mirrored=matrix.determinant()<0, count=(g.index||g.attributes.position).count;
+          for(let i=0;i<count;i+=3) {
+            index[cursor++]=offset+(g.index?g.index.getX(i):i);
+            const b=i+(mirrored?2:1), c=i+(mirrored?1:2);
+            index[cursor++]=offset+(g.index?g.index.getX(b):b);
+            index[cursor++]=offset+(g.index?g.index.getX(c):c);
+          }
+          offset+=g.attributes.position.count;
+        }
+        geo.setIndex(new T.BufferAttribute(index,1));
+        geo.computeBoundingSphere();
+        const combined=new T.Mesh(geo,first.material);
+        combined.castShadow=first.castShadow;
+        combined.receiveShadow=first.receiveShadow;
+        for(const piece of pieces) piece.removeFromParent();
+        base.add(combined);
+      }
+    }
+  }
+
   function normalizeExternalCar(rawScene, car, colorHex, opts) {
     const THREE = window.THREE;
     opts = opts || {};
@@ -2144,6 +2220,8 @@
       // Recessed matte-black underbody floor pan to prevent light leaks under open-bottom GLBs
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
     }
+
+    if (opts.detail==='race') batchRaceCar(inner,wheels);
 
     // Optional soft ground shadow in race mode
     if (opts.detail === 'race' && shMats) {
