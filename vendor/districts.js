@@ -933,9 +933,9 @@
   // championship doesn't leave a separate set of GPU textures per city.
   const surfaces = {
     sand:'coast_sand_01', gravel:'rocky_terrain_02', slope:'aerial_grass_rock',
-    forest:'forest_ground_04', grass:'grass_path_2', rock:'rock_face_03', stone:'sandstone_blocks_05'
+    forest:'forest_ground_04', meadow:'leafy_grass', grass:'grass_path_2', rock:'rock_face_03', stone:'sandstone_blocks_05'
   };
-  const cover = {karachi:'sand',lahore:'grass',islamabad:'grass',peshawar:'gravel',quetta:'gravel',murree:'forest'};
+  const cover = {karachi:'sand',lahore:'grass',islamabad:'meadow',peshawar:'gravel',quetta:'gravel',murree:'forest'};
   let pack;
   async function loadSurfaces(id) {
     if (pack?.id===id) return pack.ready;
@@ -1092,10 +1092,32 @@
     batch('verge',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.22,datum));
     batch('earth',new T.BoxGeometry(),260,naturalMaterial(T,grainTex,basis,.27,datum));
     const stone=pools.stone.material.map;
-    let applied;
+    let applied,appliedPhoto;
     function setSurfaces(id,route,base,c,s,x,z,y) {
       datum.value.set((route?.elevation[base]||0)-y, id==='murree'?1:id==='karachi'?.15:.64);
       if (route) basis.set(c,s,-route.east[base]-c*x+s*z,route.north[base]-s*x-c*z);
+      const photo=window.GTPhotoMaterials?.get();
+      if(photo && appliedPhoto!==photo){
+        appliedPhoto=photo;
+        // Primary avenue trees are instanced here, not in the hero GLBs.
+        // Reuse their geometry with photographic albedo/alpha and bark.
+        if(photo.leaf && pools.spray){
+          pools.spray.material.map.dispose();
+          pools.spray.material.map=photo.leaf;
+          pools.spray.material.alphaTest=.30;
+          pools.spray.material.needsUpdate=true;
+        }
+        if(photo.plaster && pools.plaster){
+          const m=pools.plaster.material;
+          m.map.dispose();m.map=photo.plaster;m.bumpMap=photo.plaster;
+          m.bumpScale=.014;m.needsUpdate=true;
+        }
+        if(photo.bark && pools.trunk){
+          pools.trunk.material.map.dispose();
+          pools.trunk.material.map=photo.bark;
+          pools.trunk.material.needsUpdate=true;
+        }
+      }
       if (applied===pack) return;
       applied=pack;
       for(const [key,kind,gain] of [['shelf','rock',1.6],['verge','cover',1.55],['earth','gravel',1.04],['stone','stone',2.65]]) {
@@ -3024,15 +3046,15 @@
                 .096,len,.096,0x82674e,angle,-tilt);
             }
             for(let a=0;a<(far||low?6:12);a++) {
-              const angle=a*2.4+seed, r=a<3 ? .18 : h*spread*(.195+.062*Math.cos(a*7.71+seed));
-              const size=h*spread*(a<3 ? .78 : .585)*(1+.16*Math.sin(a*2.62));
-              const hue=dry ? (a%3 ? 0xf2d68a:0xe1c985) : spreading && a>2 && a%4===0 ? 0xf0ba66 : a<3?0xe7eeb2:a%3?0xc2d796:0x9bb780;
+              const angle=a*2.4+seed, r=a<3 ? .35 : h*spread*(.245+.095*Math.cos(a*7.71+seed));
+              const size=h*spread*(a<3 ? .70 : .59)*(1+.16*Math.sin(a*2.62));
+              const hue=dry ? (a%3 ? 0xf2d68a:0xe1c985) : spreading && a>2 && a%4===0 ? 0xf0ba66 : a<3?0xf9f9ee:a%3?0xe1e1d7:0xbdc5ad;
               // Sodium light grazes lower roadside leaves at dusk.
               if(spreading && lights>.3 && !far && a===0) {
                 put('spill',x,y+.17,z,4.1,1,5.8,0xf9be71,0,0,grade);
               }
-              put('spray',x+Math.sin(angle)*r,y+h*((a<3 ? .856 : .715)+.084*Math.sin(a+seed)),z+Math.cos(angle)*r,
-                size,size*(a<3?1:.87),1,hue,angle,(a%3-1)*.33+sway,a<3 ? .16 : .68);
+              put('spray',x+Math.sin(angle)*r,y+h*((a<3 ? .80 : .70)+.084*Math.sin(a+seed)),z+Math.cos(angle)*r,
+                size,size*(a<3?1:.87),1,hue,angle,(a%3-1)*.33+sway,a<3 ? .75+.40*Math.sin(seed+a) : .95+.31*Math.sin(a*2.1+seed));
             }
           }
         }

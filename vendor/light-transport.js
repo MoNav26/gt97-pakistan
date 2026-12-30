@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const states=new WeakMap();
-  const day='kloofendal_48d_partly_cloudy_puresky', clear='kloofendal_43d_clear_puresky', evening='kloppenheim_06_puresky';
+  const day='kloofendal_48d_partly_cloudy_puresky', clear='kloofendal_43d_clear_puresky', evening='evening_road_01_puresky';
   function loadSky(T,scene,stage,sky) {
     if (!T.HDRLoader || !sky.material.uniforms?.uPanorama) return;
     dispose(scene);
@@ -26,7 +26,7 @@
       tex.name=name;
       tex.needsUpdate=true;
       state.source=tex;
-      state.angle=((name===clear ? .5996:name===day ? .5947:.6123)-.5)*Math.PI*2;
+      state.angle=((name===clear ? .5996:name===day ? .5947:.607421875)-.5)*Math.PI*2;
       state.skyU.uPanorama.value=tex;
       scene.environment=tex;
       resolve();
@@ -58,9 +58,9 @@
       const yaw=s.angle-Math.atan2(sun.z,sun.x);
       u.uSkyWeight.value=s.fade*(1-night*.68)*.77;
       u.uPanoramaYaw.value=yaw;
-      u.uPhotoGain.value=s.name===evening ? .62:1;
+      u.uPhotoGain.value=s.name===evening ? .48:1;
       scene.environmentRotation.y=yaw;
-      scene.environmentIntensity=(s.name===evening ? .48:.72)*(1-night*.76);
+      scene.environmentIntensity=(s.name===evening ? .47:.72)*(1-night*.76);
     }
     const sea=stage.id==='karachi';
     if (!sea && stage.id!=='quetta') return;

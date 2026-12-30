@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v82.4`;
+const CACHE_NAME = `${CACHE_PREFIX}v83.0`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -27,7 +27,6 @@ const SHELL = [
   './vendor/light-transport.js',
   './assets/skies/kloofendal_48d_partly_cloudy_puresky_1k.hdr',
   './assets/skies/kloofendal_43d_clear_puresky_1k.hdr',
-  './assets/skies/kloppenheim_06_puresky_1k.hdr',
   './vendor/three-shaders.js',
   './vendor/three-postfx.js',
   './vendor/car-models.js',
@@ -45,10 +44,13 @@ const SHELL = [
   './vendor/rear-view.js',
   './vendor/instant-replay.js',
   './vendor/road-film.js',
+  './vendor/photomaterials.js',
+  ...['asphalt_02_diff_1k.jpg','asphalt_02_nor_gl_512.jpg','asphalt_02_rough_512.jpg','broadleaf_photo_atlas.png','broadleaf_bark.jpg','concrete_wall_004_tint_512.jpg'].map(id=>'./assets/surfaces/'+id),
+  './assets/skies/evening_road_01_puresky_1k.hdr',
   './vendor/three-race.js',
   './vendor/districts.js',
   ...['aerial_grass_rock','coast_sand_01','forest_ground_04','grass_path_2','rock_face_03',
-      'rocky_terrain_02','sandstone_blocks_05'].map(id=>'./assets/surfaces/'+id+'_diff_1k.jpg'),
+      'rocky_terrain_02','sandstone_blocks_05','leafy_grass'].map(id=>'./assets/surfaces/'+id+'_diff_1k.jpg'),
   './vendor/people-models.js',
   './vendor/street-life.js',
   './vendor/env-models.js',

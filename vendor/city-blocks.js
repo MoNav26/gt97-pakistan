@@ -55,6 +55,15 @@
       wall.addColorStop(0,'#736e66');wall.addColorStop(.25,'#d7d3c6');
       wall.addColorStop(.86,'#f2efdd');wall.addColorStop(1,'#c2bfb3');
       rect(0,y,512,128,wall);
+      const scanned=root.GTPhotoMaterials?.get()?.plaster?.image;
+      if(scanned && !brick){
+        // Bake real chipped plaster into the existing facade atlas before
+        // laying in window, balcony and light masks; no extra GPU pass.
+        ctx.save();ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.57;
+        const crop=128,sy=(j*111)%(scanned.height-crop);
+        ctx.drawImage(scanned,0,sy,scanned.width,crop,0,y,512,128);
+        ctx.restore();
+      }
       if(brick) {
         for(let row=0;row<32;row++) {
           rect(0,y+row*4,512,.7,'rgba(255,246,226,.43)');
@@ -150,6 +159,8 @@
     const ctx=cv.getContext('2d');let seed=967;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     ctx.fillStyle='#e0ded7';ctx.fillRect(0,0,256,256);
+    const scanned=root.GTPhotoMaterials?.get()?.plaster?.image;
+    if(scanned){ctx.save();ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.65;ctx.drawImage(scanned,0,0,256,256);ctx.restore();}
     for(let i=0;i<8500;i++){
       ctx.fillStyle=i%4?'rgba(75,67,54,.14)':'rgba(255,251,236,.4)';
       ctx.fillRect(random()*256,random()*256,.65+random()*1.8,.65+random()*1.8);

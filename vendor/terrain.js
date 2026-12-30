@@ -197,7 +197,7 @@
           rockUV.xy=(axis+position.y*vec2(.28,.58))/890.;
           rockUV.zw=vec2(axis.x+axis.y*.34,position.y+.21*axis.y)/vec2(340.,230.);
           float diffuse=max(0.,dot(n,sun));
-          forestMask=forest*smoothstep(35.,280.,position.y)*(.42+.58*clamp(n.y,0.,1.));
+          forestMask=forest*smoothstep(35.,280.,position.y)*(.68+.32*clamp(n.y,0.,1.));
           float sky=.52+.48*max(n.y,0.);
           tint=color*(sky*vec3(.32,.355,.41)+diffuse*vec3(1.45,1.34,1.21));
           // A valley haze layer lies below the upper ridges. Use the true
@@ -222,12 +222,12 @@
           vec3 aerial=mix(haze,vec3(.44,.55,.65)*(1.-night*.85),.18);
           float scree=texture2D(detail,rockUV.xy).r;
           float strata=texture2D(detail,rockUV.zw).r;
-          float detailLight=clamp(1.+(mix(scree,strata,.39)-rockMean)*6.4,.56,1.47);
+          float detailLight=clamp(1.+(mix(scree,strata,.39)-rockMean)*7.5,.45,1.52);
           vec3 ground=tint*detailLight*mix(vec3(1.),vec3(.14,.17,.24),night);
           if(forestMask>.01){
             // Forest crowns across the distant ridges, including cooler
             // shaded gullies and mottled bare rock between stands.
-            float canopy=texture2D(detail,rockUV.xy*15.7).g;
+            float canopy=texture2D(detail,rockUV.xy*30.7).g;
             float cover=forestMask*smoothstep(.10,.54,.65*canopy+.35*scree);
             vec3 green=ground*vec3(.50,.92,.52)*(.76+.48*canopy)+vec3(.009,.024,.007)*(1.-night*.85);
             ground=mix(ground,green,cover*.94);

@@ -609,7 +609,7 @@
   ];
 
   const landmarkPlacements = [
-    { id: 'margalla', frac: 0.52, side: -1, offsetX: -54, offsetY: -1, scale: 1.15, yawOffset: 0.12 },
+    // The elevation atlas already renders the Margalla Hills; omit the old cone proxy.
     { id: 'faisal', frac: 0.77, side: 1, offsetX: 38, offsetY: 0, scale: 1.05, yawOffset: -0.38 },
   ];
 

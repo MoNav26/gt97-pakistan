@@ -832,9 +832,9 @@
     if (!THREE.ColorManagement?.enabled && accCol.convertSRGBToLinear) accCol.convertSRGBToLinear();
 
     const mats = {
-      body: new THREE.MeshStandardMaterial({ color: col, metalness: isRick ? 0.18 : 0.36, roughness: isRick ? 0.48 : 0.34 }),
+      body: new THREE.MeshStandardMaterial({ color: col, metalness: isRick ? 0.18 : isBus ? .19 : 0.36, roughness: isRick ? 0.48 : isBus ? .52 : 0.34 }),
       accent: new THREE.MeshStandardMaterial({ color: accCol, metalness: 0.2, roughness: 0.42 }),
-      glass: shMats.glassDark,
+      glass: isBus ? new THREE.MeshStandardMaterial({color:0x20343d,metalness:.28,roughness:.22,envMapIntensity:1.15}) : shMats.glassDark,
       trim: shMats.trim,
       rubber: shMats.rubber,
       rubberDark: shMats.rubberDark,
@@ -862,11 +862,12 @@
     if (isBus) {
       g.add(makeExtrudedSideShape([[-L / 2, 0.42], [L / 2, 0.42], [L / 2, 2.74], [L / 2 - 0.18, H], [-L / 2 + 0.1, H], [-L / 2, 2.74]], W, 0.06, mats.body, high));
       // Window band + cream/gold livery stripe + window pillar dividers
-      addBox(g, W + 0.04, 0.90, L * 0.92, 0, 2.02, 0, mats.glass);
+      addBox(g, W + 0.035, .96, L*.92, 0, 2.015, 0, mats.trim);
+      addBox(g, W + 0.052, .82, L*.90, 0, 2.02, 0, mats.glass);
       addBox(g, W + 0.06, 0.16, L * 0.98, 0, 1.46, 0, mats.accent);
       addBox(g, W + 0.055, 0.06, L * 0.98, 0, 0.92, 0, mats.accent);
       for (let i = -2; i <= 2; i++) {
-        addBox(g, W + 0.055, 0.92, 0.09, 0, 2.02, i * (L * 0.17), mats.body);
+        addBox(g, W + 0.06, 0.92, 0.075, 0, 2.02, i * (L * 0.17), mats.trim);
       }
       // The body bevel projects 51 mm beyond the end of the profile.
       // Float the trim outside it so tail lamps and plates stay visible.

@@ -2121,7 +2121,18 @@
     S.envTex = makeStageEnv(S.renderer, stage);
     S.scene.environment = S.envTex;
     const sky = window.GTLighting?.loadSky(window.THREE,S.scene,stage,S.skyMesh);
-    S.stageReady = Promise.all([pack, sky]);
+    const photo = window.GTPhotoMaterials?.load(window.THREE);
+    S.stageReady = Promise.all([pack, sky, photo]).then(()=>{
+      if(S.stageKey!==key||!S.roadMat)return;
+      const maps=window.GTPhotoMaterials?.roadMaps();
+      if(maps && S.roadMat.map && +window.THREE.REVISION>=187){
+        S.roadMat.normalMap?.dispose(); S.roadMat.roughnessMap?.dispose();
+        S.roadMat.normalMap=maps.normal; S.roadMat.roughnessMap=maps.rough;
+        S.baseRoadNormalScale=isRain?.15:.31;
+        S.roadMat.normalScale.setScalar(S.baseRoadNormalScale);
+        S.roadMat.needsUpdate=true;
+      }
+    });
     S.scene.background = new window.THREE.Color((p.sky && p.sky[0]) || '#0b1330');
     if (S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material.uniforms) {
       const u = S.skyMesh.material.uniforms;
@@ -4454,7 +4465,7 @@
       const sunX = geo ? 450*geo.local.x : Math.cos(bearing)*morningX + Math.sin(bearing)*410;
       const sunY = geo ? 450*geo.local.y : Math.sin(sunAngle)*185-24;
       const sunZ = geo ? 450*geo.local.z : Math.cos(bearing)*410 - Math.sin(bearing)*morningX;
-      S.sun.position.set(sunX*.117,Math.max(12, sunY*.117),sunZ*.117);
+      S.sun.position.set(sunX*.117,Math.max(2.2, sunY*.117),sunZ*.117);
       S.solarX=sunX; S.solarY=sunY; S.solarZ=sunZ;
       const isAtmo = !!(S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material.uniforms);
       if (isAtmo) {
@@ -4491,12 +4502,12 @@
         // with a small ground bounce and city fill retained at night.
         const wetSky = Math.min(1,Math.max(0,race.fx.rain||0));
         const lightLevel = Math.min(1,geo.strength/1.65);
-        geo.probe.intensity = (1.4 + wetSky*.48) * (1 - nightFac*.38);
+        geo.probe.intensity = (.92 + wetSky*.70) * (1 - nightFac*.38);
         S.scene.environmentRotation.y=S.skyYaw;
         S.scene.environmentIntensity=1.08-nightFac*.34;
-        S.sun.color.lerp(geo.light, .70 * Math.min(1,lightLevel*3));
-        S.sun.intensity = (.78 + lightLevel*4.05) * (1-.68*wetSky);
-        S.hemi.intensity = (1.02 + .66*wetSky + .44*(1-lightLevel)) * (1-.21*nightFac);
+        S.sun.color.lerp(geo.light, .90 * Math.min(1,lightLevel*3));
+        S.sun.intensity = (.70 + lightLevel*4.65) * (1-.68*wetSky);
+        S.hemi.intensity = (.70 + .83*wetSky + .38*(1-lightLevel)) * (1-.21*nightFac);
       }
       window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac);
       window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');

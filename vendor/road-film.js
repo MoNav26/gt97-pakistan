@@ -74,7 +74,7 @@
     const tex=new T.DataTexture(data,W,H,T.RGBAFormat);
     tex.magFilter=tex.minFilter=T.LinearFilter;
     tex.needsUpdate=true;
-    const uniforms={gtFilm:{value:tex},gtFirst:{value:0},gtRain:{value:0}};
+    const uniforms={gtFilm:{value:tex},gtFirst:{value:0},gtRain:{value:0},gtPhotoReady:{value:0},gtRealAsphalt:{value:mat.map}};
     const state={uniforms,data,tex,last:-1};
     materials.set(mat,state);
     const baseShader=mat.onBeforeCompile;
@@ -82,22 +82,31 @@
       baseShader.call(mat,shader);
       Object.assign(shader.uniforms,uniforms);
       shader.vertexShader='varying vec2 gtRoad;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n gtRoad=uv;');
-      shader.fragmentShader='varying vec2 gtRoad; uniform sampler2D gtFilm; uniform float gtFirst,gtRain;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',film)
+      shader.fragmentShader='varying vec2 gtRoad; uniform sampler2D gtFilm,gtRealAsphalt; uniform float gtFirst,gtRain,gtPhotoReady;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',film)
         // The opaque scene target's spare alpha is a per-pixel water mask.
         .replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=1.-.86*gtWater;');
     };
-    mat.customProgramCacheKey=()=> 'gt-road-film-1';
+    mat.customProgramCacheKey=()=> 'gt-road-film-2';
     mat.needsUpdate=true;
   }
   const film=`
     #include <roughnessmap_fragment>
     vec2 roadM=gtRoad*vec2(15.2,19.2);
     float edge=abs(gtRoad.x-.5)*2.;
+    // Meter-scaled photogrammetry detail, preserving all course/paint markings.
+    // Two differently oriented octaves break up tiled bitumen seams.
+    if(gtPhotoReady>.5){
+      vec3 real=mix(texture2D(gtRealAsphalt,roadM/3.).rgb,
+        texture2D(gtRealAsphalt,mat2(.71,.71,-.71,.71)*roadM/7.7+.48).rgb,.38);
+      float paint=smoothstep(.18,.42,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
+      vec3 exposed=diffuseColor.rgb*clamp(real/vec3(.105,.103,.092),.32,2.45);
+      diffuseColor.rgb=mix(exposed,diffuseColor.rgb,paint*.89);
+    }
     float shoulder=smoothstep(.78,1.,edge);
     float repairs=sin(roadM.y*.43+roadM.x*.71)*sin(roadM.y*.14-roadM.x*1.53);
     float aggregate=texture2D(map,gtRoad*vec2(4.15,3.76)+.17).g;
     float grit=clamp((aggregate-.055)*4.,-.18,.19);
-    diffuseColor.rgb*=1.+grit*.62+repairs*.125;
+    diffuseColor.rgb*=1.+grit*mix(.62,.19,gtPhotoReady)+repairs*mix(.125,.075,gtPhotoReady);
     diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.69,.60),shoulder*.75);
     float gtWater=0.;
     if(gtRain>.01){
@@ -116,6 +125,9 @@
     attach(T,mat);
     const s=materials.get(mat), rain=clamp(race.fx.rain||0);
     s.uniforms.gtRain.value=rain;
+    const photo=root.GTPhotoMaterials?.get()?.asphalt;
+    s.uniforms.gtPhotoReady.value=photo && +T.REVISION>=187 ? 1:0;
+    s.uniforms.gtRealAsphalt.value=photo||mat.map;
     if (rain<.01 || (s.owner===race.player && race.time-s.last<.068 && Math.abs(continuous-s.anchor)<7))return;
     s.owner=race.player;s.anchor=continuous;s.last=race.time;
     const f=field(race.replaySource || race), start=base-34;
