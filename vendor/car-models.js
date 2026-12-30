@@ -908,6 +908,70 @@
     return g;
   }
 
+  // Coating values apply only to verified paint and rim surfaces.
+  const BODY_FINISHES={
+    gloss:[.18,.22,.94,.10],matte:[.08,.82,0,.65],satin:[.16,.46,.32,.38],
+    metallic:[.60,.24,.76,.14],pearl:[.30,.22,.90,.12]
+  };
+  const RIM_FINISHES={gloss:[.30,.24],matte:[.12,.74],satin:[.42,.43],metallic:[.72,.27],polished:[.91,.12]};
+  function applyBodyFinish(mat,finish){
+    const values=BODY_FINISHES[finish];
+    mat.transparent=false;mat.opacity=1;mat.depthWrite=true;
+    if(mat.transmission!==undefined){mat.transmission=0;mat.thickness=0;}
+    mat.userData=mat.userData||{};
+    delete mat.userData._nfsShared;mat._nfsShared=false;
+    mat.userData.gtBodyPaint=true;
+    if(!values)return mat;
+    [mat.metalness,mat.roughness]=values;
+    if(mat.clearcoat!==undefined){mat.clearcoat=values[2];mat.clearcoatRoughness=values[3];}
+    if(mat.iridescence!==undefined){mat.iridescence=finish==='pearl'?.18:0;mat.iridescenceIOR=1.33;}
+    if(finish==='matte' && mat.bumpMap)mat.bumpScale=.001;
+    mat.userData.gtPaintFinish=finish;
+    return mat;
+  }
+  function applyRimFinish(material,livery){
+    if(!livery || (!livery.rimColor && (!livery.rimFinish || livery.rimFinish==='factory')))return material;
+    const m=material.clone();
+    m.userData=Object.assign({},m.userData);delete m.userData._nfsShared;m._nfsShared=false;
+    if(/^#[0-9a-f]{6}$/i.test(livery.rimColor||''))m.color.set(livery.rimColor);
+    const finish=RIM_FINISHES[livery.rimFinish];
+    if(finish){m.metalness=finish[0];m.roughness=finish[1];}
+    m.opacity=1;m.transparent=false;m.depthWrite=true;delete m.userData.gtBodyPaint;delete m.userData.gtFinish;delete m.userData.gtPaintFinish;m.userData.gtRimPaint=true;
+    return m;
+  }
+  // Exact inspected wheel material identities; processed only inside the
+  // independently extracted wheel pivots. Preserve rubber, brakes and badges.
+  const RIM_MATS={
+    merc70:['material'],fx:['material_19'],potohar:['WHEEL_LIP','Material_002','bleu'],
+    khyber:['t5rrims1','t5rspoke1'],swift:['WheelFinish'],starlet:['Material.006'],
+    margalla:['WheelFinish'],e30:['BMWM_Rim_Main_Max1','BMWM_Rim_NoTint_Max1'],
+    audi100:['rim.062'],mehran:['Color_M02_1'],lancer:['LancerMI_ChangeA_Rim1'],
+    bolan:['Rims','Rims_Gray'],civic95:['Metal'],civic96:['Silver_MAT'],
+    baleno99:['disc'],alto2000:['Silver'],cuore2000:['material','rim_second'],
+    santro2000:['material'],civic01:['material'],e46:['bM_Rim_Main_High1','bM_Rim_Secondary_High1'],
+    w210:['mMAT_Tire_Hub1','mMAT_Tire_Hub_010'],city03:['Material_43'],
+    accord03:['material'],corolla02:['chrome_2','rims2'],lancer03:['mM_Rim_Main_Max1','mM_Rim_NoTint_Max1']
+  };
+  const REPAIRED_RIMS=new Set(['mehran','santro2000','hilux','audi100','bolan']);
+  function paintRimWheels(wheels,id,livery){
+    if(!livery || (!livery.rimColor && (!livery.rimFinish || livery.rimFinish==='factory')))return;
+    const names=RIM_MATS[id]||[];
+    for(const wheel of wheels){
+      wheel.traverse(o=>{
+        if(!o.isMesh || !o.material)return;
+        const materials=Array.isArray(o.material)?o.material:[o.material];
+        const changed=materials.map(m=>{
+          if(!m?.color || m.userData?.gtRimPaint)return m;
+          if(!names.includes(m.name))return m;
+          if(id==='baleno99' && !/^wheel_(air|disc|cap)/i.test(o.name))return m;
+          if(id==='santro2000' && /^Logo_Rim/i.test(o.name))return m;
+          return applyRimFinish(m,livery);
+        });
+        o.material=Array.isArray(o.material)?changed:changed[0];
+      });
+    }
+  }
+
   function buildCar(car, colorHex, opts) {
     car = car || {};
     opts = opts || {};
@@ -946,6 +1010,7 @@
         })
       : new THREE.MeshStandardMaterial({ color: paintCol, metalness: 0.48, roughness: 0.25 });
 
+    applyBodyFinish(paintMat,opts.livery?.bodyFinish);
     const wStyle = prof.wheels || cfg.wheels || (isMerc ? 'chrome' : (id === 'fx' || id === 'mehran' || id === 'bolan' || id === 'potohar') ? 'steel' : 'alloy');
 
     const mats = {
@@ -959,7 +1024,7 @@
       mirrorGlass: shMats.mirrorGlass,
       rubber: shMats.rubber,
       rubberDark: shMats.rubberDark,
-      rim: wStyle === 'steel' ? shMats.rimSteel : wStyle === 'rally' ? shMats.rimGold : shMats.rimAlloy,
+      rim: applyRimFinish(wStyle === 'steel' ? shMats.rimSteel : wStyle === 'rally' ? shMats.rimGold : shMats.rimAlloy,opts.livery),
       disc: shMats.disc,
       caliper: shMats.caliper,
       reverse: shMats.reverse,
@@ -1819,7 +1884,7 @@
   function raceLenses(body) {
     const swapped = new Map();
     function adapt(m) {
-      if(!m || !(m.transmission>0)) return m;
+      if(!m || m.userData?.gtBodyPaint || m.userData?.gtRimPaint || !(m.transmission>0)) return m;
       if(!swapped.has(m)) {
         const thin=m.clone();
         thin.transmission=0;
@@ -1997,7 +2062,8 @@
             if (clone.roughness !== undefined) clone.roughness = carIdStr === 'corolla02' ? 0.20 : Math.min(0.28, Math.max(0.12, clone.roughness || 0.20));
             if (clone.clearcoat !== undefined) { clone.clearcoat = restored ? .65 : .90; clone.clearcoatRoughness = restored ? .24 : .12; }
           }
-          if (opts.detail==='race') { clone.userData.gtFinish='paint'; clone.transparent=false; clone.opacity=1; clone.depthWrite=true; }
+          applyBodyFinish(clone,opts.livery?.bodyFinish);
+          if (opts.detail==='race') clone.userData.gtFinish='paint';
           return clone;
         });
         if (touched) o.material = Array.isArray(o.material) ? painted : painted[0];
@@ -2144,7 +2210,8 @@
           (carIdStr==='hilux' && matLbl==='material_0_16') ||
           (carIdStr==='audi100' && matLbl==='rim.062') ||
           (carIdStr==='bolan' && /^Rims/.test(matLbl))) {
-        o.material = new THREE.MeshStandardMaterial({color:0x9299a0,metalness:.68,roughness:.31});
+        const rim=new THREE.MeshStandardMaterial({name:matLbl,color:0x9299a0,metalness:.68,roughness:.31});
+        o.material=(carIdStr==='santro2000' && /^Logo_Rim/i.test(o.name))?rim:applyRimFinish(rim,opts.livery);
         return;
       }
       if (localSuzuki && /^Plate_(Front|Rear)$/.test(matLbl) && typeof document!=='undefined') {
@@ -2514,6 +2581,7 @@
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
     }
 
+    paintRimWheels(wheels,carIdStr,opts.livery);
     if (opts.detail==='race') {
       const lenses=raceLenses(inner);
       brakeMats=brakeMats.map(m=>lenses.get(m)||m);
@@ -2579,7 +2647,8 @@
     isLoading: id => PENDING_LOADS.has(String(id)),
     getModelVersion,
     hasExternalModel: (id) => EXTERNAL_MODELS.has(String(id || '')),
-    isPaintable: (id) => Object.prototype.hasOwnProperty.call(CAR_BODY_MATS,id),
+    isPaintable: (id) => Object.prototype.hasOwnProperty.call(CAR_BODY_MATS,id) || !GLB_MANIFEST.has(id),
+    isWheelPaintable: id=>Object.prototype.hasOwnProperty.call(RIM_MATS,id)||REPAIRED_RIMS.has(id)||!GLB_MANIFEST.has(id),
     setProtectedModels: (ids) => {
       PROTECTED_CACHE_IDS.clear();
       if (Array.isArray(ids)) ids.forEach(x => { if (x) PROTECTED_CACHE_IDS.add(String(x)); });

@@ -5338,6 +5338,15 @@ body.touch-scheme-buttons .tsteer-btns { display: flex !important; }
 }
 .upg-btn:disabled { opacity: 0.55; cursor: default; }
 .upg-top { display: flex; justify-content: space-between; width: 100%; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.paint-custom{margin:3px 0 6px;border:1px solid #6b79954d;background:#0b1625c9;border-radius:4px;padding:6px;font-size:11px;color:#d9e4ef}
+.paint-custom summary{cursor:pointer;color:#ffd18a;font-weight:700;letter-spacing:.035em;padding:3px 2px}
+.paint-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:5px;margin:6px 0}
+.paint-controls label{display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:600}
+.paint-controls input,.paint-controls select,.paint-controls button{box-sizing:border-box;width:100%;min-height:30px;background:#101b2c;color:#f0f3f7;border:1px solid #7c8da24f;border-radius:3px;padding:3px;font:inherit;cursor:pointer}
+.paint-controls input[type=color]{height:34px;padding:2px}
+.paint-controls button{grid-column:1/-1;min-height:25px;color:#f4cc91}
+.paint-controls :disabled{opacity:.45;cursor:not-allowed}
+.paint-availability{font-size:9px;line-height:1.3;color:#b6c7d8;padding:2px}
 .upg-pips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; width:100%; height:4px; margin:2px 0; }
 .upg-pips i { background:#546277; border-radius:1px; opacity:.6; }
 .upg-pips i.on { background:linear-gradient(90deg,#d37d32,#ffc76c); opacity:1; }
@@ -7201,6 +7210,18 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </div>
 
+            <details id="paintCustom" class="paint-custom">
+              <summary>Custom paint &amp; wheels</summary>
+              <div class="paint-controls">
+                <label for="bodyColorPicker">Body color <input id="bodyColorPicker" type="color" value="#b5bcc7"></label>
+                <label for="bodyFinishPicker">Body finish <select id="bodyFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="pearl">Pearlescent</option></select></label>
+                <button id="bodyPaintReset" type="button">Reset body</button>
+                <label for="rimColorPicker">Wheel color <input id="rimColorPicker" type="color" value="#b5bcc7"></label>
+                <label for="rimFinishPicker">Wheel finish <select id="rimFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="polished">Polished metal</option></select></label>
+                <button id="rimPaintReset" type="button">Reset wheels</button>
+              </div>
+              <p id="paintAvailability" class="paint-availability"></p>
+            </details>
             <div id="garageCashBar" class="garage-cash-bar">
               <span class="eyebrow">Career Bank</span>
               <strong id="garageCash">PKR 3,50,000</strong>
@@ -13798,7 +13819,7 @@ window.NFS_CAR_PHOTOS = {};
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     carId: 'mehran', color: 2,
     cash: 350000,
-    upgrades: {}, upgradeLevelVersion: 2,
+    upgrades: {}, upgradeLevelVersion: 2, liveries: {},
     ghosts: {},
     medals: {},
     career: { races: 0, wins: 0, nearMisses: 0 },
@@ -13824,6 +13845,7 @@ window.NFS_CAR_PHOTOS = {};
       save.best = parsed.best || {};
       save.upgrades = migrateUpgrades(parsed.upgrades,parsed.upgradeLevelVersion);
       save.upgradeLevelVersion=2;
+      save.liveries=parsed.liveries && typeof parsed.liveries==='object' && !Array.isArray(parsed.liveries)?parsed.liveries:{};
       save.ghosts = parsed.ghosts || {};
       save.medals = parsed.medals || {};
       if (typeof save.cash !== 'number' || !isFinite(save.cash)) save.cash = 350000;
@@ -13831,6 +13853,28 @@ window.NFS_CAR_PHOTOS = {};
   } catch (e) { /* private mode: play unsaved */ }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
+  const bodyFinishes=['factory','gloss','satin','matte','metallic','pearl'];
+  const rimFinishes=['factory','gloss','satin','matte','metallic','polished'];
+  const validHex=v=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null;
+  function getLivery(carId){
+    const l=save.liveries?.[carId]||{};
+    return {
+      preset:Number.isInteger(l.preset)?clamp(l.preset,0,5):clamp(save.color|0,0,5),
+      color:validHex(l.color),bodyFinish:bodyFinishes.includes(l.bodyFinish)?l.bodyFinish:'factory',
+      rimColor:validHex(l.rimColor),rimFinish:rimFinishes.includes(l.rimFinish)?l.rimFinish:'factory'
+    };
+  }
+  function paintColor(car,livery=getLivery(car.id)){
+    return livery.color || car.colors[livery.preset] || car.colors[0];
+  }
+  function setLivery(patch){
+    const car=CARS[selectedCarIdx];if(!car)return;
+    save.liveries ||= {};
+    save.liveries[car.id]=Object.assign(getLivery(car.id),patch);
+    selectedColor=getLivery(car.id).preset;
+    save.color=selectedColor;
+    persist();updateGarageDetail();
+  }
   function getCarUpgrades(carId) {
     const u = save.upgrades[carId] || {};
     return Object.fromEntries(UPGRADE_KEYS.map(k=>[k,normalizeUpgrade(u[k])]));
@@ -13891,7 +13935,7 @@ window.NFS_CAR_PHOTOS = {};
   let paused = false;
   let selectedCarIdx = Math.max(0, CARS.findIndex(c => c.id === save.carId));
   if (selectedCarIdx < 0) selectedCarIdx = 0;
-  let selectedColor = clamp(save.color | 0, 0, 5);
+  let selectedColor = getLivery(CARS[selectedCarIdx].id).preset;
   let selectedStageIdx = 0;
   let gameMode = 'quick';
   let optionsReturn = 'menu';
@@ -14434,6 +14478,7 @@ window.NFS_CAR_PHOTOS = {};
     if (!car || !stage) return;
     gameMode = mode;
     selectedCarIdx = carIdx; selectedStageIdx = stageIdx;
+    selectedColor=getLivery(car.id).preset;
     save.carId = car.id; save.color = selectedColor; persist();
 
     if (mode==='champ') ensureSeason();
@@ -14521,7 +14566,7 @@ window.NFS_CAR_PHOTOS = {};
     window.NFSCarModels?.setProtectedModels?.(raceCarIds);
 
     const player = {
-      name:driverTag(), car, eff, color: car.colors[selectedColor] || car.colors[0],
+      name:driverTag(), car, eff, color:paintColor(car), livery:getLivery(car.id),
       ...(rivals.some(r=>!r.ghost)
         ? gridSlot(online ? slots[Math.max(0,online.findIndex(pl=>pl.id===mpOpts.myId))] : 0)
         : {z:0,x:0}), speed: 0, lap: 0,
@@ -16402,6 +16447,7 @@ window.NFS_CAR_PHOTOS = {};
     // an explicit comparison view, never a replacement for the model.
     garageViewMode = '3d';
     resetGarageCamera();
+    selectedColor=getLivery(c.id).preset;save.color=selectedColor;
     save.carId = c.id; persist();
     renderGarageList();
     updateGarageDetail();
@@ -16447,9 +16493,10 @@ window.NFS_CAR_PHOTOS = {};
         </button>`;
       }).join('');
     }
+    const livery=getLivery(c.id);
     const paintOk = !(window.NFSCarModels && window.NFSCarModels.isPaintable) || window.NFSCarModels.isPaintable(c.id);
     $('garageColors').innerHTML = c.colors.map((hex, i) => (
-      `<button class="swatch${i === selectedColor ? ' on' : ''}${paintOk ? '' : ' locked'}" type="button" style="background:${hex}" data-color="${i}" aria-label="Paint ${i + 1}"${paintOk ? '' : ' aria-disabled="true" title="Factory livery locked on this model"'}></button>`
+      `<button class="swatch${!livery.color && i === selectedColor ? ' on' : ''}${paintOk ? '' : ' locked'}" type="button" style="background:${hex}" data-color="${i}" aria-label="Paint ${i + 1}"${paintOk ? '' : ' aria-disabled="true" title="Factory livery locked on this model"'}></button>`
     )).join('');
     const colorLbl = document.querySelector('.color-label');
     if (colorLbl) {
@@ -16458,6 +16505,21 @@ window.NFS_CAR_PHOTOS = {};
       tag.className = 'paint-tag' + (paintOk ? '' : ' locked');
       tag.textContent = paintOk ? 'Live paint' : 'Factory livery';
     }
+    const wheelOK=window.NFSCarModels?.isWheelPaintable?.(c.id)!==false;
+    $('bodyColorPicker').value=paintColor(c,livery);
+    $('bodyColorPicker').disabled=!paintOk;
+    $('bodyFinishPicker').value=livery.bodyFinish;
+    $('bodyFinishPicker').disabled=!paintOk;
+    $('bodyPaintReset').disabled=!paintOk;
+    $('rimColorPicker').value=livery.rimColor||'#b5bcc7';
+    $('rimColorPicker').disabled=!wheelOK;
+    $('rimFinishPicker').value=livery.rimFinish;
+    $('rimFinishPicker').disabled=!wheelOK;
+    $('rimPaintReset').disabled=!wheelOK;
+    $('paintAvailability').textContent=paintOk&&wheelOK?'Custom colors and finishes saved per car.':
+      !paintOk&&!wheelOK?'Factory-livery model: body and rims share baked textures.':
+      !paintOk?'Factory body livery locked; independent rim finish available.':
+      'Body paint available. Rim material is not independently editable on this model.';
     const countLabel = document.querySelector('#stageScreen .pane-count');
     if (countLabel) countLabel.textContent = String(STAGES.length).padStart(2, '0') + ' stages';
     const hasRefPhoto = !!(window.NFS_CAR_PHOTOS && window.NFS_CAR_PHOTOS[CARS[selectedCarIdx].id]);
@@ -16608,7 +16670,7 @@ window.NFS_CAR_PHOTOS = {};
     if (now - previewLast < 16) return;
     previewLast = now;
     const c = CARS[selectedCarIdx];
-    const color = c.colors[selectedColor] || c.colors[0];
+    const livery=getLivery(c.id), color=paintColor(c,livery);
     const W = cv._cssW || cv.clientWidth || 800, H = cv._cssH || cv.clientHeight || 500;
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -16629,7 +16691,7 @@ window.NFS_CAR_PHOTOS = {};
     if (!garagePreset && now - garageSpinAt > 4200 && !save.settings.reducedMotion) garageAngle += .0024;
     const hostEl = cv.parentElement;
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: garageAngle, tilt: garageTilt, t: now / 1000, zoom: garageZoom, studio: 'garage'
+      yaw: garageAngle, tilt: garageTilt, t: now / 1000, zoom: garageZoom, studio: 'garage', livery
     })) {
       return;
     }
@@ -17426,7 +17488,7 @@ window.NFS_CAR_PHOTOS = {};
     const cv = $('menuPreview');
     if (!cv || !sizeCanvas(cv)) return;
     const c = CARS[selectedCarIdx];
-    const color = c.colors[selectedColor] || c.colors[0];
+    const livery=getLivery(c.id), color=paintColor(c,livery);
     const W = cv._cssW || cv.clientWidth || 600, H = cv._cssH || cv.clientHeight || 360;
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -17435,7 +17497,7 @@ window.NFS_CAR_PHOTOS = {};
     const t=still ? 0 : now/1000;
     const zoom=W>=500 && H>=140 ? 1.16 : 1.0;
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: 2.38 + t * 0.18, t, zoom, studio: 'garage'
+      yaw: 2.38 + t * 0.18, t, zoom, studio: 'garage', livery
     })) {
       return;
     }
@@ -17655,6 +17717,7 @@ window.NFS_CAR_PHOTOS = {};
     }
   });
   window.addEventListener('keydown', e => {
+    if(e.target?.matches?.('input[type="color"],select'))return;
     if (e.target?.matches?.('input[type="text"]')) {
       if (e.key==='Enter' || e.key==='Escape') e.target.blur();
       return;
@@ -17732,7 +17795,7 @@ window.NFS_CAR_PHOTOS = {};
       else if (e.key === 'ArrowDown') { e.preventDefault(); if (vis.length) selectCar(vis[posInVis >= 0 ? Math.min(vis.length - 1, posInVis + 1) : 0]); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); turnGarage(-0.25); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); turnGarage(0.25); }
-      else if (/^[1-6]$/.test(e.key)) { selectedColor = +e.key - 1; save.color = selectedColor; persist(); updateGarageDetail(); }
+      else if (/^[1-6]$/.test(e.key)) { if(window.NFSCarModels?.isPaintable?.(CARS[selectedCarIdx].id)!==false)setLivery({preset:+e.key-1,color:null}); }
       else if (e.key === 'Enter') { e.preventDefault(); $('garageConfirm').click(); }
     } else if (currentScreen === 'stageScreen') {
       if (e.key === 'ArrowUp') { e.preventDefault(); selectStage(selectedStageIdx - 1); }
@@ -17878,9 +17941,14 @@ window.NFS_CAR_PHOTOS = {};
     });
     $('garageColors').addEventListener('click', e => {
       const b = e.target.closest('[data-color]'); if (!b) return;
-      selectedColor = clamp(+b.dataset.color, 0, 5);
-      save.color = selectedColor; persist(); updateGarageDetail(); sfx('click');
+      if(window.NFSCarModels?.isPaintable?.(CARS[selectedCarIdx].id)===false)return;
+      setLivery({preset:clamp(+b.dataset.color,0,5),color:null});sfx('click');
     });
+    for(const [id,key] of [['bodyColorPicker','color'],['bodyFinishPicker','bodyFinish'],['rimColorPicker','rimColor'],['rimFinishPicker','rimFinish']]){
+      $(id).addEventListener('change',e=>{if(!e.target.disabled)setLivery({[key]:e.target.value});});
+    }
+    $('bodyPaintReset').addEventListener('click',()=>setLivery({color:null,bodyFinish:'factory'}));
+    $('rimPaintReset').addEventListener('click',()=>setLivery({rimColor:null,rimFinish:'factory'}));
     if ($('garageUpgrades')) $('garageUpgrades').addEventListener('click', e => {
       const b = e.target.closest('[data-upg]'); if (!b || b.disabled) return;
       const k=b.dataset.upg, def=UPGRADE_DEFS.find(d=>d[0]===k), c=CARS[selectedCarIdx];
@@ -18099,7 +18167,7 @@ window.NFS_CAR_PHOTOS = {};
     // best fallback car/stage ids from save
     const savedCar = CARS.findIndex(c => c.id === save.carId);
     if (savedCar >= 0) selectedCarIdx = savedCar;
-    selectedColor = clamp(save.color | 0, 0, 5);
+    selectedColor = getLivery(CARS[selectedCarIdx].id).preset;
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { sizeCanvas($('previewCanvas')); });
     showScreen('splash');
     requestAnimationFrame(frame);

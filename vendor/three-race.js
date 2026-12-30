@@ -3152,7 +3152,8 @@
           m.onBeforeCompile!==T.Material.prototype.onBeforeCompile) return;
       seen.add(m);
       const pane=tag==='glass';
-      m.customProgramCacheKey=()=>'gt-finish-1-'+tag;
+      const matte=m.userData.gtPaintFinish==='matte',satin=m.userData.gtPaintFinish==='satin';
+      m.customProgramCacheKey=()=>'gt-finish-1-'+tag+(matte?'-matte':satin?'-satin':'');
       m.onBeforeCompile=shader=>{
         const token=shader.fragmentShader.includes('#include <opaque_fragment>')?
           '#include <opaque_fragment>':'#include <output_fragment>';
@@ -3169,7 +3170,7 @@
           float nDotL=max(dot(normal,fixtureL),0.);
           float rim=1.-max(0.,dot(normal,shellV));
           vec3 pool=gtLight.rgb*(gtFixture.w*61./(lampD2+12.));
-          outgoingLight+=pool*nDotL*(diffuseColor.rgb*.89+(.27+rim*.5)*pow(lobe,24.)+2.7*pow(lobe,175.));
+          outgoingLight+=pool*nDotL*(diffuseColor.rgb*.89+(.27+rim*.5)*pow(lobe,24.)*${matte?'0.10':satin?'0.38':'1.'}+2.7*pow(lobe,175.)*${matte?'0.0':satin?'0.18':'1.'});
           ${pane?`
           // Backlight heating grid. Filter the spacing in screen space to
           // avoid shimmer when a rival recedes below a few pixels in height.
@@ -3363,10 +3364,11 @@
     applyStage(race.stage);
 
     const pVer = (window.NFSCarModels && window.NFSCarModels.getModelVersion) ? window.NFSCarModels.getModelVersion(p.car.id) : 0;
-    const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer;
+    const l=p.livery||{};
+    const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer+'|'+[l.bodyFinish,l.rimColor,l.rimFinish].join('/');
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
-      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true });
+      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true, livery:p.livery });
       mountSuspension(S.playerGroup);
       mountFinish(S.playerGroup);
       S.playerGroup.rotation.order = 'YXZ';

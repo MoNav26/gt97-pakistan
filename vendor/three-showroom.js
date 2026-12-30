@@ -600,14 +600,15 @@
     if (STATE.contact) STATE.contact.visible = true;
 
     const mVer = (cm && cm.getModelVersion) ? cm.getModelVersion(car.id) : 0;
-    const key = (car.id || '') + '|' + (colorHex || '') + '|v' + mVer;
+    const l=opts.livery||{};
+    const key = (car.id || '') + '|' + (colorHex || '') + '|v' + mVer+'|'+[l.bodyFinish,l.rimColor,l.rimFinish].join('/');
     if (key !== STATE.carKey) {
       if (STATE.carGroup) {
         STATE.scene.remove(STATE.carGroup);
         disposeGroup(STATE.carGroup);
       }
       STATE.carGroup = (cm && cm.buildCar)
-        ? cm.buildCar(car, colorHex, { detail: 'high' })
+        ? cm.buildCar(car, colorHex, { detail: 'high', livery: opts.livery })
         : new THREE.Group();
       // Normalize every source model to the same turntable origin using precise
       // vertex bounds so rotated wheels (e.g. Potohar/Corolla SE) never float.

@@ -1,0 +1,49 @@
+import functools,http.server,threading,json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+class Quiet(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root))) as sv:
+ threading.Thread(target=sv.serve_forever,daemon=True).start()
+ url=f'http://127.0.0.1:{sv.server_port}/'
+ try:
+  with sync_playwright() as pw:
+   browser=pw.chromium.launch(channel='chrome',headless=True,args=['--mute-audio'])
+   page=browser.new_page(viewport={'width':1440,'height':900})
+   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page.goto(url,wait_until='domcontentloaded')
+   page.locator('#splashStart').wait_for(state='visible')
+   bad=[]
+   for id in page.evaluate('NFS_GAME.cars.map(c=>c.id)'):
+    result=page.evaluate("""async id=>{const c=NFS_GAME.cars.find(c=>c.id===id),livery={bodyFinish:'matte',rimFinish:'polished',rimColor:'#ffbb00'};await NFSCarModels.preloadCars([id]);let out={paintable:NFSCarModels.isPaintable(id),rimable:NFSCarModels.isWheelPaintable(id)};for(const detail of ['high','race']){const g=NFSCarModels.buildCar(c,'#1255cc',{detail,livery});let body=0,rim=0,bad=[];g.traverse(o=>{if(!o.isMesh)return;for(const m of(Array.isArray(o.material)?o.material:[o.material])){if(m?.userData?.gtBodyPaint){body++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.82)>.01)bad.push('body '+m.name+' '+m.roughness);}if(m?.userData?.gtRimPaint){rim++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.12)>.01||m.color.getHexString()!=='ffbb00')bad.push('rim '+m.name+' '+m.color.getHexString());}}});out[detail]={body,rim,bad};}return out;}""",id)
+    print(id,result,flush=True)
+    for detail in ['high','race']:
+     q=result[detail];bad += [id+':'+x for x in q['bad']]
+     if result['paintable'] and q['body']==0:bad.append(id+' missing body '+detail)
+     if result['rimable'] and q['rim']==0:bad.append(id+' missing rim '+detail)
+   assert not bad,bad
+   page.locator('#splashStart').click()
+   page.locator('#btnGarage').click()
+   page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
+   page.locator('#paintCustom summary').click()
+   page.locator('#bodyColorPicker').evaluate("(e)=>{e.value='#1255cc';e.dispatchEvent(new Event('change',{bubbles:true}))}")
+   page.locator('#bodyFinishPicker').select_option('matte')
+   page.locator('#rimColorPicker').evaluate("(e)=>{e.value='#ffbb00';e.dispatchEvent(new Event('change',{bubbles:true}))}")
+   page.locator('#rimFinishPicker').select_option('polished')
+   page.wait_for_timeout(1000)
+   page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='mehran'));NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
+   assert page.locator('#bodyColorPicker').input_value()=='#1255cc'
+   assert page.locator('#rimFinishPicker').input_value()=='polished'
+   page.reload(wait_until='domcontentloaded')
+   page.locator('#splashStart').click()
+   page.evaluate("NFS_GAME.startRace('quick',NFS_GAME.cars.findIndex(c=>c.id==='civic96'),0,{seed:970321})")
+   page.locator('#raceLoading').wait_for(state='hidden',timeout=120000)
+   page.locator('#ostKey').wait_for(state='visible',timeout=120000)
+   state=page.evaluate("({color:NFS_GAME.race.player.color,livery:NFS_GAME.race.player.livery,screen:NFS_GAME.screen})")
+   assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte',state
+   page.wait_for_timeout(600)
+   assert not errors,errors
+   print('All supported materials + per-car save/reload + race livery passed.',flush=True)
+   browser.close()
+ finally:sv.shutdown()
