@@ -67,7 +67,25 @@ async function run() {
     NFSCarModels.registerExternalModel(id,scene);
     const car=NFSCarModels.buildCar(spec,'#e46622',{detail:'high'});
     const model=car.children[0];
-    const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race'});
+    const isolated=['accord','cultus2000','pajero','w123','sunny','corolla'].includes(id);
+    const livery=isolated?{rimColor:'#ffaa00',rimFinish:'polished',bodyFinish:'matte'}:undefined;
+    const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race',livery});
+    if(isolated){
+      assert.ok(NFSCarModels.isPaintable(id) && NFSCarModels.isWheelPaintable(id),id+' paint controls');
+      for(const wheel of grid.userData.wheels){
+        let rims=0;
+        wheel.traverse(o=>{
+          if(!o.isMesh)return;
+          assert.ok(!o.material.userData.gtBodyPaint,id+' body finish on wheel');
+          if(!o.material.userData.gtRimPaint)return;
+          assert.ok(!/tire|tyre|brakedisk/i.test(o.material.name),id+' painted rubber or brakes');
+          assert.ok(!o.material.transparent && o.material.roughness===.12,id+' rim finish');
+          rims++;
+        });
+        assert.ok(rims,id+' unpainted wheel');
+      }
+      scene.traverse(o=>assert.ok(!o.material?.userData?.gtRimPaint,id+' shared material changed'));
+    }
     const gridModel=grid.children[0];
     const bounds=new THREE.Box3().setFromObject(gridModel,true);
     assert.equal(triangleCount(gridModel),triangleCount(model),id+' batching lost triangles');

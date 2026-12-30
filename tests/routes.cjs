@@ -7,7 +7,7 @@ require('../vendor/gt-engine.js');
 require('../assets/terrain-pipeline/blocks.js');
 global.NFSTracks={};
 global.document={createElement:()=>({getContext:()=>({
-  createLinearGradient:()=>({addColorStop(){}}),fillRect(){}
+  createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),scale(){},fillRect(){}
 })})};
 for (const script of ['route-data','street-data','route-geometry','intersections','city-blocks'])
   require('../vendor/'+script+'.js');

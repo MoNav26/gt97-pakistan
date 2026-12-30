@@ -21,6 +21,7 @@ const CARS=window.NFS_CARS, RIVALS=window.NFS_RIVALS;
 const findCar=id=>CARS.find(c=>c.id===id);
 const stage=window.NFS_STAGES.find(c=>c.id===city), car=findCar(carId);
 const save={settings:{traffic:true},upgrades:{}}, mode='quick', SEG_LEN=200, TAU=Math.PI*2, LANES=[-.64,0,.64];
+${slice('  const UPGRADE_MAX=', '  const defaultSave =')}
 ${slice('  function getCarUpgrades(', '  function applyUxSettings(')}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const route=GTRouteGeometry.get(stage), {N,step}=route;

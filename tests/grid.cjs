@@ -35,18 +35,19 @@ for(let slot=0;slot<7;slot++){
 }
 assert.equal(new Set(lineups.map(r=>r.track.traffic[0].z)).size,lineups.length);
 assert.equal(new Set(lineups.map(r=>r.potholes[0].z)).size,1);
-const upgrades={engine:3,handling:2,braking:1,nitro:3};
+const gain=[0,.56,1.06,1.55,2.02,2.42,2.75,3];
+const upgrades={engine:7,handling:5,braking:4,nitro:6};
 save.upgrades.civic96=upgrades;
 for(const difficulty of ['rookie','racer','elite']){
   save.settings.difficulty=difficulty;
   game.startRace('quick',car,0);
   for(const r of game.race.rivals){
     assert.equal(r.nitro,0);
-    assert.equal(r.eff.nitroCap,100+25*r.upgrades.nitro);
-    assert.equal(r.eff.topSpeed,Math.round(r.car.topSpeed*(1+.055*r.upgrades.engine)));
+    assert.equal(r.eff.nitroCap,Math.round(100+25*gain[r.upgrades.nitro]));
+    assert.equal(r.eff.topSpeed,Math.round(r.car.topSpeed*(1+.055*gain[r.upgrades.engine])));
     for(const [key,value] of Object.entries(upgrades)){
       const diff=value-r.upgrades[key];
-      assert.ok(diff>=0 && diff<=({rookie:2,racer:1,elite:0})[difficulty]);
+      assert.ok(({rookie:[2,3],racer:[0,1],elite:[0]})[difficulty].includes(diff));
     }
   }
 }
@@ -94,7 +95,7 @@ function charge(level){
   keys.nitro=keys.up=false;
   return gained;
 }
-assert.ok(charge(3)>charge(0)*1.7);
+assert.ok(charge(7)>charge(0)*1.7);
 console.log('Traffic, multiplayer grid, rival tuning and NOS progression passed');
 
 // Script an opponent through the live race loop. Match speed to test

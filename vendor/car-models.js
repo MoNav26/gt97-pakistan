@@ -942,6 +942,7 @@
   // Exact inspected wheel material identities; processed only inside the
   // independently extracted wheel pivots. Preserve rubber, brakes and badges.
   const RIM_MATS={
+    w123:['material'],sunny:['material'],corolla:['GLASS'],pajero:['Material.011','Material.002'],
     merc70:['material'],fx:['material_19'],potohar:['WHEEL_LIP','Material_002','bleu'],
     khyber:['t5rrims1','t5rspoke1'],swift:['WheelFinish'],starlet:['Material.006'],
     margalla:['WheelFinish'],e30:['BMWM_Rim_Main_Max1','BMWM_Rim_NoTint_Max1'],
@@ -953,6 +954,86 @@
     accord03:['material'],corolla02:['chrome_2','rims2'],lancer03:['mM_Rim_Main_Max1','mM_Rim_NoTint_Max1']
   };
   const REPAIRED_RIMS=new Set(['mehran','santro2000','hilux','audi100','bolan']);
+  // These scans have no separate hubcap material. Sample the unmodified
+  // atlas in linear space, restricting the finish to light, outward-facing
+  // wheel centres. The Accord also has burgundy panels in that same atlas.
+  const atlasWheels={accord:'Material',cultus2000:'tripo_mat_889a1a38'};
+  function finishAtlas(inner,wheels,id,paintHex,livery){
+    const THREE=window.THREE;
+    const rims=livery?.rimColor || RIM_FINISHES[livery?.rimFinish];
+    const wheelParts=new Set();
+    inner.updateMatrixWorld(true);
+    for(const wheel of wheels)wheel.traverse(o=>{
+      wheelParts.add(o);
+      if(!rims || !o.isMesh || o.material?.name!==atlasWheels[id] || !o.material.map)return;
+      const local=wheel.matrixWorld.clone().invert().multiply(o.matrixWorld);
+      const m=applyRimFinish(o.material,livery);
+      maskFinish(m,o.material,local,wheel.position.x>0?1:-1);
+      o.material=m;
+    });
+    if(id!=='accord' || !paintHex)return;
+    inner.traverse(o=>{
+      if(!o.isMesh || wheelParts.has(o) || !bodyPanel(id,o,o.material) || !o.material.map)return;
+      const m=new THREE.MeshPhysicalMaterial({clearcoat:.8,clearcoatRoughness:.15});
+      THREE.MeshStandardMaterial.prototype.copy.call(m,o.material);
+      m.defines={STANDARD:'',PHYSICAL:''};
+      m.color.set(paintHex);
+      if(+THREE.REVISION<152 && THREE.ColorManagement?.legacyMode)m.color.convertSRGBToLinear();
+      m.metalness=.32;m.roughness=.24;
+      applyBodyFinish(m,livery?.bodyFinish);
+      maskFinish(m,o.material,o.matrixWorld.clone(),0);
+      o.material=m;
+    });
+  }
+
+  // Install after rigid batching so the transform matches the final vertices.
+  // Keep factory normal and metal/roughness maps outside the painted region.
+  function maskFinish(m,source,space,side){
+    m.customProgramCacheKey=()=>side?'atlas-wheel':'atlas-accord';
+    m.onBeforeCompile=shader=>{
+      shader.uniforms.finishSpace={value:space};
+      shader.uniforms.finishSide={value:side};
+      shader.uniforms.stockMR={value:[source.metalness,source.roughness]};
+      shader.vertexShader='uniform mat4 finishSpace; varying vec3 finishPos;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\nfinishPos=(finishSpace*vec4(position,1.)).xyz;');
+      shader.fragmentShader='varying vec3 finishPos; uniform float finishSide; uniform vec2 stockMR;\n'+
+        shader.fragmentShader.replace('#include <map_fragment>',`
+          diffuseColor.rgb=vec3(1.);
+          #include <map_fragment>
+          vec3 base=diffuseColor.rgb;
+          ${side?`
+            float rad=length(finishPos.yz);
+            float coverage=smoothstep(.06,.30,min(base.r,min(base.g,base.b)))
+              *smoothstep(.015,.045,finishPos.x*finishSide)*(1.-smoothstep(.19,.205,rad));
+            vec3 coat=diffuse*base;
+          `:`
+            float red=base.r-max(base.b,base.g);
+            float coverage=smoothstep(.003,.025,red)*smoothstep(.02,.16,red/max(.001,base.r));
+            // Rear combination lights and amber indicators.
+            if(finishPos.z < -1.91 && abs(finishPos.x)>.31 && finishPos.y>.59 && finishPos.y<.821)coverage=0.;
+            if(base.g>base.b*1.35)coverage=0.;
+            vec3 coat=diffuse*min(1.25,base.r*2.4)+vec3(base.g*.45);
+          `}
+          diffuseColor.rgb=mix(base,coat,coverage);
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(stockMR.y*roughnessFactor/max(.001,roughness),roughness,coverage);
+        `).replace('#include <metalnessmap_fragment>',`
+          #include <metalnessmap_fragment>
+          metalnessFactor=mix(stockMR.x*metalnessFactor/max(.001,metalness),metalness,coverage);
+        `).replace('#include <lights_physical_fragment>',`
+          #include <lights_physical_fragment>
+          #ifdef USE_CLEARCOAT
+            material.clearcoat*=coverage;
+          #endif
+          #ifdef USE_IRIDESCENCE
+            material.iridescence*=coverage;
+          #endif
+        `);
+    };
+  }
+
   function paintRimWheels(wheels,id,livery){
     if(!livery || (!livery.rimColor && (!livery.rimFinish || livery.rimFinish==='factory')))return;
     const names=RIM_MATS[id]||[];
@@ -963,6 +1044,9 @@
         const changed=materials.map(m=>{
           if(!m?.color || m.userData?.gtRimPaint)return m;
           if(!names.includes(m.name))return m;
+          // Keep the centre emblem, brake discs and chrome hardware stock.
+          if(id==='w123' && !/^Object_3[34]$/.test(o.name))return m;
+          if(id==='sunny' && o.name!=='Object_78')return m;
           if(id==='baleno99' && !/^wheel_(air|disc|cap)/i.test(o.name))return m;
           if(id==='santro2000' && /^Logo_Rim/i.test(o.name))return m;
           return applyRimFinish(m,livery);
@@ -1617,6 +1701,8 @@
     }
   }
   const CAR_BODY_MATS = {
+    accord:     ['Material'],
+    pajero:     ['Material'],
     bolan:      ['S_Boya'],
     alto2000:   ['Alto_Paint'],
     swift:      ['SF_Paint'],
@@ -1654,6 +1740,7 @@
   // Identify these by *both* object and material before cloning a paint finish.
   function bodyPanel(id,mesh,material) {
     if (!material || !CAR_BODY_MATS[id]?.includes(material.name)) return false;
+    if (id==='pajero') return /^Object_(26|28|31|34|37)$/.test(mesh.name);
     if (id==='cultus2000') return mesh.name.startsWith('Body_');
     if (id==='corolla') return /^Object_2[56]$/.test(mesh.name);
     if (id==='hilux') return mesh.name.startsWith('material_8_16');
@@ -2024,7 +2111,7 @@
     const paintHex = colorHex || (car && car.colors && car.colors[0]);
     const carIdStr = String(car && car.id || '');
     const localSuzuki = carIdStr==='alto2000' || carIdStr==='swift' || carIdStr==='margalla';
-    const allowedMats = paintHex ? CAR_BODY_MATS[carIdStr] : null;
+    const allowedMats = paintHex && carIdStr!=='accord' ? CAR_BODY_MATS[carIdStr] : null;
     if (paintHex && allowedMats && allowedMats.length) {
       const paint = new THREE.Color(paintHex);
       // Color takes CSS swatches in sRGB and linearizes them in modern Three.
@@ -2205,7 +2292,10 @@
         o.material = new THREE.MeshStandardMaterial({color:0x232529,roughness:.82});
         return;
       }
-      if ((carIdStr==='santro2000' && /_Rim_/.test(o.name)) ||
+      // The Corolla exporter assigned the window material to the alloy
+      // faces and barrels as well. Restore only those five source objects.
+      if ((carIdStr==='corolla' && matLbl==='GLASS' && /^Object_(3|2[1-4])$/.test(o.name)) ||
+          (carIdStr==='santro2000' && /_Rim_/.test(o.name)) ||
           (carIdStr==='mehran' && matLbl==='Color_M02_1') ||
           (carIdStr==='hilux' && matLbl==='material_0_16') ||
           (carIdStr==='audi100' && matLbl==='rim.062') ||
@@ -2285,7 +2375,7 @@
     // transforms, anonymous meshes, or dozens of parts for a single alloy wheel.
     // Some exports pack several disconnected wheels into a single mesh.
     // Separate only parts that never cross the centre planes of the car.
-    const splitIds = ['audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
+    const splitIds = ['w123','sunny','audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
     const profile=wheelEnvelopes[carIdStr];
     const packed=new Map();
     if (profile || splitIds.includes(carIdStr)) {
@@ -2581,6 +2671,17 @@
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
     }
 
+    // The W123 tread has open longitudinal grooves through which the
+    // wheel barrel is visible. Back the grooves without capping the hub.
+    if(carIdStr==='w123'){
+      const key='w123-tread-liner';
+      if(!GEO_CACHE.has(key))GEO_CACHE.set(key,markShared(
+        new THREE.CylinderGeometry(.309,.309,.188,36,1,true).rotateZ(Math.PI/2)));
+      for(const wheel of wheels){
+        const rubber=wheel.children.find(o=>o.material?.name==='tire');
+        if(rubber)wheel.add(new THREE.Mesh(GEO_CACHE.get(key),rubber.material));
+      }
+    }
     paintRimWheels(wheels,carIdStr,opts.livery);
     if (opts.detail==='race') {
       const lenses=raceLenses(inner);
@@ -2588,6 +2689,7 @@
       headMats=headMats.map(m=>lenses.get(m)||m);
       batchRaceCar(inner,wheels);
     }
+    if(atlasWheels[carIdStr])finishAtlas(inner,wheels,carIdStr,paintHex,opts.livery);
 
     // The race renderer draws tyre and chassis footprints in the road frame.
     // Parenting a shadow to the sprung chassis makes it lift when braking.
@@ -2648,7 +2750,7 @@
     getModelVersion,
     hasExternalModel: (id) => EXTERNAL_MODELS.has(String(id || '')),
     isPaintable: (id) => Object.prototype.hasOwnProperty.call(CAR_BODY_MATS,id) || !GLB_MANIFEST.has(id),
-    isWheelPaintable: id=>Object.prototype.hasOwnProperty.call(RIM_MATS,id)||REPAIRED_RIMS.has(id)||!GLB_MANIFEST.has(id),
+    isWheelPaintable: id=>Object.prototype.hasOwnProperty.call(atlasWheels,id)||Object.prototype.hasOwnProperty.call(RIM_MATS,id)||REPAIRED_RIMS.has(id)||!GLB_MANIFEST.has(id),
     setProtectedModels: (ids) => {
       PROTECTED_CACHE_IDS.clear();
       if (Array.isArray(ids)) ids.forEach(x => { if (x) PROTECTED_CACHE_IDS.add(String(x)); });
