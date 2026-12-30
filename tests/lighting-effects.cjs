@@ -66,7 +66,7 @@ for(const [id,type] of [['karachi','sea'],['quetta','lake'],['murree',null]]) {
   frame();
   assert.equal(draws,0);
   assert.equal(scene.environment,u.uPanorama.value);
-  assert.equal(u.uSkyWeight.value,1);
+  assert.equal(u.uSkyWeight.value,.77);
   assert.ok(Number.isFinite(scene.environmentRotation.y));
   const pixels=scene.environment.image.data;
   let max=0;

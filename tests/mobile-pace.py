@@ -17,7 +17,7 @@ OBSERVER = """()=>{
      new MutationObserver(()=>{if(m){m.prog.push([performance.now(),+loadValue.textContent,g.race?.time,g.race?.countdown,hud.classList.contains('show')])}}).observe(loadValue,{childList:true});
      new MutationObserver(()=>{if(!m || !raceLoading.hidden || !g.race)return;
      const r=g.race;m.go=performance.now();
-     m.ready=[+loadValue.textContent,r.time,r.countdown,!!GTInfill[r.stage.id],!!Districts.surfaceMap(r.stage.id,'cover'),NFSPeopleModels.readyCount(),[r.player,...r.rivals].every(v=>NFSCarModels.getModelVersion(v.car.id)>0)];
+     m.ready=[+loadValue.textContent,r.time,r.countdown,!!GTInfill[r.stage.id],!!Districts.surfaceMap(r.stage.id,'cover'),NFSPeopleModels.readyCount()===NFSPeopleModels.totalModels,[r.player,...r.rivals].every(v=>NFSCarModels.getModelVersion(v.car.id)>0)];
      }).observe(raceLoading,{attributes:true,attributeFilter:['hidden']});
      function monitor(t){
       const r=g.race;
@@ -88,7 +88,7 @@ def measure(page, session, city, width, height, out, threshold, exercise_shift=F
             gaps = [b[0]-a[0] for a, b in zip(frames, frames[1:])
                     if shift['time'] <= b[2] <= shift['time']+.6]
             print(f"  gear {shift['gear']} at {shift['time']:.2f} s, peak {max(gaps):.1f} ms")
-    if data['ready'] != [100, 0, 3, True, True, 7, True]:
+    if data['ready'] != [100, 0, 3, True, True, True, True]:
         errors.append(f"grid {data['ready']}")
     if max(row[3] for row in frames) < 20:
         errors.append('touch acceleration failed')

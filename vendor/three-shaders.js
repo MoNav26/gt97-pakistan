@@ -166,7 +166,7 @@
   // Bake four scales once. The fragment shader can sample light attenuation
   // at several depths without evaluating dozens of noise octaves per pixel.
   function makeCloudField(THREE) {
-    const size = 256;
+    const size = 512;
     const data = new Uint8Array(size * size * 4);
     const base = makePeriodicNoise(971, 8);
     const billow = makePeriodicNoise(611, 16);
@@ -177,7 +177,7 @@
       for (let x = 0; x < size; x++) {
         const i = (y * size + x) * 4, u = x / size, v = y / size;
         const b = billow(u, v), c = erosion(u, v), d = fine(u, v), e = grain(u, v);
-        data[i] = 255 * (0.47 * base(u, v) + 0.26 * b + 0.15 * c + 0.08 * d + 0.04 * e);
+        data[i] = 255 * (0.43 * base(u, v) + 0.27 * b + 0.16 * c + 0.09 * d + 0.05 * e);
         data[i + 1] = 255 * (0.55 * c + 0.30 * d + 0.15 * e);
         data[i + 2] = 255 * (0.76 * b + 0.24 * e);
         data[i + 3] = 255;
@@ -303,7 +303,7 @@
         // Two cloud decks with different wind and apparent parallax. Curving
         // the projection near the horizon avoids a dense band of tiny clouds.
         vec2 plane = localDir.xz / sqrt(h * h + 0.037);
-        vec2 wind = vec2(0.0010, -0.0004) * uTime;
+        vec2 wind = vec2(0.0028, -0.00115) * uTime;
         vec2 highUv = plane * vec2(0.071, 0.215) + wind;
         vec3 high = texture2D(uCloudField, highUv).rgb;
         float veil = smoothstep(0.51, 0.78, high.r + (high.g - 0.5) * 0.26);
@@ -314,21 +314,22 @@
         vec2 warp = texture2D(uCloudField, uv * 0.61 - wind * 0.4).gb - 0.5;
         uv += warp * 0.035;
         vec3 field = texture2D(uCloudField, uv).rgb;
-        float shape = field.r + (field.g - 0.5) * 0.18 + (high.b - 0.5) * 0.06;
+        float fineCloud=texture2D(uCloudField,uv*2.3+wind*.72).g;
+        float shape = field.r + (field.g - 0.5) * 0.24 + (fineCloud-.5)*.105 + (high.b - 0.5) * 0.06;
         float threshold = mix(0.605 - 0.24 * uCloudDensity, 0.29, rain);
         float thickness = max(shape - threshold, 0.0);
-        float density = 1.0 - exp(-thickness * mix(13.0, 9.0, rain));
+        float density = 1.0 - exp(-thickness * mix(18.2, 12.0, rain));
         // Sample toward the light twice to find shadowed pockets, bright
         // crowns and a backlit rim along the thinner edge of each cloud.
         float nearLight = texture2D(uCloudField, uv + vLightXZ * 0.011).r;
         float farLight = texture2D(uCloudField, uv + vLightXZ * 0.036).r;
-        float occlusion = max(nearLight - threshold, 0.0) * 5.4
-                        + max(farLight - threshold, 0.0) * 2.7;
+        float occlusion = max(nearLight - threshold, 0.0) * 6.3
+                        + max(farLight - threshold, 0.0) * 3.4;
         float light = clamp(exp(-occlusion) + (field.r - nearLight) * 1.9, 0.0, 1.0);
         float rim = (1.0 - density) * pow(facing, 8.0) * visibility;
         vec3 lit = mix(vec3(1.04, 1.02, 1.0), uSunColor, 0.32 + twilight * 0.56);
         vec3 base = mix(middle * 0.60, vec3(0.22, 0.24, 0.30), 0.55);
-        vec3 clouds = mix(base, lit, 0.14 + 0.86 * light) + uSunColor * rim * 1.45;
+        vec3 clouds = mix(base, lit, 0.12 + 0.88 * light) + uSunColor * rim * 1.45;
         clouds = mix(clouds, mix(vec3(0.083, 0.104, 0.145), vec3(0.54, 0.60, 0.68), light), rain);
         vec3 nightClouds = mix(vec3(0.016, 0.023, 0.046), vec3(0.115, 0.15, 0.23), light);
         nightClouds += vec3(0.20, 0.24, 0.35) * moonGlow * (1.0 - density);

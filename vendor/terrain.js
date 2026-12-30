@@ -167,7 +167,7 @@
       radius:{value:dem.radius}, detail:{value:detail},
       // Mip-average linear red of the local aerial or rock surface.
       rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
-      relief:{value:mountains?1:0}
+      relief:{value:mountains?1:0},forest:{value:id==='islamabad'?1:0}
     };
     const mat=new T.ShaderMaterial({
       uniforms, vertexColors:true, side:T.DoubleSide,
@@ -176,6 +176,8 @@
         uniform float exaggeration;
         uniform float radius;
         uniform float relief;
+        uniform float forest;
+        varying float forestMask;
         varying vec3 tint;
         varying float air;
         varying vec4 rockUV;
@@ -195,6 +197,7 @@
           rockUV.xy=(axis+position.y*vec2(.28,.58))/890.;
           rockUV.zw=vec2(axis.x+axis.y*.34,position.y+.21*axis.y)/vec2(340.,230.);
           float diffuse=max(0.,dot(n,sun));
+          forestMask=forest*smoothstep(35.,280.,position.y)*(.42+.58*clamp(n.y,0.,1.));
           float sky=.52+.48*max(n.y,0.);
           tint=color*(sky*vec3(.32,.355,.41)+diffuse*vec3(1.45,1.34,1.21));
           // A valley haze layer lies below the upper ridges. Use the true
@@ -214,12 +217,21 @@
         varying vec4 rockUV;
         uniform float rockMean;
         uniform float relief;
+        varying float forestMask;
         void main() {
           vec3 aerial=mix(haze,vec3(.44,.55,.65)*(1.-night*.85),.18);
           float scree=texture2D(detail,rockUV.xy).r;
           float strata=texture2D(detail,rockUV.zw).r;
           float detailLight=clamp(1.+(mix(scree,strata,.39)-rockMean)*6.4,.56,1.47);
           vec3 ground=tint*detailLight*mix(vec3(1.),vec3(.14,.17,.24),night);
+          if(forestMask>.01){
+            // Forest crowns across the distant ridges, including cooler
+            // shaded gullies and mottled bare rock between stands.
+            float canopy=texture2D(detail,rockUV.xy*15.7).g;
+            float cover=forestMask*smoothstep(.10,.54,.65*canopy+.35*scree);
+            vec3 green=ground*vec3(.50,.92,.52)*(.76+.48*canopy)+vec3(.009,.024,.007)*(1.-night*.85);
+            ground=mix(ground,green,cover*.94);
+          }
           float fog=mix(air,.93,weather*(1.-.32*relief));
           gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),1.);
           #include <tonemapping_fragment>

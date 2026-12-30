@@ -954,6 +954,27 @@
     return baseOff + (side < 0 ? -push : push);
   }
 
+  // Murree's hairpins can have a second carriageway beside a prop. Test
+  // the *entire* low mesh footprint, not only the object's origin, once
+  // against the true closed metric route. Road samples are 2.4m apart.
+  function murreeClearance(route, ws, obj, offset, yaw) {
+    if(!route || !obj) return true;
+    const T=window.THREE, box=new T.Box3(), part=new T.Box3();
+    obj.position.set(offset,0,0); obj.rotation.y=yaw||0;
+    obj.updateMatrixWorld(true);
+    obj.traverse(ch=>{if(ch.isMesh){part.setFromObject(ch);if(part.min.y<4.5)box.union(part);}});
+    if(box.isEmpty())return true;
+    const c=Math.cos(route.heading[ws]),s=Math.sin(route.heading[ws]);
+    const pad=ROAD_HALF_W+1.25;
+    for(let j=0;j<route.N;j++) {
+      const de=route.east[j]-route.east[ws],dn=route.north[j]-route.north[ws];
+      const x=-de*c+dn*s,z=de*s+dn*c;
+      const dx=Math.max(box.min.x-x,0,x-box.max.x),dz=Math.max(box.min.z-z,0,z-box.max.z);
+      if(dx*dx+dz*dz<pad*pad && route.elevation[j]-route.elevation[ws]>box.min.y-4.5 && route.elevation[j]-route.elevation[ws]<box.max.y+1.5)return false;
+    }
+    return true;
+  }
+
   function buildModProp(mod, kind, seed, zone, side, stage) {
     const THREE = window.THREE;
     if (window.NFSEnvModels?.getProp) {
@@ -2522,14 +2543,16 @@
     const topSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
     const spdFrac = (p.speed || 0) / topSpd;
     const reduced = !!window.NFSPlatform?.reducedMotion;
-    const hasSpeedFx = !reduced && (!!p.nitroActive || (p.slingshotTimer || 0) > 0);
-    const hasDraft = !reduced && (p.draftCharge || 0) > 0.08 && !p.nitroActive;
+    const fx=S.actionFx||{};
+    const hasSpeedFx = !reduced && (fx.boost>.15 || fx.flow>.72);
+    const hasDraft = !reduced && (p.draftCharge || 0) > 0.12 && !p.nitroActive && (fx.impact||0)<.15 && (fx.brake||0)<.3;
     const hasSparks = race.sparks && race.sparks.length > 0;
     const hasPips = S.rivalPips && S.rivalPips.length > 0;
     const hasCritDmg = (p.damage || 0) >= 3.6 && (p.wreckTimer || 0) <= 0;
     const hasRainGlass = camMode === 'hood' && (S.lastRainAmt > 0.08 || (stage && stage.weather === 'rain'));
     const hasSunFlare = !!(S.sunScreen && S.sunScreen.alpha > 0.02);
-    const hasFx = camMode === 'hood' || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
+    const hasActionFx=!reduced && (fx.impact>.06 || fx.flow>.35 || fx.slip>.25);
+    const hasFx = hasActionFx || camMode === 'hood' || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
 
     if (S.lastCamMode === 'hood' && camMode !== 'hood') {
       if (typeof ctx.reset === 'function') ctx.reset();
@@ -2692,10 +2715,20 @@
       ctx.restore();
     }
 
-    if (window.NFSArt && hasSpeedFx) window.NFSArt.drawSpeedFx(ctx,p.nitroActive ? .77 : .66,now/1000);
+    if (window.NFSArt && hasSpeedFx) window.NFSArt.drawSpeedFx(ctx,.50+Math.min(.24,(fx.boost||0)*.19+(PERF.tier==='low'?(fx.flow||0)*.12:.035)),now/1000);
+    if(hasActionFx){
+      // One edge envelope: warm contact transient, cool flow/drift. No flash
+      // over the centre or extra camera shake when these overlap.
+      const impact=fx.impact||0, flow=(fx.flow||0)*.032+(fx.slip||0)*.023;
+      const edge=Math.min(.12,Math.max(impact*.13,flow));
+      const vg=ctx.createLinearGradient(0,0,W,0), color=impact>.12?'255,156,100':'143,182,212';
+      vg.addColorStop(0,`rgba(${color},${edge})`);vg.addColorStop(.22,`rgba(${color},0)`);
+      vg.addColorStop(.78,`rgba(${color},0)`);vg.addColorStop(1,`rgba(${color},${edge})`);
+      ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+    }
     // Slipstream drafting wind ribbons converging toward car nose
     if (hasDraft) {
-      const da = Math.min(1, p.draftCharge / 0.8);
+      const da = Math.min(1, p.draftCharge / 0.8)*.72;
       ctx.save();
       ctx.strokeStyle = `rgba(110,232,255,${0.28 + da * 0.42})`;
       ctx.lineWidth = 1.6 + da * 1.4;
@@ -2711,7 +2744,7 @@
     }
     // Critical damage pulsing red edge vignette (4+/5 hits)
     if (hasCritDmg) {
-      const pulse = reduced ? .2 : 0.22 + Math.sin(now * 0.011) * 0.14;
+      const pulse = reduced ? .12 : 0.135 + Math.sin(now * 0.004) * 0.035;
       const vg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
       vg.addColorStop(0, 'rgba(255,30,45,0)');
       vg.addColorStop(1, `rgba(255,30,45,${pulse.toFixed(3)})`);
@@ -2874,6 +2907,27 @@
     light.target.position.set(x+Math.sin(angle)*27,-Math.tan(grade)*27+.18,27);
   }
 
+  // Combine action responses without adding independent shakes/blur passes.
+  // High speed gives flow; braking, wheel slip, potholes and impacts take
+  // priority. The road centre and HUD remain stable.
+  function actionFeedback(race,dt,top,reduced){
+    const p=race.player;
+    if(!S.actionFx||S.actionFx.owner!==p)S.actionFx={owner:p,flow:0,brake:0,slip:0,boost:0,impact:0,rough:0};
+    const f=S.actionFx, cl=v=>Math.max(0,Math.min(1,v));
+    const active=!reduced&&!race.cameraShot&&!race.loading&&race.countdown<=0;
+    const spd=p.wreckTimer>0?0:cl((p.speed-42)/Math.max(65,top*.64)), impact=cl((race.shake||0)*1.18);
+    const braking=p.braking?cl(p.speed/95):0;
+    const sliding=cl((Math.abs(p.drift||0)-.15)*1.7+(p.skid||0)*.20);
+    const boost=p.nitroActive?1:p.driftBoostTimer>0?.56:p.slingshotTimer>0?.56:0;
+    const rough=Math.max(p.offroad?cl(p.speed/115)*.44:0,cl((p.potholeBounce||0)/6)*.8);
+    const target={impact,rough,brake:braking*(1-impact),slip:sliding*(1-impact)*(.55+.45*spd),boost:boost*(1-impact)*(1-braking),flow:spd*(1-impact*.8)*(1-braking*.66)*(1-sliding*.38)};
+    for(const key of Object.keys(target)){
+      const v=active?target[key]:0;
+      f[key]=reduced||race.cameraShot?0:f[key]+(v-f[key])*(1-Math.exp(-dt*(v>f[key]?key==='impact'?32:10:key==='impact'?15:5.5)));
+    }
+    return f;
+  }
+
   // Keep the chase rig in the road's moving frame. Bend preview is the slope
   // of two chords rather than a world-space heading (no jump across north).
   function updateCamera(race, mode, dt, now, pct, x, grade, top, reduced) {
@@ -2885,7 +2939,7 @@
     const narrow=Math.max(0, 1-Math.min(1,camera.aspect));
     const reset=!S.rig || S.rig.owner!==p || S.rig.mode!==mode;
     if(reset) S.rig={owner:p,mode,x,pan:0,pitch:-grade,roll:0,surge:0,boost:0};
-    const rig=S.rig, k=1-Math.exp(-dt*8), slow=1-Math.exp(-dt*4.8);
+    const rig=S.rig, fx=actionFeedback(race,dt,top,reduced), k=1-Math.exp(-dt*8), slow=1-Math.exp(-dt*4.8);
     const boosted=p.nitroActive ? 1 : p.driftBoostTimer>0 ? .65 : p.slingshotTimer>0 ? .46 : 0;
     rig.boost+=((reduced?0:boosted)-rig.boost)*(1-Math.exp(-dt*(boosted?9:4)));
     // The camera lags longitudinal body load. A brake application closes
@@ -2914,8 +2968,8 @@
     const gap=(close?4.48:6.95)+(length-4.1)*.55+extra*.88+narrow*2.2;
     const back=hood ? -.88 : gap+pull+wreck+travel*.44;
     const elevation=hood ? 1.22+extra*.38 : (close?1.87:2.78)+extra*.89+wreck*.24-travel*.18;
-    const shake=dt>0 && !reduced ? Math.min(.65,race.shake||0)*.052 : 0;
-    const sx=Math.cos(now*.031)*shake, sy=Math.sin(now*.047)*shake;
+    const shake=dt>0 && !reduced ? Math.min(.092,fx.impact*.09+fx.rough*.024) : 0;
+    const sx=Math.cos(now*.035)*shake*(.78-.30*fx.rough), sy=Math.sin(now*.051)*shake*(.66+.28*fx.rough);
     const viewX=hood ? x : rig.x - rig.pan*back*.68;
     const rebound=reduced?0:plunge-rig.surge;
     const cy=elevation+back*Math.tan(grade)+sy+(p.bounce||0)*(hood? .015:.005)
@@ -2926,11 +2980,11 @@
     const focus=hood?26:close?16:20;
     const eye=hood ? .74 : (close? .62:.88)+extra*.4;
     camera.position.set(cx,cy,-back);
-    const nod=reduced?0:hood?plunge*.94:rebound*.26;
+    const nod=reduced?0:(hood?plunge*.94:rebound*.26)-fx.brake*.008;
     camera.lookAt((hood?x:rig.x)+rig.pan*focus,eye+focus*(rig.pitch+nod),focus);
     camera.rotateZ(rig.roll);
 
-    const target=(hood?69:close?59:57)+travel*(hood?8:7)+rig.boost*4.7+narrow*6;
+    const target=(hood?69:close?59:57)+travel*(hood?8:7)+rig.boost*3.2+fx.flow*1.3-fx.brake*1.4+narrow*6;
     const next=reset?target:camera.fov+(target-camera.fov)*slow;
     if(Math.abs(next-camera.fov)>.012) {
       camera.fov=next;
@@ -3785,6 +3839,13 @@
               rightOff: !rightObj ? 0 : (rightSpan ? 0 : ensureRoadClearance(rightObj, 1, rawROff, rYaw, rk.includes('lamp'))),
               rightYaw: rYaw
             };
+            if(S.stageObj.id==='murree'){
+              // Skip unsafe plots, including the opposite leg of a switchback.
+              for(const key of ['left','right'])if(pe[key]&&!pe[key+'Span']&&
+                !murreeClearance(track.route,ws,pe[key],pe[key+'Off'],pe[key+'Yaw'])){
+                pe[key].visible=false; S.scene.remove(pe[key]); disposeObj(pe[key]); pe[key]=null;
+              }
+            }
             S.wsPropMap.set(ws, pe);
           }
           if (pe.left && space(ws, pe.leftOff, 3)) {
@@ -3945,8 +4006,12 @@
         const lmWs = Math.round(lm.frac * track.N) % track.N;
         const lmSeg = relDist(lmWs * segLen, p.z) / segLen;
         const lmBuf = LOOK_BEHIND + lmSeg + basePct;
+        if(S.stageObj.id==='murree' && lm.roadSafe===undefined){
+          lm.offsetX=ensureRoadClearance(lm.obj,lm.side,lm.offsetX,lm.yawOffset,false);
+          lm.roadSafe=murreeClearance(track.route,lmWs,lm.obj,lm.offsetX,lm.yawOffset);
+        }
         // visibility cull: skip behind camera and beyond tier draw distance (frustum culling handles the rest)
-        if (space(lmWs, lm.offsetX, 14) && lmBuf >= LOOK_BEHIND - 6 && lmBuf <= LOOK_BEHIND + Math.max(60, LOOK_AHEAD * PERF.ahead) + 20 && lmBuf <= TOTAL_SEGS - 1) {
+        if (lm.roadSafe!==false && space(lmWs, lm.offsetX, 14) && lmBuf >= LOOK_BEHIND - 6 && lmBuf <= LOOK_BEHIND + Math.max(60, LOOK_AHEAD * PERF.ahead) + 20 && lmBuf <= TOTAL_SEGS - 1) {
           const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(lmBuf)));
           const pf = lmBuf - pi;
           lm.obj.visible = true;
@@ -4106,10 +4171,11 @@
       if (fBuf < 1 || fBuf > TOTAL_SEGS - 1) { hm.visible = false; continue; }
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
       const pf = fBuf - pi;
-      const rad = hz.r || 0.75;
+      // Hazard radius is in lane units, not metres; match its visible footprint to collision.
+      const rad = (hz.r || .22)*ROAD_HALF_W;
       hm.visible = true;
-      hm.scale.set(rad * 1.15, rad * 0.85, rad);
-      place(hm, pi, -hz.x * ROAD_HALF_W * .90, rad*.45, pf);
+      hm.scale.set(rad, rad * .55, rad*.84);
+      place(hm, pi, -hz.x * ROAD_HALF_W, rad*.34, pf);
       hm.rotation.set((i * 1.7) % 3, (i * 2.3) % 6, 0);
     }
 
@@ -4135,11 +4201,11 @@
       if (fBuf < 1 || fBuf > TOTAL_SEGS - 1) { pe.group.visible = false; continue; }
       const pi = Math.max(0, Math.min(TOTAL_SEGS - 1, Math.floor(fBuf)));
       const pf = fBuf - pi;
-      const rad = Math.min(1.04, (ph.r || .85) * .74);
+      const rad = Math.min(1.18, (ph.r || .85) * .85);
       pe.core.material = ph.muddy ? S.potholeMudMat : S.potholeDryMat;
       pe.group.visible = true;
       pe.group.scale.set(rad * 1.12, 1, rad * 0.82);
-      place(pe.group, pi, -ph.x * ROAD_HALF_W * .88, .055, pf);
+      place(pe.group, pi, -ph.x * ROAD_HALF_W, .075, pf);
       pe.core.renderOrder = 2;
       pe.rim.renderOrder = 1;
       pe.rim.position.y = -0.008;
@@ -4677,6 +4743,7 @@
           topSpeed: pTopSpd,
           nitro: !!(p.nitroOn || p.nitroActive),
           reduced,
+          action: S.actionFx,
           nightFactor: S.todState ? S.todState.nightFactor : 0,
           tier: PERF.tier
         });

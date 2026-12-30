@@ -4,9 +4,8 @@
  *  - 2 real Pakistani traditional Shalwar Kameez GLBs (CC BY 4.0, @ALVIDGD):
  *      pk_man.glb    (off-white shalwar kameez, 3.5k tris, 224 KB)
  *      pk_baloch.glb (cream shalwar kameez + turban + shawl, 4.2k tris, 481 KB)
- *  - 5 rigged CC0 Quaternius humans (re-tinted to authentic South Asian skin &
- *    muted Pakistani clothing palettes, driven with smooth walk/arm bone cycles):
- *      q_man_casual, q_man_casual2, q_man_worker, q_woman_casual, q_woman_formal
+ *  - Regionally dressed instanced characters add women, children, vendors and
+ *    a varied wardrobe alongside the two traditional rigs.
  * Capped at 16 pooled real actors nearest the camera for silky 60 fps.
  * ============================================================================ */
 (function () {
@@ -18,11 +17,7 @@
   const DEFS = [
     { key: 'pk_man',         file: 'pk_man.glb',         kind: 'rigged', role: 'man',    height: 1.73, tint: false, weight: 3, armDrop: 0 },
     { key: 'pk_baloch',      file: 'pk_baloch.glb',      kind: 'rigged', role: 'man',    height: 1.76, tint: false, weight: 3, armDrop: 0 },
-    { key: 'q_man_casual',   file: 'q_man_casual.glb',   kind: 'rigged', role: 'man',    height: 1.73, tint: true,  weight: 2, armDrop: 1.22 },
-    { key: 'q_man_casual2',  file: 'q_man_casual2.glb',  kind: 'rigged', role: 'man',    height: 1.71, tint: true,  weight: 2, armDrop: 1.22 },
-    { key: 'q_man_worker',   file: 'q_man_worker.glb',   kind: 'rigged', role: 'worker', height: 1.74, tint: true,  weight: 1, armDrop: 1.22 },
-    { key: 'q_woman_casual', file: 'q_woman_casual.glb', kind: 'rigged', role: 'woman',  height: 1.63, tint: true,  weight: 2, armDrop: 1.22 },
-    { key: 'q_woman_formal', file: 'q_woman_formal.glb', kind: 'rigged', role: 'woman',  height: 1.64, tint: true,  weight: 2, armDrop: 1.22 }
+
   ];
 
   const SKIN_HEXES = [0xc99672, 0xb8825d, 0xa36e4c, 0xd4a682, 0x8f5d3e];
@@ -271,23 +266,20 @@
   }
 
   function pickDef(person, seed, cityId) {
-    if (!readyCount) return null;
-    const wantWoman = !!person.female;
+    if (!readyCount||person.female||person.role==='child'||Math.abs(seed)%5<2) return null;
     const candidates = [];
     for (const def of DEFS) {
       if (!TEMPLATES.has(def.key)) continue;
-      if (wantWoman && def.role !== 'woman') continue;
-      if (!wantWoman && def.role === 'woman') continue;
+
       let w = def.weight;
-      // Favor authentic Baloch turban model in Quetta & Peshawar, Pakistani shalwar kameez everywhere!
-      if (def.key === 'pk_baloch' && (cityId === 'quetta' || cityId === 'peshawar')) w += 4;
-      if (def.key === 'pk_man') w += (cityId === 'murree' || cityId === 'lahore' ? 4 : 2);
+      // Favor authentic Baloch turban model in Quetta, Pakistani shalwar kameez everywhere!
+      if(def.key==='pk_baloch'){
+        w=cityId==='quetta'?9:cityId==='karachi'?2:1;
+      }else if(def.key==='pk_man')w+=cityId==='murree'||cityId==='peshawar'?8:5;
+      else if(cityId==='quetta'||cityId==='peshawar'||cityId==='murree')w=Math.max(1,w-1);
       for (let i = 0; i < w; i++) candidates.push(def);
     }
-    if (!candidates.length) {
-      for (const def of DEFS) if (TEMPLATES.has(def.key)) candidates.push(def);
-    }
-    return candidates[Math.abs(seed) % candidates.length] || null;
+    return candidates.length?candidates[Math.abs(seed)%candidates.length]:null;
   }
 
   function createActor(def, seed) {
@@ -307,7 +299,7 @@
   let warming=false;
   function warm(scene) {
     if (!ensurePool(scene) || !readyCount) return;
-    const slots=[0,1,2,3,4,5,6,0,1,0,5,6,2,3,0,1];
+    const slots=[0,1,0,0,0,1,0,0,0,1,0,0,0,1,0,0];
     for (const i of slots) {
       if (POOL.length>=MAX_ACTORS) break;
       createActor(DEFS[i], 97+POOL.length*31);
@@ -339,7 +331,7 @@
     if (!poolGroup || !readyCount || person.seated) return false;
     // Keep the same outfit across depth sorting and avoid rebuilding the
     // weighted model list every frame. Released actor references expire on recycle.
-    if (!person.model || person.modelCount!==readyCount) {
+    if (person.modelCount!==readyCount) {
       person.model = pickDef(person, seed, cityId);
       person.modelCount = readyCount;
     }

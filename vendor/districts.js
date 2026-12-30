@@ -1016,9 +1016,9 @@
         for(let j=0;j<pos.count;j++){
           const h=(pos.getY(j)-bounds.min.y)/Math.max(.001,bounds.max.y-bounds.min.y);
           const patch=.5+.5*Math.sin(pos.getX(j)*8.7+pos.getZ(j)*12.4+3*h);
-          const light=.63+.44*h+.11*patch;
-          tint.setXYZ(j,tint.getX(j)*light*(.95+.26*patch),
-            tint.getY(j)*light,tint.getZ(j)*light*(1-.32*patch));
+          const light=.58+.38*h+.09*patch;
+          tint.setXYZ(j,tint.getX(j)*light*(.95+.14*patch),
+            tint.getY(j)*light,tint.getZ(j)*light*(1-.16*patch));
         }
         geometry.setAttribute('color',tint);
         material.vertexColors=true;
@@ -1158,14 +1158,14 @@
         const a=angle+(random()-.5)*3.6, d=5+random()*18;
         const px=u+Math.sin(a)*d, py=v-Math.cos(a)*d;
         if (px<9 || px>247 || py<9 || py>247) continue;
-        const light=Math.floor(41+random()*27-py*.085);
-        const hue=77+random()*27;
+        const light=Math.floor(37+random()*24-py*.073);
+        const hue=79+random()*25;
         twigBrush.strokeStyle='#63704c';twigBrush.lineWidth=.57;
         twigBrush.beginPath();twigBrush.moveTo(u,v);twigBrush.lineTo(px,py);twigBrush.stroke();
         for(let j=0;j<3;j++) {
           const t=j===0?1:.66, phi=a+(j===0?0:j===1?.85:-.85);
           const ax=u+t*(px-u)+2.1*Math.sin(phi), ay=v+t*(py-v)-2.1*Math.cos(phi);
-          twigBrush.fillStyle='hsl('+hue+',38%,'+(light+(j===0?5:-4))+'%)';
+          twigBrush.fillStyle='hsl('+hue+',30%,'+(light+(j===0?5:-4))+'%)';
           twigBrush.beginPath();
           twigBrush.ellipse(ax,ay,1.25+random()*1.15,3.4+random()*2.25,phi,0,6.283);
           twigBrush.fill();

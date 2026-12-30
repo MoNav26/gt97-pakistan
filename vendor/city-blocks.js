@@ -309,6 +309,7 @@
       const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
       const wild=parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
       const orchard=zone==='urak-valley';
+      const margalla=id==='islamabad'&&(zone==='margalla'||zone==='shakarparian');
       for(const side of [-1,1]){
         if(side>0&&wet.has(zone))continue;
         const sparse=Number(extra?.period?.verge?.[n/6])&(side>0?2:1);
@@ -316,9 +317,10 @@
         const limit=(side>0?route.left:route.right)[n];
         let seed=(Math.imul(n+N*side,0x45d9f3b)^0xa341316c)>>>0;
         const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-        for(const band of [53,75,99,128]){
+        const bands=margalla&&!low?[53,75,99,128,158,192,228,258]:[53,75,99,128];
+        for(const band of bands){
           const u=side*(band+random()*9),v=(random()-.5)*11;
-          if(Math.abs(u)+9>limit || (low&&band===128))continue;
+          if((Math.abs(u)+9>limit&&!(margalla&&band>128)) || (low&&band===128))continue;
           const x=-east[n]+c*u-s*v,z=north[n]+s*u+c*v;
           const ground=surface(x,z);
           if(!ground||Math.abs((ground.k-n+N*1.5)%N-N*.5)>15)continue;
@@ -345,7 +347,7 @@
           if(random()>(wild?.93:.45)||cells(x,z,2,2,false))continue;
           const chunk=Math.floor(n/40);
           if(!woods.has(chunk))woods.set(chunk,[]);
-          const count=wild?(low?3:6):2;
+          const count=band>128?4:wild?(low?3:6):2;
           const h=pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
           for(let i=0;i<count;i++){
             const tx=i?x+random()*17-8:x,tz=i?z+random()*17-8:z;
@@ -365,12 +367,13 @@
   // clusters once, then use crossed planes only beyond the detailed trees.
   function groveMaterial(T,id){
     const cv=document.createElement('canvas');cv.width=512;cv.height=256;
-    const ctx=cv.getContext('2d'),pine=id==='murree',dry=id==='quetta';
+    const ctx=cv.getContext('2d'),dry=id==='quetta';
     let seed=811;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    const leaves=pine?['#182f2a','#214238','#355947','#52715c']:
-      dry?['#4e4d2a','#626836','#858449','#aea565']:['#203b22','#355731','#50753a','#75984d'];
     for(const cx of [128,384]){
+      const pine=id==='murree'||(id==='islamabad'&&cx===128);
+      const leaves=pine?['#243831','#304b3d','#46634e','#647a63']:
+        dry?['#4e4d2a','#626836','#858449','#aea565']:['#293e29','#40583a','#5c7246','#7c8b60'];
       ctx.fillStyle='#514332';ctx.fillRect(cx-3,46,6,210);
       // Irregular branch whorls with drooping tips, broken crowns
       // and smaller leaves at the outside of the silhouette.
@@ -401,10 +404,11 @@
     return mat;
   }
 
-  function groveGeometry(T,trees,pine){
+  function groveGeometry(T,trees,pine,id){
     const p=[],uv=[],colors=[],indices=[];
     for(const [x,y,z,h,angle,tint] of trees){
-      const w=h*(pine?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.76+tint*.48;
+      const conifer=pine||(id==='islamabad'&&tint<=.5);
+      const w=h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
       for(let i=0;i<2;i++){
         const a=angle+i*Math.PI*.5,dx=w*Math.cos(a),dz=w*Math.sin(a),j=p.length/3;
         p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
@@ -560,7 +564,7 @@
       const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
       const trees=woods.get(chunk);
       if(trees?.length){
-        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree'),leaves);
+        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id),leaves);
         grove.name='Hillside canopy';
         grove.visible=false;
         scene.add(grove);

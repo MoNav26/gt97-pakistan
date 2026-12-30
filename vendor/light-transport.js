@@ -56,7 +56,7 @@
       const sun=u.uSunDir.value, night=u.uNight.value;
       s.fade=Math.min(1,s.fade+dt*1.8);
       const yaw=s.angle-Math.atan2(sun.z,sun.x);
-      u.uSkyWeight.value=s.fade*(1-night*.68);
+      u.uSkyWeight.value=s.fade*(1-night*.68)*.77;
       u.uPanoramaYaw.value=yaw;
       u.uPhotoGain.value=s.name===evening ? .62:1;
       scene.environmentRotation.y=yaw;
@@ -130,16 +130,18 @@
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', leaf+'\n#include <opaque_fragment>')
         .replace('#include <output_fragment>',leaf+'\n#include <output_fragment>');
     };
-    mat.customProgramCacheKey=()=> 'gt-leaves-1';
+    mat.customProgramCacheKey=()=> 'gt-leaves-2';
     return mat;
   }
   const leaf=`
     #if NUM_DIR_LIGHTS > 0
       vec3 L=directionalLights[0].direction;
       float transmitted=pow(max(0.,dot(normalize(vViewPosition),-L)),3.);
-      float thin=clamp(dot(diffuseColor.rgb,vec3(.2,2.4,.2)),.08,.68);
+      float thin=clamp(dot(diffuseColor.rgb,vec3(.2,1.55,.2)),.06,.45);
       float grazing=1.-abs(dot(normal,L))*.68;
-      outgoingLight+=directionalLights[0].color*diffuseColor.rgb*vec3(.84,1.,.42)*thin*grazing*(.06+.78*transmitted);
+      outgoingLight+=directionalLights[0].color*diffuseColor.rgb*vec3(.91,1.,.70)*thin*grazing*(.035+.46*transmitted);
+      float leafLuma=dot(outgoingLight,vec3(.2126,.7152,.0722));
+      outgoingLight=mix(outgoingLight,vec3(leafLuma),.10);
     #endif`;
   window.GTLighting={update,loadSky,dispose,foliage};
 })();

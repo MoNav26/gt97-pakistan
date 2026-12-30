@@ -162,8 +162,8 @@
     const blades=palm && window.Districts?.palmBladeMap?.(T);
     if(blades) {
       mesh.material.map=blades;
-      mesh.material.color.setHex(0x85a353);
-      mesh.material.emissive.setRGB(.008,.019,.002);
+      mesh.material.color.setHex(0x788b59);
+      mesh.material.emissive.setRGB(.003,.006,.002);
       mesh.material.alphaTest=.35;
       mesh.material.alphaToCoverage=+T.REVISION>=187;
     }
@@ -183,9 +183,9 @@
         if(blades)tex.push(tip,uv.getX(i));
         else tex.push(uv.getX(i),uv.getY(i));
         // Sunward tips catch yellow-green light. Deep branch crotches stay cool.
-        const exposure=.58+tip*.45+.16*Math.min(1,y/10);
+        const exposure=.55+tip*.36+.10*Math.min(1,y/10);
         const light=exposure*(layer===0?1:palm?1.11:.84);
-        col.push(light*(.9+.24*tip),light,light*(1.11-.28*tip));
+        col.push(light*(.95+.13*tip),light,light*(1.04-.12*tip));
       }
       for(let i=0;i<src.index.count;i++) faces.push(offset+src.index.getX(i));
     }
@@ -232,6 +232,16 @@
         if (!m) continue;
         if (!m.userData) m.userData = {};
         m.userData._nfsShared = true;
+        if (isFoliage && m.isMeshStandardMaterial) {
+          m.metalness=0;
+          m.roughness=.96;
+          m.envMapIntensity=.12;
+          if(m.emissive)m.emissive.multiplyScalar(.35);
+          if(m.color){
+            const y=.2126*m.color.r+.7152*m.color.g+.0722*m.color.b;
+            m.color.setRGB(.90*m.color.r+.10*y,.90*m.color.g+.10*y,.90*m.color.b+.10*y);
+          }
+        }
         // Alpha-cutout foliage cards need DoubleSide + crisp MASK alphaTest in Three.js r149
         if (m.alphaTest > 0 || isFoliage && m.map && /frond|foliage|bough/i.test(m.name || '')) {
           m.alphaTest = isFoliage ? .23 : .42;

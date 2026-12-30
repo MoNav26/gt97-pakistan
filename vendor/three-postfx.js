@@ -432,15 +432,17 @@
         }
         compMat.uniforms.tBloom.value = bloomRT1.texture;
         compMat.uniforms.uTexel.value.set(1.0 / Math.max(2, w), 1.0 / Math.max(2, h));
-        compMat.uniforms.uBloomStrength.value = (isHDR ? 0.34 : 0.38) + night * 0.36 + (nitro ? 0.22 : 0.0);
+        compMat.uniforms.uBloomStrength.value = (isHDR ? 0.34 : 0.38) + night * 0.36 + (opts.reduced ? 0 : (opts.action?.boost||0)*.10);
         // Project the road tangent to a vanishing point in screen space.
         const view=camera.matrixWorldInverse.elements;
         const lens=camera.projectionMatrix.elements;
         const vz=Math.max(.5,-view[10]);
         compMat.uniforms.uVanishingPoint.value.set(.5+.5*view[8]*lens[0]/vz,.5+.5*view[9]*lens[5]/vz);
-        const blurAmt = Math.max(0, (speed-62)/205) + Math.max(0,spdFrac-.55)*.44 + (nitro ? .25 : 0);
-        compMat.uniforms.uMotionBlur.value = opts.reduced ? 0 : Math.min(1,blurAmt);
-        compMat.uniforms.uChroma.value = nitro && !opts.reduced ? .24 : 0;
+        const fx=opts.action || {};
+        const blurAmt = Math.max(0,(speed-55)/240)*.28 + (fx.flow||0)*.48 + (fx.boost||0)*.19;
+        const brake=fx.brake||0, impact=fx.impact||0;
+        compMat.uniforms.uMotionBlur.value = opts.reduced ? 0 : Math.min(.68,blurAmt)*(1-.74*Math.max(brake,impact));
+        compMat.uniforms.uChroma.value = opts.reduced ? 0 : Math.min(.15,(fx.boost||0)*.14+(fx.impact||0)*.045);
         compMat.uniforms.uNight.value = night;
         quadMesh.material = compMat;
         r.setRenderTarget(null);

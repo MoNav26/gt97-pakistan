@@ -656,7 +656,7 @@
         map: getDeodarWhorlTex(T, isCedar ? 'cedar' : 'blue'),
         alphaTest: 0.34,
         side: T.DoubleSide,
-        roughness: 0.46, // Subtle wet rain sheen on Himalayan pine needles
+        roughness: 0.94, // Broad, matte needle specular even in mountain rain
         metalness: 0.06
       });
     });
