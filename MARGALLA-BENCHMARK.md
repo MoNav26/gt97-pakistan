@@ -9,7 +9,7 @@ Serve the worktree via HTTP and open `/?visual-benchmark&phase=golden` (or `day`
 - The primary street and secondary district trees now use eight views of the same actual 2.06M-triangle source model baked offline as albedo and surface-normal atlases. The rejected decimation tests erased most of the leaves. Camera-facing lit impostors preserve real silhouette and relighting for a handful of batched draws. Trunk anchors match at each discrete view angle; there can still be some transitions when walking close, and these are not full 3D trees.
 - The distant tree bands use the same source silhouettes, and the actual elevation atlas receives a tiled aerial canopy map made from rendered tree tops. Near grass blade geometry uses one instanced batch; trim and shoulder color are constrained to the 480 m scope.
 - Representative generated facade albedo was made specifically for the 1990s Islamabad residential style, with neutral lighting, windows, plaster, brick and metalwork. It is baked into the existing facade atlas; these are not exact surveyed photographs of individual buildings. Mapped footprint geometry and roof heights still apply.
-- The benchmark bus body has shaped wheel arches, pane dividers and panel detail, with unchanged vehicle dimensions, lamp visibility and plate GT97. The driver/creator branch is developed separately.
+- The benchmark bus body has shaped wheel arches, pane dividers and panel detail, with unchanged vehicle dimensions, lamp visibility and plate GT97. The preview now includes the independently tested Driver Studio, seated animated driver and seeded rival customization commits.
 
 ## Sources / reproduction
 

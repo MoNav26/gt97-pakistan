@@ -122,7 +122,8 @@
  function setNight(n){if(facadeMat)facadeMat.emissiveIntensity=.02+n*.75;}
  function startDrive(){
   const g=root.NFS_GAME;if(!g)return;
-  g.startRace('quick',g.cars.findIndex(c=>c.id==='civic96'),g.stages.findIndex(s=>s.id==='islamabad'),{seed:970321,laps:2});
+  const car=Math.max(0,g.cars.findIndex(c=>c.id===g.save.carId));
+  g.startRace('quick',car,g.stages.findIndex(s=>s.id==='islamabad'),{laps:2});
   const timer=setInterval(()=>{
    const r=g.race;if(!r||!document.querySelector('#raceLoading')?.hidden)return;
    clearInterval(timer);
@@ -137,7 +138,7 @@
    const b=document.createElement('button');b.id='benchmarkDrive';b.textContent='MARGALLA 480m · TEST DRIVE';
    Object.assign(b.style,{position:'fixed',zIndex:99999,right:'16px',bottom:'16px',padding:'12px 18px',background:'#ead05a',color:'#14202a',font:'bold 14px sans-serif',border:'1px solid #95812b',borderRadius:'6px',cursor:'pointer'});
    b.onclick=()=>{b.hidden=true;startDrive();};document.body.appendChild(b);
-   setInterval(()=>{b.hidden=!!root.NFS_GAME?.race||root.NFS_GAME?.screen==='splash'},500);
+   setInterval(()=>{b.hidden=!!root.NFS_GAME?.race||root.NFS_GAME?.screen!=='mainMenu'},500);
   });
  }
  function phaseOverride(id){

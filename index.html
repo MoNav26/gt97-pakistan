@@ -6678,7 +6678,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 }
 </style>
   <link rel="stylesheet" href="./assets/attract/presentation.css?v=81.5">
-  <link rel="stylesheet" href="./assets/attract/driver-creator.css?v=driver1">
+  <link rel="stylesheet" href="./assets/attract/driver-creator.css?v=83.1-preview">
 <style>
 /* GT97 illustrated selection strips */
 #mainMenu .nav-list .nav-item{
@@ -14142,7 +14142,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=83.0"></script>
 <script src="./vendor/three-shaders.js?v=82.1"></script>
 <script src="./vendor/three-postfx.js?v=83.0"></script>
-<script src="./vendor/car-models.js?v=83.0"></script>
+<script src="./vendor/car-models.js?v=83.1-preview"></script>
 <script src="./vendor/three-showroom.js?v=82.3"></script>
 <script src="./vendor/tracks/karachi.js?v=81.6"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -14155,26 +14155,26 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
-<script src="./vendor/margalla-benchmark.js?v=1"></script>
-<script src="./vendor/districts.js?v=83.0"></script>
+<script src="./vendor/margalla-benchmark.js?v=83.1-preview"></script>
+<script src="./vendor/districts.js?v=83.1-preview"></script>
 <script src="./vendor/people-models.js?v=82.1"></script>
-<script src="./vendor/drivers.js?v=driver1"></script>
-<script src="./vendor/driver-creator.js?v=driver1"></script>
+<script src="./vendor/drivers.js?v=83.1-preview"></script>
+<script src="./vendor/driver-creator.js?v=83.1-preview"></script>
 <script src="./vendor/street-life.js?v=81.6"></script>
 <script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
 <script src="./vendor/route-geometry.js?v=81"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=83.0"></script>
-<script src="./vendor/city-blocks.js?v=83.0"></script>
+<script src="./vendor/terrain.js?v=83.1-preview"></script>
+<script src="./vendor/city-blocks.js?v=83.1-preview"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/three-race.js?v=83.0"></script>
-<script src="./vendor/race-loading.js?v=77"></script>
+<script src="./vendor/three-race.js?v=83.1-preview"></script>
+<script src="./vendor/race-loading.js?v=83.1-preview"></script>
   <script>
 
 /* ============================================================
@@ -14269,7 +14269,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- storage / settings ---------------- */
-  const SAVE_BASE = (window.location?.search === '?visual-test' || new URLSearchParams(window.location?.search||'').has('visual-benchmark')) ? 'gt97_visual_test' : 'nfs2pk_save_v1';
+  const SAVE_BASE = (window.location?.search === '?visual-test' || /[?&]visual-benchmark(?:&|=|$)/.test(window.location?.search||'')) ? 'gt97_visual_test' : 'nfs2pk_save_v1';
   const recordModes={quick:'Quick Race',champ:'Championship',time:'Time Trial',checkpoint:'Checkpoint Blitz',knockout:'Knockout',multiplayer:'Multiplayer'};
   const PROFILE_KEY=SAVE_BASE+'_profiles', ACTIVE_PROFILE=SAVE_BASE+'_active';
   const validSlotId=id=>id==='default'||/^p-[a-z0-9-]{8,60}$/.test(String(id));
