@@ -415,15 +415,22 @@
     return mat;
   }
 
-  function groveGeometry(T,trees,pine,id){
+  function groveGeometry(T,trees,pine,id,photo=false){
     const p=[],uv=[],colors=[],indices=[];
     for(const [x,y,z,h,angle,tint] of trees){
       const conifer=pine||(id==='islamabad'&&tint<=.5);
-      const w=h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
+      const w=photo?h*.545:h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
       for(let i=0;i<2;i++){
         const a=angle+i*Math.PI*.5,dx=w*Math.cos(a),dz=w*Math.sin(a),j=p.length/3;
-        p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
-        uv.push(u,0,u+.5,0,u+.5,1,u,1);
+        if(photo){
+          const tile=(Math.floor(tint*8)+i*2)%8,ux=tile%4*.25,uy=tile<4?.5:0;
+          const ht=h/root.GTBenchmark.ratio, floor=y-.041*ht;
+          p.push(x-dx,floor,z-dz,x+dx,floor,z+dz,x+dx,floor+ht,z+dz,x-dx,floor+ht,z-dz);
+          uv.push(ux,uy,ux+.25,uy,ux+.25,uy+.5,ux,uy+.5);
+        }else{
+          p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
+          uv.push(u,0,u+.5,0,u+.5,1,u,1);
+        }
         for(const v of [.52,.52,light,light])colors.push(v,v,v);
         indices.push(j,j+1,j+2,j,j+2,j+3);
       }
@@ -575,7 +582,8 @@
       const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
       const trees=woods.get(chunk);
       if(trees?.length){
-        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id),leaves);
+        const photo=root.GTBenchmark?.contains(id,chunk*40+20)&&root.GTBenchmark.groveMaterial(T);
+        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id,!!photo),photo||leaves);
         grove.name='Hillside canopy';
         grove.visible=false;
         scene.add(grove);
@@ -587,7 +595,8 @@
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
       geo.computeVertexNormals();
-      const mesh=new T.Mesh(geo,mat);
+      const photoFacade=root.GTBenchmark?.contains(id,chunk*40+20)&&root.GTBenchmark.facade(T);
+      const mesh=new T.Mesh(geo,photoFacade||mat);
       mesh.name='Mapped façades';
       mesh.receiveShadow=true;
       mesh.visible=false;
@@ -621,7 +630,7 @@
     if (!track.route) return;
     if (!pool) {pool=build(scene,track,root.THREE,surface,low); pools.set(scene,pool);}
     const night=root.NFSThreeRace?.getTimeOfDay?.()?.nightFactor || 0;
-    pool.mat.emissiveIntensity=.035+1.65*night;
+    pool.mat.emissiveIntensity=.035+1.65*night;root.GTBenchmark?.setNight(night);
     const route=track.route, yaw=route.heading[base]+path.yaws[behind];
     const c=Math.cos(yaw), s=Math.sin(yaw);
     const x=path.xs[behind]+c*route.east[base]-s*route.north[base];

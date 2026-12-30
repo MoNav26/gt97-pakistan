@@ -167,7 +167,8 @@
       radius:{value:dem.radius}, detail:{value:detail},
       // Mip-average linear red of the local aerial or rock surface.
       rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
-      relief:{value:mountains?1:0},forest:{value:id==='islamabad'?1:0}
+      relief:{value:mountains?1:0},forest:{value:id==='islamabad'?1:0},
+      benchForest:{value:0},forestDetail:{value:root.GTBenchmark?.canopy?.()||detail}
     };
     const mat=new T.ShaderMaterial({
       uniforms, vertexColors:true, side:T.DoubleSide,
@@ -211,7 +212,8 @@
         uniform vec3 haze;
         uniform float weather;
         uniform float night;
-        uniform sampler2D detail;
+        uniform sampler2D detail,forestDetail;
+        uniform float benchForest;
         varying vec3 tint;
         varying float air;
         varying vec4 rockUV;
@@ -231,8 +233,15 @@
             float cover=forestMask*smoothstep(.10,.54,.65*canopy+.35*scree);
             vec3 green=ground*vec3(.50,.92,.52)*(.76+.48*canopy)+vec3(.009,.024,.007)*(1.-night*.85);
             ground=mix(ground,green,cover*.94);
+            if(benchForest>.5){
+              // Project the baked CC0 source crowns onto surveyed terrain.
+              vec3 crowns=texture2D(forestDetail,rockUV.xy*14.1).rgb;
+              float crownShade=clamp(dot(crowns,vec3(.24,.70,.06))*11.,.27,1.45);
+              vec3 richer=ground*vec3(.49,.73,.49)*crownShade;
+              ground=mix(ground,richer,forestMask*.87);
+            }
           }
-          float fog=mix(air,.93,weather*(1.-.32*relief));
+          float fog=mix(air*(1.-benchForest*.18),.93,weather*(1.-.32*relief));
           gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),1.);
           #include <tonemapping_fragment>
           #include <${T.ShaderChunk.colorspace_fragment?'colorspace_fragment':'encodings_fragment'}>
@@ -464,6 +473,9 @@
       path.ys[behind]+centre.y-route.elevation[base],path.zs[behind]-s*dx+c*dz);
     foothills.crop(base);
     const u=horizon.material.uniforms;
+    const forestPhoto=root.GTBenchmark?.canopy?.();
+    u.benchForest.value=forestPhoto&&root.GTBenchmark.contains(id,base)?1:0;
+    u.forestDetail.value=forestPhoto||pool.detail;
     if(sun) u.sun.value.copy(sun.position).normalize();
     if(scene.fog) {
       u.haze.value.copy(scene.fog.color);

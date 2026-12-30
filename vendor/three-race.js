@@ -2122,7 +2122,8 @@
     S.scene.environment = S.envTex;
     const sky = window.GTLighting?.loadSky(window.THREE,S.scene,stage,S.skyMesh);
     const photo = window.GTPhotoMaterials?.load(window.THREE);
-    S.stageReady = Promise.all([pack, sky, photo]).then(()=>{
+    const benchmark=window.GTBenchmark?.load(window.THREE,key);
+    S.stageReady = Promise.all([pack, sky, photo, benchmark]).then(()=>{
       if(S.stageKey!==key||!S.roadMat)return;
       const maps=window.GTPhotoMaterials?.roadMaps();
       if(maps && S.roadMat.map && +window.THREE.REVISION>=187){
@@ -4446,7 +4447,7 @@
       const rawLapProg = ((p.lap || 0) + (p.z || 0) / trackLen) / Math.max(1, race.laps || 1);
       const clampedProg = Math.max(0, Math.min(1, rawLapProg));
       const dn = S.dayNightCfg;
-      const phase = Math.max(0, Math.min(1, dn.startPhase + (dn.endPhase - dn.startPhase) * clampedProg));
+      const phase=window.GTBenchmark?.phaseOverride?.(race.stage.id) ?? Math.max(0,Math.min(1,dn.startPhase+(dn.endPhase-dn.startPhase)*clampedProg));
       const sstep = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
       const duskFac = sstep(0.30, 0.58, phase) * (1 - sstep(0.66, 0.90, phase));
       const nightFac = sstep(0.54, 0.88, phase);
@@ -4513,7 +4514,8 @@
       window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
-      S.groundMesh.material.color.setRGB(gBright, gBright, gBright + nightFac * 0.08);
+      const groundCal=window.GTBenchmark?.contains(race.stage.id,baseIdx)?.78:1;
+      S.groundMesh.material.color.setRGB(gBright*groundCal, gBright*groundCal, (gBright+nightFac*.08)*groundCal);
 
       // Sun/Moon arc & Starfield (hidden when GLSL atmospheric dome renders them seamlessly)
       if (S.sunOrb) {

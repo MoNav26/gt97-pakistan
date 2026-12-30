@@ -14130,6 +14130,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
+<script src="./vendor/margalla-benchmark.js?v=1"></script>
 <script src="./vendor/districts.js?v=83.0"></script>
 <script src="./vendor/people-models.js?v=82.1"></script>
 <script src="./vendor/street-life.js?v=81.6"></script>
@@ -14241,7 +14242,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- storage / settings ---------------- */
-  const SAVE_BASE = window.location?.search === '?visual-test' ? 'gt97_visual_test' : 'nfs2pk_save_v1';
+  const SAVE_BASE = (window.location?.search === '?visual-test' || new URLSearchParams(window.location?.search||'').has('visual-benchmark')) ? 'gt97_visual_test' : 'nfs2pk_save_v1';
   const recordModes={quick:'Quick Race',champ:'Championship',time:'Time Trial',checkpoint:'Checkpoint Blitz',knockout:'Knockout',multiplayer:'Multiplayer'};
   const PROFILE_KEY=SAVE_BASE+'_profiles', ACTIVE_PROFILE=SAVE_BASE+'_active';
   const validSlotId=id=>id==='default'||/^p-[a-z0-9-]{8,60}$/.test(String(id));

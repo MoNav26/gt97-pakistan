@@ -816,6 +816,7 @@
     const shMats = getSharedMats();
     const g = new THREE.Group();
     const isBus = kind === 'bus';
+    const coachBenchmark=isBus&&!!window.GTBenchmark?.enabled;
     const isTruck = kind === 'truck';
     const isRick = kind === 'rickshaw';
     const W = isBus ? 2.55 : isTruck ? 2.48 : isRick ? 1.28 : 1.72;
@@ -845,7 +846,7 @@
       head: new THREE.MeshStandardMaterial({ color: 0xfff4d4, emissive: 0xffe2a0, emissiveIntensity: 0.85, roughness: 0.15 }),
       amber: new THREE.MeshStandardMaterial({ color: 0xffa62e, emissive: 0xff8210, emissiveIntensity: 0.5, roughness: 0.22 }),
       brake: new THREE.MeshStandardMaterial({ color: 0xc92222, emissive: 0xff2820, emissiveIntensity: 0.72, roughness: 0.2 }),
-      plate: getPlateMaterial(isBus ? 'LHR-B' : isTruck ? 'PK-T' : 'KHI-R')
+      plate: getPlateMaterial(window.GTBenchmark?.enabled ? 'GT97' : isBus ? 'LHR-B' : isTruck ? 'PK-T' : 'KHI-R')
     };
 
     // Soft radial-gradient contact shadow
@@ -860,13 +861,57 @@
     }
 
     if (isBus) {
-      g.add(makeExtrudedSideShape([[-L / 2, 0.42], [L / 2, 0.42], [L / 2, 2.74], [L / 2 - 0.18, H], [-L / 2 + 0.1, H], [-L / 2, 2.74]], W, 0.06, mats.body, high));
-      // Window band + cream/gold livery stripe + window pillar dividers
-      addBox(g, W + 0.035, .96, L*.92, 0, 2.015, 0, mats.trim);
-      addBox(g, W + 0.052, .82, L*.90, 0, 2.02, 0, mats.glass);
+      if(coachBenchmark){
+        // A period short-wheelbase coach: shaped wheel arches and stepped
+        // roofline, rather than a rectangular block enclosing its tyres.
+        const contour=[[-L/2,.43]];
+        for(const axle of [-L*.28,L*.30]){
+          for(let j=0;j<=12;j++){
+            const a=Math.PI-j*Math.PI/12;
+            contour.push([axle+.57*Math.cos(a),.43+.60*Math.sin(a)]);
+          }
+        }
+        contour.push([L/2,.43],[L/2,2.47],[L/2-.13,2.78],[L/2-.34,H],[-L/2+.28,H],[-L/2+.10,2.84],[-L/2,2.60]);
+        const paint=mats.body.clone();paint.vertexColors=true;paint.roughness=.51;
+        const shell=makeExtrudedSideShape(contour,W,.052,paint,true);
+        const pos=shell.geometry.attributes.position,colors=new Float32Array(pos.count*3);
+        for(let i=0;i<pos.count;i++){
+          const y=pos.getY(i),z=pos.getZ(i),mud=.26*Math.max(0,1-y/1.03),
+            patina=.028*Math.sin(z*4.2+y*1.2)+.025*Math.cos(z*9.1);
+          colors.set([1-mud+patina,1-mud*.92+patina,1-mud*.69+patina],i*3);
+        }
+        shell.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        g.add(shell);
+        const gasket=mats.trim, chrome=mats.chrome;
+        // Individually framed side glazing with recessed dark rubbers and
+        // a slim sliding-window divider; retain the body collision envelope.
+        for(const side of [-1,1]){
+          const x=side*(W/2+.004);
+          for(let i=0;i<6;i++){
+            const z=-L*.405+i*L*.155;
+            addBox(g,.036,.87,L*.139,x,2.04,z,gasket);
+            addBox(g,.025,.76,L*.126,x+side*.023,2.045,z,mats.glass);
+            addBox(g,.021,.73,.026,x+side*.04,2.04,z+L*.015,chrome);
+            addBox(g,.026,.036,L*.128,x+side*.038,1.68,z,chrome);
+          }
+          // Body join, access panels and rubber side skirt at chassis.
+          addBox(g,.032,.067,L*.86,x,1.52,0,mats.trim);
+          addBox(g,.035,.055,L*.89,x,.51,0,mats.trim);
+          for(const z of [-L*.12,L*.105]) {
+            addBox(g,.019,.51,L*.16,x+side*.014,.92,z,mats.body);
+            addBox(g,.024,.046,L*.10,x+side*.032,1.15,z,mats.trim);
+          }
+          addBox(g,.045,.21,.022,x+side*.024,1.35,L*.28,chrome);
+        }
+      }else{
+        g.add(makeExtrudedSideShape([[-L / 2, 0.42], [L / 2, 0.42], [L / 2, 2.74], [L / 2 - 0.18, H], [-L / 2 + 0.1, H], [-L / 2, 2.74]], W, 0.06, mats.body, high));
+        // Window band + cream/gold livery stripe + window pillar dividers
+        addBox(g, W + 0.035, .96, L*.92, 0, 2.015, 0, mats.trim);
+        addBox(g, W + 0.052, .82, L*.90, 0, 2.02, 0, mats.glass);
+      }
       addBox(g, W + 0.06, 0.16, L * 0.98, 0, 1.46, 0, mats.accent);
       addBox(g, W + 0.055, 0.06, L * 0.98, 0, 0.92, 0, mats.accent);
-      for (let i = -2; i <= 2; i++) {
+      for (let i = -2; !coachBenchmark && i <= 2; i++) {
         addBox(g, W + 0.06, 0.92, 0.075, 0, 2.02, i * (L * 0.17), mats.trim);
       }
       // The body bevel projects 51 mm beyond the end of the profile.
@@ -965,6 +1010,7 @@
       wheels.push(addWheel(g, -W * 0.45, 0.22, -L * 0.32, 0.22, 0.16, 'steel', mats, false));
       wheels.push(addWheel(g, W * 0.45, 0.22, -L * 0.32, 0.22, 0.16, 'steel', mats, false));
     }
+    if(coachBenchmark)batchRaceCar(g,wheels);
     g.userData = { brakeMats: [mats.brake], headMats: [mats.head], wheels, wheelR: wr, width: W, len: L, hgt: H };
     return g;
   }
