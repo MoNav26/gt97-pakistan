@@ -1,8 +1,27 @@
-# Grand Trunk ’97 radio
+# Grand Trunk ’97 OST · GT Pakistan
 
-The game generates all six stations locally with Web Audio. Each 16-bar arrangement has a main phrase, a second voice, a quieter call and response, and a return with percussion fills. The arrangements are original game music. No song downloads, sampled performances, or remote streaming are needed.
+Local v78.1 uses the supplied instrumental recordings. Each game cut is stereo AAC at 112 kb/s in assets/ost. Only the selected track streams. The first start gesture unlocks playback. The music slider and master volume apply independently of engine and ambient effects. The recap loops until you leave results.
 
-## Listening guide
+| Placement | Track | Kit BPM | Source MP3 stem |
+| --- | --- | ---: | --- |
+| Menu, showroom and garage | 01 Sunlight on Chrome | 108 | Sunlight_on_Chrome |
+| Karachi | 02 Redline at the Harbor | 152 | Redline_at_the_Harbor |
+| Lahore | 03 Iron Roads of Lahore | 150 | Iron_Roads_of_Lahore |
+| Islamabad | 04 Dusk on Margalla | 128 | Margalla_Pursuit |
+| Peshawar | 05 The Brass Bazaar Pursuit | 168 | The_Brass_Bazaar_Pursuit |
+| Quetta | 06 Quetta Pass Pursuit | 160 | Quetta_Pass_Pursuit |
+| Murree | 07 Murree Mountain Run | 160 | Murree_Mountain_Run |
+| Results | 08 Sunset on the Trunk Road | 108 | Sunset_on_the_Trunk_Road |
+
+BPM entries follow the release kit. Audio plays at its recorded speed. The Islamabad assignment is inferred. Dusk_on_Margalla has the 120 BPM pulse of archive track 12. Margalla_Pursuit measures nearer 136 BPM. The Lahore and Peshawar pulses also measure nearer 152 and 160 BPM respectively. No archive tracks are included.
+
+## Offline fallback
+
+On file URLs, unsupported media or missing recordings, the existing synthesized radio is available. The service worker leaves soundtrack byte ranges to the browser, so offline playback of the recordings is not guaranteed.
+
+The fallback generates all six stations locally with Web Audio. Each 16-bar arrangement has a main phrase, a second voice, a quieter call and response, and a return with percussion fills. The arrangements are original game music. No song downloads, sampled performances, or remote streaming are needed.
+
+## Fallback listening guide
 
 | Stage | BPM | Arrangement | Candidate recordings for future production |
 | --- | ---: | --- | --- |

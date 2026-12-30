@@ -6990,13 +6990,13 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 
             <div class="spot-foot">
               <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <span class="spot-radio">Radio Pakistan · 101 FM</span>
+              <span class="spot-radio">Grand Trunk ’97 OST</span>
             </div>
           </aside>
         </div>
 
         <footer class="menu-ticker" aria-label="Radio ticker">
-          <span class="ticker-tag">Radio Pakistan · 101 FM</span>
+          <span class="ticker-tag">GT Pakistan · OST</span>
           <div class="ticker-viewport">
             <div class="ticker-track">
               <span>Tonight · Clifton seafront open · petrol Rs. 12.50 · chai at Sadiqabad dhaba · Murree fog warning · Mall Road convoy at 2 a.m. · keep it clean, keep it quick · </span>
@@ -9746,6 +9746,10 @@ window.NFS_TIPS = [
     var tc = immediate ? 0.005 : 0.06;
     var vol = clamp(settings.volume, 0, 1);
     master.gain.setTargetAtTime(vol * 0.9, t, tc);
+    if(deckGain){
+      deckGain.gain.cancelScheduledValues(t);
+      deckGain.gain.setTargetAtTime(settings.music ? .64*settings.musicVol : 0,t,tc);
+    }
     musicBus.gain.setTargetAtTime(settings.music ? .425 * settings.musicVol : 0, t, tc);
     sfxBus.gain.setTargetAtTime(settings.sfx ? 0.75 : 0.0001, t, tc);
   }
@@ -10745,14 +10749,85 @@ window.NFS_TIPS = [
     }
   }
 
-  function startRadio(id, fade) {
+  // GT Pakistan • Grand Trunk ’97 OST. BPM labels are the supplied
+  // release notes. Do not time-stretch the actual recordings.
+  const OST = {
+    menu:      ['01 Sunlight on Chrome',108],
+    karachi:   ['02 Redline at the Harbor',152],
+    lahore:    ['03 Iron Roads of Lahore',150],
+    islamabad: ['04 Dusk on Margalla',128],
+    peshawar:  ['05 The Brass Bazaar Pursuit',168],
+    quetta:    ['06 Quetta Pass Pursuit',160],
+    murree:    ['07 Murree Mountain Run',160],
+    recap:     ['08 Sunset on the Trunk Road',108]
+  };
+  let deck, deckGain, deckPaused=false;
+  // Reuse one gesture-unlocked media element. Stream compressed cuts instead
+  // of retaining three-minute stereo PCM buffers during map loading.
+  function playCut(id) {
+    if (!deck) {
+      deck = new Audio();
+      deck.preload='none';
+      deck.loop=true;
+      deckGain=ctx.createGain();
+      ctx.createMediaElementSource(deck).connect(deckGain);
+      deckGain.connect(master);
+      document.addEventListener('visibilitychange',()=>{
+        if (!radio?.recording) return;
+        if (document.hidden) deck.pause();
+        else if (!deckPaused) radio.unpause();
+      });
+    }
+    const [name,bpm]=OST[id];
+    const cut=radio={id,track:{name,bpm},recording:true,
+      pause(){deckPaused=true;deck.pause();},
+      unpause(){
+        deckPaused=false;
+        if(document.hidden || radio!==cut)return;
+        deck.play().catch(e=>{
+          if(radio!==cut || deckPaused || document.hidden || e.name==='AbortError')return;
+          if(e.name==='NotAllowedError'){
+            document.addEventListener('pointerdown',()=>{
+              if(radio===cut && !deckPaused)cut.unpause();
+            },{once:true});
+          }else fallback();
+        });
+      },
+      stop(){
+        deck.onerror=deck.onplaying=null;
+        deck.pause();
+        deck.removeAttribute('src');
+        deck.load();
+      }
+    };
+    function fallback(){
+      if(radio!==cut)return;
+      stopRadioInternal(0);
+      if(settings.music)startRadio(id,.35,true);
+    }
+    deck.onerror=fallback;
+    deck.onplaying=()=>{
+      if(radio!==cut)return;
+      const t=ctx.currentTime;
+      deckGain.gain.cancelScheduledValues(t);
+      deckGain.gain.setValueAtTime(0,t);
+      deckGain.gain.linearRampToValueAtTime(.64*settings.musicVol,t+.28);
+    };
+    deck.src='./assets/ost/'+id+'.m4a';
+    if(!deckPaused)cut.unpause();
+  }
+
+  function startRadio(id, fade, synthOnly) {
     if (!ready || !settings.music) { radioWanted = id; return; }
-    var key = pickTrack(id);
+    var key = Object.hasOwn(OST,id) ? id : pickTrack(id);
     radioWanted = key;
     if (radio && !radio.stopped && radio.id === key) return;
     stopRadioInternal(fade || 0.6);
     try {
-      radio = new Radio(key);
+      if(!synthOnly && /^https?:$/.test(global.location?.protocol) && ctx.createMediaElementSource) {
+        try { playCut(key); return; } catch(e) { stopRadioInternal(0); }
+      }
+      radio = new Radio(pickTrack(key));
       radio.start(fade || 0.6);
     } catch (e) {
       radio = null;
@@ -10820,6 +10895,7 @@ window.NFS_TIPS = [
     resume: safe(function () {
       if (!ready) return;
       resumeContext();
+      deckPaused=false;
       if (radio) radio.unpause();
     }),
 
@@ -10831,6 +10907,8 @@ window.NFS_TIPS = [
       var tr = radio.track || {};
       return {
         active: true,
+        recording: !!radio.recording,
+        seconds: radio.recording ? deck.currentTime : undefined,
         track: tr.name || radioWanted || 'unknown',
         bpm: tr.bpm || 0,
         step: (radio.step || 0) % 16,
@@ -13684,7 +13762,7 @@ window.NFS_CAR_PHOTOS = {};
     try {
       if (window.NFSAudioExt) {
         window.NFSAudioExt.setBus?.('master', s.volume);
-        window.NFSAudioExt.setBus?.('music', s.music ? s.musicVol : 0);
+        window.NFSAudioExt.setSettings?.({music:false}); // Only the main bus owns music.
         window.NFSAudioExt.setBus?.('sfx', s.sfx ? s.sfxVol : 0);
         window.NFSAudioExt.setBus?.('ambient', s.sfx ? s.ambVol : 0);
         const q = s.quality === 'auto' ? (HANDHELD ? 'low' : 'med') : s.quality;
@@ -13724,6 +13802,10 @@ window.NFS_CAR_PHOTOS = {};
   const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
     currentScreen = id;
+    if(id==='mainMenu' && audioReady) {
+      window.NFSAudio.resume();
+      if(save.settings.music)window.NFSAudio.playRadio('menu');
+    }
     for (const s of screenIds) {
       const el = $(s);
       if (!el) continue;
@@ -13782,7 +13864,7 @@ window.NFS_CAR_PHOTOS = {};
       window.NFSAudio.init();
       window.NFSAudio.setSettings(save.settings);
       audioReady = true;
-      if (save.settings.music) window.NFSAudio.playRadio('karachi');
+      if (save.settings.music) window.NFSAudio.playRadio('menu');
     } catch (e) { /* audio is optional */ }
   }
   function applyAudioSettings() {
@@ -13790,8 +13872,9 @@ window.NFS_CAR_PHOTOS = {};
     try {
       window.NFSAudio.setSettings(save.settings);
       if (!save.settings.music) window.NFSAudio.stopRadio();
-      else if (currentScreen === 'race' && race) window.NFSAudio.playRadio(race.stage.radio || race.stage.id);
-      else window.NFSAudio.playRadio('karachi');
+      else if (currentScreen==='results') window.NFSAudio.playRadio('recap');
+      else if (raceActive && race) window.NFSAudio.playRadio(race.stage.id);
+      else window.NFSAudio.playRadio('menu');
     } catch (e) {}
   }
   const sfx = name => { if (!save.settings.sfx) return; try { window.NFSAudio[name]?.(); } catch (e) {} };
@@ -14392,7 +14475,7 @@ window.NFS_CAR_PHOTOS = {};
     ensureAudio();
     applyUxSettings();
     try { window.NFSPlatform?.setRaceActive?.(true); } catch (e) {}
-    if (save.settings.music) { try { window.NFSAudio.playRadio(stage.radio || stage.id); } catch (e) {} }
+    if (save.settings.music) { try { window.NFSAudio.playRadio(stage.id); } catch (e) {} }
     let engineReady=false;
     try { engineReady=window.NFSAudioExt?.start?.(stage.id,car.specs?.engine); } catch (e) {}
     if (!engineReady) try { window.NFSAudio.startEngine(); } catch (e) {}
@@ -17001,6 +17084,7 @@ window.NFS_CAR_PHOTOS = {};
     try { window.NFSAudio.stopEngine(); } catch (e) {}
     if (window.NFSThreeRace) window.NFSThreeRace.hide();
     showScreen('results');
+    if(save.settings.music)window.NFSAudio.playRadio('recap');
     const final = race.player.lap >= race.laps;
     let title = final ? (res.playerPos === 1 ? 'Victory' : res.playerPos === 2 ? 'Second' : res.playerPos === 3 ? 'Third' : 'Race Complete') : 'Race Complete';
     if (race.mode === 'time') title = 'Time Trial Complete';
@@ -17083,7 +17167,6 @@ window.NFS_CAR_PHOTOS = {};
     hud.classList.remove('show'); touch.classList.remove('show');
     showScreen('mainMenu');
     refreshMenu();
-    if (save.settings.music) { try { window.NFSAudio.playRadio('karachi'); } catch (e) {} }
   }
 
   /* ---------------- menu ---------------- */
@@ -17227,7 +17310,6 @@ window.NFS_CAR_PHOTOS = {};
     hud.classList.remove('show'); touch.classList.remove('show');
     showScreen('mainMenu');
     refreshMenu();
-    if (save.settings.music) { try { window.NFSAudio.playRadio('karachi'); } catch (e) {} }
   }
 
   function renderRace(now, dt) {

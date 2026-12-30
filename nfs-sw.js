@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v78`;
+const CACHE_NAME = `${CACHE_PREFIX}v78.1`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -118,6 +118,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (!isGameRequest(request)) return;
+  // Let the media stack negotiate byte ranges. Never cache partial cuts.
+  if (new URL(request.url).pathname.startsWith(GAME_ROOT.pathname+'assets/ost/')) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME).catch(() => null);
