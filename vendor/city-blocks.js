@@ -32,8 +32,11 @@
       canvas.width=width; canvas.height=height;
       return {canvas,ctx:canvas.getContext('2d')};
     }
-    const surface=layer(512,1024), coating=layer(256,512), lights=layer(256,512);
-    const ctx=surface.ctx;
+    const mobile=/Android|iPhone|iPad|iPod/i.test(root.navigator?.userAgent||'') ||
+      (root.navigator?.deviceMemory||8)<=4;
+    const scale=mobile?1:2;
+    const surface=layer(512*scale,1024*scale), coating=layer(256,512), lights=layer(256,512);
+    const ctx=surface.ctx;if(scale!==1)ctx.scale(scale,scale);
     const glassTower=id==='islamabad', balcony=id==='karachi';
     const brick=id==='lahore'||id==='peshawar';
     function rect(x,y,w,h,c) {ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
@@ -64,7 +67,11 @@
         const margin=glassTower ? (i===2 ? 16 : 8) : brick ? 27 : 14+(i%3)*4;
         const left=x+margin, w=128-margin*2;
         // Salt streaks, drain stains and reveal shadows.
-        for(let k=0;k<22;k++) rect(x+rand()*126,y,1+rand()*2,10+rand()*70,'rgba(63,48,40,.064)');
+        for(let k=0;k<28;k++) rect(x+rand()*126,y,1+rand()*2,10+rand()*72,'rgba(63,48,40,.095)');
+        for(let k=0;k<42;k++)rect(x+rand()*126,y+rand()*128,.5+rand()*1.4,.6+rand()*1.3,'rgba(75,61,45,.10)');
+        const runoff=ctx.createLinearGradient(0,y+92,0,y+128);
+        runoff.addColorStop(0,'rgba(81,62,43,0)');runoff.addColorStop(1,'rgba(81,62,43,.26)');
+        rect(x,y+92,128,36,runoff);
         // Recessed top and side returns with a dark drip groove under the
         // sill. Bake once so even the most distant rows have depth cues.
         rect(left-5,y+14,w+10,82,'#c1b8a6');
@@ -136,6 +143,41 @@
       roughness:1,roughnessMap:packed,metalness:1,metalnessMap:packed,
       emissive:0xffffff,emissiveMap:texture(lights,true),emissiveIntensity:0
     });
+  }
+  // Roofs/chajjas share a repeating aggregate mapped per face in metres.
+  function roofSurface(T){
+    const cv=document.createElement('canvas');cv.width=cv.height=256;
+    const ctx=cv.getContext('2d');let seed=967;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    ctx.fillStyle='#e0ded7';ctx.fillRect(0,0,256,256);
+    for(let i=0;i<8500;i++){
+      ctx.fillStyle=i%4?'rgba(75,67,54,.14)':'rgba(255,251,236,.4)';
+      ctx.fillRect(random()*256,random()*256,.65+random()*1.8,.65+random()*1.8);
+    }
+    for(let i=0;i<22;i++){
+      const x=random()*256,y=random()*256,r=5+random()*26;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,'rgba(87,76,61,.22)');g.addColorStop(1,'rgba(87,76,61,0)');
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+    }
+    const tex=new T.CanvasTexture(cv);tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;
+    else if(T.sRGBEncoding)tex.encoding=T.sRGBEncoding;
+    tex.anisotropy=4;return tex;
+  }
+  function roofUV(positions){
+    const uv=new Float32Array(positions.length/3*2);
+    for(let i=0;i<positions.length;i+=9){
+      const ax=positions[i+3]-positions[i],ay=positions[i+4]-positions[i+1],az=positions[i+5]-positions[i+2];
+      const bx=positions[i+6]-positions[i],by=positions[i+7]-positions[i+1],bz=positions[i+8]-positions[i+2];
+      const x=Math.abs(ay*bz-az*by),y=Math.abs(az*bx-ax*bz),z=Math.abs(ax*by-ay*bx);
+      const axisA=x>y&&x>z?2:0,axisB=y>=x&&y>=z?2:1;
+      for(let j=0;j<3;j++){
+        const a=i+j*3,k=(i/3+j)*2;
+        uv[k]=positions[a+axisA]*.31;uv[k+1]=positions[a+axisB]*.31;
+      }
+    }
+    return uv;
   }
   // Select the street-facing edge using the winding of each OSM ring.
   // Coordinates are left and forward, in metres relative to the centreline.
@@ -228,7 +270,7 @@
     const mat=facade(T,id);
     const mod=root.NFSTracks[id];
     const roofs=root.GTBlockModels?.[id];
-    const roofMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,side:T.DoubleSide});
+    const roofMat=new T.MeshStandardMaterial({map:roofSurface(T),vertexColors:true,roughness:.88,side:T.DoubleSide});
     const finishes=[0xaaa295,id==='murree'?0x874c39:0x6b777d,0xdfd0b7,0x38454a,0x908679].map(hex=>new T.Color(hex));
     // Append only, preserving positional references into the Blosm roof export.
     const extra=root.GTInfill?.[id];
@@ -327,7 +369,9 @@
       meshes.push({n:chunk*40+20,mesh});
       if (roofP.length || detailP.length) {
         const roofs=new T.BufferGeometry();
-        roofs.setAttribute('position',new T.Float32BufferAttribute(roofP.concat(detailP),3));
+        const allRoof=roofP.concat(detailP);
+        roofs.setAttribute('position',new T.Float32BufferAttribute(allRoof,3));
+        roofs.setAttribute('uv',new T.Float32BufferAttribute(roofUV(allRoof),2));
         roofs.setAttribute('color',new T.Float32BufferAttribute(roofC.concat(detailC),3));
         roofs.computeVertexNormals();
         const tiles=new T.Mesh(roofs,roofMat);
@@ -344,7 +388,7 @@
     if(pool && (pool.route!==track.route || pool.extra!==root.GTInfill?.[track.stage.id])) {
       for (const group of pool.chunks.values()) for (const {mesh} of group) {scene.remove(mesh); mesh.geometry.dispose();}
       pool.mat.map.dispose(); pool.mat.emissiveMap.dispose(); pool.mat.roughnessMap.dispose();
-      pool.mat.dispose(); pool.roofMat.dispose(); pools.delete(scene); pool=null;
+      pool.mat.dispose();pool.roofMat.map?.dispose();pool.roofMat.dispose();pools.delete(scene);pool=null;
     }
     if (!track.route) return;
     if (!pool) {pool=build(scene,track,root.THREE); pools.set(scene,pool);}

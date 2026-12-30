@@ -1881,23 +1881,31 @@
     const skyRows = anchored && infill.skyline.filter((row,i)=>!later.has(i));
     if (Array.isArray(skyRows) && skyRows.length && window.THREE) {
       const THREE = window.THREE;
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-      const cx = cv.getContext('2d');
-      cx.fillStyle = '#2d3345'; cx.fillRect(0, 0, 64, 128);
-      const emCv = document.createElement('canvas'); emCv.width = 64; emCv.height = 128;
-      const ex = emCv.getContext('2d');
-      ex.fillStyle = '#000'; ex.fillRect(0, 0, 64, 128);
-      for (let r = 0; r < 16; r++) {
-        for (let c = 0; c < 10; c++) {
-          const hash = Math.sin(r * 73.12 + c * 43.69) * 9876;
-          const light = hash - Math.floor(hash);
-          cx.fillStyle = light > .78 ? '#91795e' : '#171d2e';
-          cx.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
-          if (light > .78) {
-            ex.fillStyle = light > .92 ? '#fff8d6' : '#c48954';
-            ex.fillRect(c * 6 + 3, r * 8 + 2, 4, 4);
+      const cv=document.createElement('canvas');cv.width=128;cv.height=256;
+      const cx=cv.getContext('2d');
+      const emCv=document.createElement('canvas');emCv.width=128;emCv.height=256;
+      const ex=emCv.getContext('2d');
+      const urban=stage.id==='karachi'||stage.id==='islamabad';
+      cx.fillStyle=urban?'#777b7a':'#91806b';cx.fillRect(0,0,128,256);
+      ex.fillStyle='#000';ex.fillRect(0,0,128,256);
+      for(let r=0;r<16;r++){
+        const y=r*16;
+        const wash=cx.createLinearGradient(0,y,0,y+16);
+        wash.addColorStop(0,'#53534e');wash.addColorStop(.2,urban?'#a7aaa5':'#a79880');
+        wash.addColorStop(.82,urban?'#8d9593':'#a28e73');wash.addColorStop(1,'#6e695c');
+        cx.fillStyle=wash;cx.fillRect(0,y,128,16);
+        for(let j=0;j<10;j++){
+          const hash=Math.sin(r*73.12+j*43.69)*9876, light=hash-Math.floor(hash);
+          const x=j*12.8+2,w=urban?8.5:6.6;
+          cx.fillStyle=urban?'#383e42':'#534d43';cx.fillRect(x-.5,y+3,w+1,10);
+          cx.fillStyle=light>.78?'#9b876c':'#25333e';cx.fillRect(x,y+4,w,7.5);
+          if(light<.35){cx.fillStyle='#647780';cx.fillRect(x+.4,y+4,w*.46,7.5);}
+          cx.fillStyle='#c0b9a8';cx.fillRect(x-.7,y+12,w+1.4,1);
+          if(light>.78){
+            ex.fillStyle=light>.92?'#fff3ca':'#c48954';ex.fillRect(x,y+4,w,7.5);
           }
         }
+        cx.fillStyle='rgba(58,49,37,.2)';cx.fillRect(0,y+14,128,1);
       }
       const fTex = new THREE.CanvasTexture(cv); fTex._nfsOwned = true;
       const eTex = new THREE.CanvasTexture(emCv); eTex._nfsOwned = true;
@@ -1918,31 +1926,43 @@
         fTex.wrapS=fTex.wrapT=eTex.wrapS=eTex.wrapT=THREE.RepeatWrapping;
         mat.transparent=true;
         mat.onBeforeCompile=shader=>{
-          shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+          shader.vertexShader='attribute float gtCoastFade; varying float vGtCoastFade;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
             #include <uv_vertex>
+            vGtCoastFade=gtCoastFade;
             float blockWidth=mix(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz),abs(normal.x));
             vec2 repeats=max(vec2(.2),vec2(blockWidth/30.,length(instanceMatrix[1].xyz)/53.));
             vec2 coord=uv*repeats+fract(instanceMatrix[3].xz*.067);
             ${+THREE.REVISION>=187?'vMapUv=coord; vEmissiveMapUv=coord;':'vUv=coord;'}
           `);
-          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+          shader.fragmentShader='varying float vGtCoastFade;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
             #ifdef USE_FOG
               float haze=smoothstep(120.,750.,vFogDepth);
               gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.21+.66*haze);
               gl_FragColor.a*=1.-smoothstep(450.,890.,vFogDepth);
             #endif
+            gl_FragColor.a*=vGtCoastFade;
           `);
         };
-        mat.customProgramCacheKey=()=> 'gt-city-skyline-1';
+        mat.customProgramCacheKey=()=> 'gt-city-skyline-2';
       }
       const inst = new THREE.InstancedMesh(geo, mat, skyRows.length);
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const bounds = [];
+      const bounds = [], bases=[];
+      const coastFade=new THREE.InstancedBufferAttribute(new Float32Array(skyRows.length).fill(1),1);
+      coastFade.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('gtCoastFade',coastFade);
       const dummy = new THREE.Object3D();
       const tint = new THREE.Color();
-      const swatches = [0xd4c7b0, 0xaab4c2, 0xcab096, 0x99a5b6];
+      const swatches=({
+        karachi:[0xd4c7b0,0xaab4c2,0xcab096,0xb8c0bd],
+        lahore:[0xc59170,0xd0a581,0xbb765b,0xd8c2a4],
+        islamabad:[0xd5dce0,0xd9d4bf,0xb3c1c8,0xc6cdc9],
+        peshawar:[0xcaa076,0xdfbb8e,0xaf8260,0xc4966b],
+        quetta:[0xd0bd9f,0xc5a88a,0xb9a48a,0xceba92],
+        murree:[0xc3c3ae,0xd3c5ac,0x9e8c73,0xc2bda4]
+      })[stage.id]||[0xd4c7b0,0xaab4c2,0xcab096,0x99a5b6];
       for (let i = 0; i < skyRows.length; i++) {
         const [bx, bz, bw, bd, bh, brot, base] = skyRows[i];
+        bases.push(base);
         dummy.position.set(bx,base-12,bz);
         dummy.scale.set(bw,bh+12,bd);
         bounds.push(new THREE.Sphere(new THREE.Vector3(bx,base+(bh-12)*.5,bz),
@@ -1954,7 +1974,7 @@
         inst.setColorAt(i, tint);
       }
       inst.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      inst.userData.source = {bounds, matrices:inst.instanceMatrix.array.slice(),
+      inst.userData.source = {bounds,bases,coastFade,matrices:inst.instanceMatrix.array.slice(),
         colors:inst.instanceColor.array.slice(), local:new THREE.Frustum(), clip:new THREE.Matrix4()};
       inst.frustumCulled = false;
       S.cityRing = inst;
@@ -3464,12 +3484,27 @@
         // Project the frustum once into map space and submit only the visible
         // silhouettes. The material is fully transparent beyond 890 m.
         ring.updateMatrix();
-        const {bounds,matrices,colors,local,clip}=ring.userData.source;
+        const {bounds,bases,coastFade,matrices,colors,local,clip}=ring.userData.source;
         local.setFromProjectionMatrix(clip.multiplyMatrices(S.projScreenMat,ring.matrix));
+        // Open-water sectors have no supporting land mesh across the seaward
+        // side. Fade low-lying, distant silhouettes instead of deleting
+        // mapped building footprints or hiding elevated hills.
+        const frac=baseIdx/route.N,zone=getZoneForFrac(S.stageMod,frac);
+        const wetZone=zone && ['clifton','dodarya','hanna-lake'].includes(zone.id);
+        const openWater=wetZone?Math.min(1,(zone.endFrac-frac)*110):0;
         let count=0;
         for(let j=0;j<bounds.length;j++){
           const b=bounds[j];
           if(!local.intersectsSphere(b) || local.planes[5].distanceToPoint(b.center)>890+b.radius)continue;
+          let fade=1;
+          if(openWater>0 && bases[j]<route.elevation[baseIdx]+4){
+            const x=c*(b.center.x+e)+s*(b.center.z-n);
+            const z=-s*(b.center.x+e)+c*(b.center.z-n);
+            const t=Math.max(0,Math.min(1,(x-108)/105));
+            if(z>0)fade=1-openWater*t*t*(3-2*t);
+          }
+          if(fade<=.015)continue;
+          coastFade.array[count]=fade;
           for(let t=0;t<16;t++)ring.instanceMatrix.array[count*16+t]=matrices[j*16+t];
           for(let t=0;t<3;t++)ring.instanceColor.array[count*3+t]=colors[j*3+t];
           count++;
@@ -3479,6 +3514,7 @@
         if(count){
           ring.instanceMatrix.needsUpdate=true;
           ring.instanceColor.needsUpdate=true;
+          coastFade.needsUpdate=true;
         }
       }
     }

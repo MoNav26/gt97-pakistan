@@ -72,7 +72,7 @@ for(const id in GTRoutesData) {
       }
     }
   }
-  for(const key of ['paving','glass','shade',id==='murree'?'pine':id==='karachi'?'leaf':'spray'])
+  for(const key of ['paving','glass','shade','plaster',id==='murree'?'pine':id==='karachi'?'leaf':'spray'])
     assert.ok(used.has(key),id+' lacks '+key);
   if(id==='karachi'||id==='quetta') assert.ok(used.has(id==='karachi'?'sea':'lake'));
   assert.ok(after<before,'Expected off-camera scenery to be excluded');

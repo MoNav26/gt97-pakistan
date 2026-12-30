@@ -101,6 +101,33 @@
     });
   }
 
+  // Stucco: metre-scale aggregate, separate from generic trim and prop grain.
+  function plasterTexture(T) {
+    const tex=finish(T,512,512,(c,random)=>{
+      c.fillStyle='#e9e6df';c.fillRect(0,0,512,512);
+      for(let i=0;i<56;i++){
+        const x=random()*512,y=random()*512,r=14+random()*92;
+        for(const dx of [-512,0,512])for(const dy of [-512,0,512]){
+          if(x+dx+r<0||x+dx-r>512||y+dy+r<0||y+dy-r>512)continue;
+          const g=c.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r);
+          g.addColorStop(0,i%3?'rgba(89,75,58,.18)':'rgba(255,253,244,.37)');
+          g.addColorStop(1,'rgba(120,112,95,0)');
+          c.fillStyle=g;c.fillRect(x+dx-r,y+dy-r,r*2,r*2);
+        }
+      }
+      for(let i=0;i<19000;i++){
+        c.fillStyle=i%5?'rgba(56,46,35,.105)':'rgba(255,252,239,.50)';
+        c.fillRect(random()*512,random()*512,.45+random()*1.6,.45+random()*1.6);
+      }
+      for(let i=0;i<55;i++){
+        c.fillStyle='rgba(98,84,65,.12)';
+        c.fillRect(random()*512,random()*512,.6+random()*1.5,2+random()*17);
+      }
+    });
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    return tex;
+  }
+
   // Reuse one brushed sheet for shop shutters and corrugated tin roofing.
   function foldedMetal(T) {
     return finish(T,256,512,(c,random)=>{
@@ -214,7 +241,7 @@
     if (+T.REVISION<187) return material;
     const rain={value:0};
     material.userData.rain=rain;
-    material.customProgramCacheKey=()=>brick?'gt-lime-brick':'gt-lime-stone';
+    material.customProgramCacheKey=()=>brick==='plaster'?'gt-lime-plaster':brick?'gt-lime-brick':'gt-lime-stone';
     material.onBeforeCompile=shader=>{
       shader.uniforms.gtWash={value:wear};
       shader.uniforms.gtRain=rain;
@@ -224,7 +251,7 @@
         float faceWidth=length(mat3(instanceMatrix)*vec3(normal.z,0.,-normal.x));
         float faceHeight=length(instanceMatrix[1].xyz);
         vec2 extent=vec2(faceWidth,faceHeight);
-        vec2 course=uv*extent*${brick?'vec2(.131,.165)':'vec2(.193,.205)'};
+        vec2 course=uv*extent*${brick==='plaster'?'vec2(.39,.39)':brick?'vec2(.131,.165)':'vec2(.193,.205)'};
         float phase=fract(dot(instanceColor,vec3(3.82,4.91,12.7))+faceWidth*.712);
         gtWall=vec4(mix(uv.x,1.-uv.x,step(.5,phase)),uv.y,faceHeight,phase);
         if(abs(normal.y)<.2) {
@@ -1013,7 +1040,7 @@
       m.receiveShadow = true;
       // Only silhouette batches enter the shadow pass. Hundreds of individual
       // window frames, signs and pavement blocks don't need depth draws.
-      m.castShadow = key === 'stone' || key === 'brick' || key === 'gable' || key === 'canopy' ||
+      m.castShadow = key === 'stone' || key === 'brick' || key === 'plaster' || key === 'gable' || key === 'canopy' ||
         key === 'shelf' || key === 'leaf' || key === 'pine' || key === 'stem' || key === 'palmStem' || key === 'trunk' || key === 'spray';
       m.count = 0;
       scene.add(m);
@@ -1022,6 +1049,10 @@
 
     batch('box',   new T.BoxGeometry(), 8000, wallMat);
     const weather=+T.REVISION>=187 ? wallWash(T) : null;
+    const stucco=plasterTexture(T);
+    const stuccoMat=new T.MeshStandardMaterial({map:stucco,bumpMap:stucco,bumpScale:.009,
+      roughness:.89,metalness:.015});
+    batch('plaster',new T.BoxGeometry(),640,wallFinish(T,stuccoMat,weather,'plaster'));
     for (const key of ['paving', 'brick', 'stone']) {
       const map=masonry(T,key);
       map.wrapS=map.wrapT=T.RepeatWrapping;
@@ -1296,7 +1327,8 @@
   }
 
   function bBox(put, back, ly, along, wDepth, h, wAlong, col, roll = 0, pitch = 0) {
-    part(put, 'box', back, ly, along, wDepth, h, wAlong, col, roll, pitch);
+    const key=!B.low && h>=2.4 && Math.min(wDepth,wAlong)>=.18 && Math.max(wDepth,wAlong)>=1.6 && !roll && !pitch?'plaster':'box';
+    part(put, key, back, ly, along, wDepth, h, wAlong, col, roll, pitch);
   }
 
   function bLight(put, back, ly, along, wDepth, h, wAlong, col, roll = 0) {
@@ -1493,7 +1525,9 @@
 
   function shell(put, depth, width, ground, storey, floors, wall, trim, finishKey = 'stone', office = false) {
     const height = ground + storey * floors;
-    part(put, finishKey, depth * .5, height * .5, 0, depth, height, width, wall);
+    const plasterShare=B.city==='islamabad'||B.city==='quetta'?2:B.city==='karachi'||B.city==='murree'?1:0;
+    const surface=!B.low && (B.seed%4<=plasterShare) ? 'plaster' : finishKey;
+    part(put, surface, depth * .5, height * .5, 0, depth, height, width, wall);
     const bays = office ? 3 : 2;
     const commercial=!B.rural;
     const older=!office && (B.city==='peshawar'||B.city==='murree'||B.city==='lahore');
@@ -2655,7 +2689,7 @@
     pools.paving.material.roughness=.86-wet*.54;
     pools.paving.material.color.setScalar(1-.34*wet);
     pools.sheet.material.roughness=.52-wet*.22;
-    for (const wall of [pools.stone.material,pools.brick.material]) {
+    for (const wall of [pools.stone.material,pools.brick.material,pools.plaster.material]) {
       wall.roughness=.89-wet*.19;
       if (wall.userData.rain) wall.userData.rain.value=wet;
     }
@@ -2968,6 +3002,41 @@
                 const w=(.42-a*.083)*h;
                 if(hill)put('pine',x,y+h*(.39+a*.16),along,w,w*1.18,w,0x8bae9b,seed+a*1.7,sway);
                 else put('spray',x,y+h*.81,along,h*.8,h*.85,1,0xb4d095,seed+a*2.4,sway,a%2 ? .37 : -.18);
+              }
+            }
+          }
+        }
+
+        // Fill the second planted band rather than repeating the roadside
+        // row. Only mapped parks, rural verges or Islamabad garden lots have
+        // permission for extra vegetation; no buildings, junctions, water or
+        // steep switchbacks. Sparse 3–4-piece silhouettes stay cheap at range.
+        const midGreen=rural || parks.has(zone) || (id==='islamabad' && site==='garden');
+        if(!low && midGreen && !water && !reserved && !lodgeSite && !compoundSite &&
+           edge>40 && radius>55 && (n+(side>0?9:0))%18===0) {
+          const d=Math.min(edge-4,32+seed%11),along=(seed%5)-2;
+          const ground=y-.08-along*Math.tan(grade),x=at(d);
+          if(dry && zone!=='urak-valley'){
+            for(let j=-1;j<=1;j++){
+              const h=.43+(seed+j*7+19)%7*.12;
+              put('tuft',x+j*.75,ground,along+j*.61,h*1.48,h,h*1.4,
+                j%2?0xc9ae6c:0x9e9a66,seed+j*2.2);
+            }
+            put('spray',x,ground+.58,along+.7,1.7,1.2,1,0xaa9c69,seed,.12);
+          } else {
+            const h=hill?7+seed%5:4.6+seed%5*.72;
+            put(hill?'stem':'trunk',x,ground+h*.45,along,.19,h*.91,.19,0x705740,seed);
+            if(hill){
+              for(let j=0;j<4;j++){
+                const w=h*(.39-j*.071);
+                put('pine',x,ground+h*(.37+j*.18),along,w,w*1.26,w,0x93a99a,seed+j*2.39,.023*Math.sin(time+seed+j));
+              }
+            }else{
+              const hue=id==='islamabad'&&seed%8===0?0xd1b5d4:id==='peshawar'?0xc0c989:0xbed28d;
+              for(let j=0;j<3;j++){
+                const a=seed+j*2.39,w=h*(j?.62:.78);
+                put('spray',x+Math.cos(a)*h*.15,ground+h*(.77+j*.055),along+Math.sin(a)*h*.15,
+                  w,w*.92,1,hue,a,.16*Math.sin(a));
               }
             }
           }
