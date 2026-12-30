@@ -6678,6 +6678,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 }
 </style>
   <link rel="stylesheet" href="./assets/attract/presentation.css?v=81.5">
+  <link rel="stylesheet" href="./assets/attract/driver-creator.css?v=driver1">
 <style>
 /* GT97 illustrated selection strips */
 #mainMenu .nav-list .nav-item{
@@ -7405,7 +7406,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <span class="gold-rule" aria-hidden="true"></span>
           </div>
           <div class="screen-bar-right">
-            <span class="save-chip">Save · Slot 01</span>
+            <button id="garageDriver" class="btn btn-ghost driver-entry" type="button" title="Edit your driver">👤 Driver</button>
           </div>
         </header>
 
@@ -8052,6 +8053,29 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
       </div>
     </section>
 
+    <section id="driverScreen" class="screen" aria-label="Driver character creator">
+      <div class="driver-shell">
+        <header class="driver-head">
+          <div><span class="eyebrow">GT ’97 · The person behind the wheel</span><h2>Driver studio</h2><span id="driverTagLabel" class="eyebrow"></span></div>
+          <button id="driverDone" class="btn btn-primary" type="button">Done</button>
+        </header>
+        <div class="driver-studio">
+          <section class="driver-view" aria-label="Live 3D character preview">
+            <canvas id="driverCanvas" aria-label="3D driver, drag to rotate"></canvas>
+            <p id="driverStatus" role="status">Preparing character...</p>
+            <div class="driver-view-buttons">
+              <button id="driverFull" type="button" aria-pressed="true">Full body</button><button id="driverFace" type="button" aria-pressed="false">Portrait</button><button id="driverRotate" type="button" aria-pressed="true">Auto orbit</button>
+            </div>
+          </section>
+          <section class="driver-controls-panel">
+            <nav class="driver-tabs" aria-label="Driver customization categories"><button type="button" data-driver-tab="appearance" aria-pressed="true">Appearance</button><button type="button" data-driver-tab="wardrobe" aria-pressed="false">Wardrobe</button><button type="button" data-driver-tab="accessories" aria-pressed="false">Accessories</button></nav>
+            <div class="driver-fields" id="driverFields"></div>
+            <footer class="driver-footer"><button id="driverRandom" class="btn btn-ghost" type="button">Random look</button><button id="driverReset" class="btn btn-ghost" type="button">Factory defaults</button><span>Saved automatically to this profile.</span></footer>
+          </section>
+        </div>
+      </div>
+    </section>
+
     <section id="recordsScreen" class="screen" aria-label="Race records and saved profiles">
       <div class="record-shell">
         <header class="record-head">
@@ -8070,11 +8094,12 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <button id="profileSwitch" class="btn" type="button">Switch</button>
               <label>New profile name<input type="text" id="profileName" maxlength="24" placeholder="Player name"></label>
               <button id="profileCreate" class="btn" type="button">New profile</button>
+              <button id="profileDriver" class="btn" type="button">Customize driver</button>
               <button id="profileExport" class="btn" type="button">Export current</button>
               <button id="profileImport" class="btn" type="button">Import as new</button>
               <input type="file" id="profileFile" accept=".json,application/json" hidden>
             </div>
-            <p id="profileStatus" class="record-note" role="status">Each slot keeps its own cars, money, records and settings. No fixed slot limit; browser storage applies.</p>
+            <p id="profileStatus" class="record-note" role="status">Each slot keeps its own driver, cars, money, records and settings. No fixed slot limit; browser storage applies.</p>
           </section>
           <section class="record-panel" data-record-view="history">
             <h3>Track best laps · includes earlier personal bests</h3>
@@ -14133,6 +14158,8 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/margalla-benchmark.js?v=1"></script>
 <script src="./vendor/districts.js?v=83.0"></script>
 <script src="./vendor/people-models.js?v=82.1"></script>
+<script src="./vendor/drivers.js?v=driver1"></script>
+<script src="./vendor/driver-creator.js?v=driver1"></script>
 <script src="./vendor/street-life.js?v=81.6"></script>
 <script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
@@ -14319,7 +14346,7 @@ window.NFS_CAR_PHOTOS = {};
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     carId: 'mehran', color: 2,
     cash: 350000,
-    upgrades: {}, upgradeLevelVersion: 2, liveries: {},
+    upgrades: {}, upgradeLevelVersion: 2, liveries: {}, driver:window.GTDrivers?.normalize()||{},
     ghosts: {},
     medals: {},
     career: { races: 0, wins: 0, nearMisses: 0 },
@@ -14347,6 +14374,7 @@ window.NFS_CAR_PHOTOS = {};
       save.upgrades = migrateUpgrades(parsed.upgrades,parsed.upgradeLevelVersion);
       save.upgradeLevelVersion=2;
       save.liveries=parsed.liveries && typeof parsed.liveries==='object' && !Array.isArray(parsed.liveries)?parsed.liveries:{};
+      save.driver=window.GTDrivers?.normalize(parsed.driver)||{};
       save.ghosts = parsed.ghosts || {};
       save.medals = parsed.medals || {};
       if (typeof save.cash !== 'number' || !isFinite(save.cash)) save.cash = 350000;
@@ -14498,8 +14526,9 @@ window.NFS_CAR_PHOTOS = {};
   }
   let touchSteer = 0;
 
-  const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'recordsScreen', 'pause', 'results', 'champScreen'];
+  const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'recordsScreen', 'driverScreen', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
+    if(currentScreen==='driverScreen'&&id!=='driverScreen')window.GTDriverCreator?.close();
     currentScreen = id;
     closeSongPanel();
     if(id==='mainMenu' && audioReady) {
@@ -14532,6 +14561,12 @@ window.NFS_CAR_PHOTOS = {};
     if (id === 'recordsScreen') openRecords();
     if ($(id)) $(id).scrollTop = 0;
   }
+  let driverReturn='garage';
+  function goDriver(returnTo='garage'){
+    driverReturn=returnTo;showScreen('driverScreen');
+    window.GTDriverCreator?.open(save.driver,driverTag(),profile=>{save.driver=window.GTDrivers.normalize(profile);persist();});
+  }
+  function closeDriver(){showScreen(driverReturn);}
   function showRaceUI() {
     currentScreen = 'race';
     closeSongPanel();
@@ -15077,27 +15112,30 @@ window.NFS_CAR_PHOTOS = {};
     const careerLvl = clamp(careerWins * 0.010, 0, 0.09);
     const champBoost = mode === 'champ' && save.champ && save.champ.active ? clamp((save.champ.round || 0) * 0.022, 0, 0.11) : 0;
     const rngGrid = Art.mulberry(raceSeed);
+    const rosterSeed = mode==='champ' ? save.champ.rivalSeed : raceSeed;
+    const rngRoster=Art.mulberry(rosterSeed);
     const online = mode==='multiplayer' && mpOpts?.players;
-    const reference = online ? findCar(online[0]?.carId) || car : car;
-    const taken = new Set(online ? online.map(p=>p.carId) : [car.id]);
+    const reference = online ? findCar(online[0]?.carId) || car : mode==='champ' ? findCar(save.champ.carId)||car : car;
+    const taken = new Set(online ? online.map(p=>p.carId) : [reference.id]);
     const names = new Set((online ? online.map(p=>p.name) : [driverTag()]).map(n=>String(n).toLowerCase()));
     const slots = online ? online.map((_,i)=>i) : [];
     if (online && mpOpts.fillBots) while(slots.length<6) slots.push(slots.length);
     if (online && mpOpts.seed!=null) shuffle(slots,rngGrid);
     const drivers = shuffle(RIVALS.filter(r=>mode==='champ' ?
-      Object.hasOwn(save.champ.points,r.name) : !names.has(r.name.toLowerCase())),rngGrid);
+      Object.hasOwn(save.champ.points,r.name) : !names.has(r.name.toLowerCase())),rngRoster);
     // Stay near the player's stock class, with a wider draw for repeat races.
     const closest = CARS.filter(c=>!taken.has(c.id)).sort((a,b)=>
       Math.abs(a.topSpeed-reference.topSpeed)-Math.abs(b.topSpeed-reference.topSpeed));
-    const rivalPool = shuffle(closest.slice(0,11),rngGrid);
+    const rivalPool = shuffle(closest.slice(0,11),rngRoster);
     function bot(i,slot) {
       const r=drivers[i], rc=rivalPool[i];
-      const ci=Math.floor(rngGrid()*rc.colors.length);
+      const ci=Math.floor(rngRoster()*rc.colors.length);
+      const identity=rosterSeed+'|'+r.name,appearance=window.GTDrivers?.npc(identity),livery=window.GTDrivers?.rivalLivery(identity,rc);
       return {
-        name:r.name, bio:r.bio || '', car:rc, colorIdx:ci, color:rc.colors[ci],
+        name:r.name, bio:r.bio || '', car:rc, colorIdx:livery?.preset??ci, color:livery?.color||rc.colors[ci], driverProfile:appearance,livery,
         skill:online ? .92 : clamp((r.skill || .9)+careerLvl*.55+champBoost*.5,.72,1.08),
         ...tuneRival(rc,upg,difficulty,i),
-        personality:RIVAL_PERSONALITIES[Math.floor(rngGrid()*RIVAL_PERSONALITIES.length)],
+        personality:RIVAL_PERSONALITIES[Math.floor(rngRoster()*RIVAL_PERSONALITIES.length)],
         ...gridSlot(slot),
         speed:0, lap:0, finished:false, eliminated:false, finishTime:null,
         isAI:true, aiScale, wobble:rngGrid()*TAU, laneLock:0,
@@ -15111,7 +15149,7 @@ window.NFS_CAR_PHOTOS = {};
         const rc = findCar(pl.carId) || CARS[0];
         const ci = clamp(pl.color | 0, 0, Math.max(0, (rc.colors || []).length - 1));
         rivals.push({
-          name: pl.name || 'Friend', bio: 'Online Driver', car: rc, skill: 1.0,
+          name: pl.name || 'Friend', bio: 'Online Driver', car: rc, skill: 1.0,driverProfile:window.GTDrivers?.normalize(pl.driverProfile)||null,
           personality: 'smooth', colorIdx: ci,
           ...gridSlot(slots[i]),
           speed: 0, lap: 0, finished: false, eliminated: false, finishTime: null,
@@ -15146,7 +15184,7 @@ window.NFS_CAR_PHOTOS = {};
     window.NFSCarModels?.setProtectedModels?.(raceCarIds);
 
     const player = {
-      name:driverTag(), car, eff, color:paintColor(car), livery:getLivery(car.id),
+      name:driverTag(), car, eff, color:paintColor(car), livery:getLivery(car.id), driverProfile:window.GTDrivers?.normalize(save.driver)||{},
       ...(rivals.some(r=>!r.ghost)
         ? gridSlot(online ? slots[Math.max(0,online.findIndex(pl=>pl.id===mpOpts.myId))] : 0)
         : {z:0,x:0}), speed: 0, lap: 0,
@@ -15313,7 +15351,7 @@ window.NFS_CAR_PHOTOS = {};
     if(actions.back){
       clearPadFocus();
       if(currentScreen==='pause'){togglePause();return;}
-      const back={garage:'garageBack',stageScreen:'stageBack',options:'optionsBack',credits:'creditsBack',recordsScreen:'recordsBack',multiplayerScreen:'mpBackBtn',results:'resultsQuit'}[currentScreen];
+      const back={driverScreen:'driverDone',garage:'garageBack',stageScreen:'stageBack',options:'optionsBack',credits:'creditsBack',recordsScreen:'recordsBack',multiplayerScreen:'mpBackBtn',results:'resultsQuit'}[currentScreen];
       if(back){$(back)?.click();return;}
       if(currentScreen==='champScreen'){showScreen('mainMenu');refreshMenu();}return;
     }
@@ -17115,6 +17153,7 @@ window.NFS_CAR_PHOTOS = {};
     for(const [key,value] of Object.entries(defaults.settings)){
       if(typeof clean.settings[key]!==typeof value)clean.settings[key]=value;
     }
+    clean.driver=window.GTDrivers?.normalize(clean.driver)||{};
     clean.cash=Math.max(0,clean.cash);
     clean.color=Number.isFinite(clean.color)?Math.max(0,Math.floor(clean.color)):defaults.color;
     clean.champ=Object.assign({},defaults.champ,clean.champ);
@@ -17224,6 +17263,7 @@ window.NFS_CAR_PHOTOS = {};
       for (const r of shuffle(pool,Math.random).slice(0,7)) save.champ.points[r.name] = 0;
     }
 
+    if (!Number.isInteger(save.champ.rivalSeed)) save.champ.rivalSeed=Math.floor(Math.random()*4294967296);
     if (save.champ.points.You == null) save.champ.points.You = 0;
     persist();
   }
@@ -18727,6 +18767,7 @@ window.NFS_CAR_PHOTOS = {};
       else if (currentScreen === 'options') { if (optionsReturn === 'pause') showScreen('pause'); else showScreen('mainMenu'); }
       else if (currentScreen === 'credits') showScreen('options');
       else if (currentScreen === 'recordsScreen') showScreen('mainMenu');
+      else if (currentScreen === 'driverScreen') closeDriver();
       else if (currentScreen === 'results') { /* stay */ }
       else if (currentScreen === 'champScreen') { showScreen('mainMenu'); refreshMenu(); }
       return;
@@ -18852,6 +18893,9 @@ window.NFS_CAR_PHOTOS = {};
     if ($('btnKnockout')) $('btnKnockout').addEventListener('click', () => { sfx('click'); goGarage('knockout', 'menu'); });
     $('btnMulti')?.addEventListener('click', () => { sfx('click'); showScreen('multiplayerScreen'); syncMpUI(); });
     $('btnGarage').addEventListener('click', () => { sfx('click'); goGarage('browse', 'menu'); });
+    $('garageDriver')?.addEventListener('click',()=>goDriver('garage'));
+    $('profileDriver')?.addEventListener('click',()=>goDriver('recordsScreen'));
+    $('driverDone')?.addEventListener('click',closeDriver);
     for(const b of document.querySelectorAll('[data-options-view]'))b.addEventListener('click',()=>{
       $('options').dataset.optionsTab=b.dataset.optionsView;
       document.querySelectorAll('[data-options-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -19165,7 +19209,7 @@ window.NFS_CAR_PHOTOS = {};
       get screen() { return currentScreen; },
       cars: CARS, stages: STAGES,
       keys, save, PERF,
-      startRace, showScreen, goGarage, goStageSelect, startSelectedRace,
+      startRace, showScreen, goGarage, goStageSelect, goDriver, startSelectedRace,
       selectCar, selectStage, togglePause, quitToMenu,
       setCar: i => selectCar(i),
       setStage: i => selectStage(i),

@@ -50,7 +50,7 @@
       if (!active()) return;
       const blocks = window.GTCityBlocks.load(stage.id).then(advance(18));
       const cars = window.NFSCarModels.preloadCars(ids).then(advance(20));
-      const people = Promise.resolve(window.NFSPeopleModels.preload()).then(advance(5));
+      const people = Promise.all([window.NFSPeopleModels.preload(),window.GTDrivers?.preload(race.player.driverProfile)]).then(advance(5));
       const ground = window.Districts.loadSurfaces(stage.id).then(advance(5));
       const scenery = (async () => {
         await Promise.all([blocks,ground]);

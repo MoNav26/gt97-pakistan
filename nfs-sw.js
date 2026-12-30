@@ -52,6 +52,8 @@ const SHELL = [
   ...['aerial_grass_rock','coast_sand_01','forest_ground_04','grass_path_2','rock_face_03',
       'rocky_terrain_02','sandstone_blocks_05','leafy_grass'].map(id=>'./assets/surfaces/'+id+'_diff_1k.jpg'),
   './vendor/people-models.js',
+  './vendor/drivers.js','./vendor/driver-creator.js','./assets/attract/driver-creator.css',
+  ...['q_man_casual','q_man_casual2','q_woman_casual','q_woman_formal'].map(id=>'./assets/models/people/'+id+'.glb'),
   './vendor/street-life.js',
   './vendor/env-models.js',
   './vendor/tracks/karachi.js',

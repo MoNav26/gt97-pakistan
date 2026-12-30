@@ -2454,7 +2454,7 @@
           (carIdStr==='baleno99' && /light/i.test(o.name)) ||
           (carIdStr==='w210' && /Kit/i.test(o.name) && /Glass/i.test(matLbl))) return;
       const isNamedGlass = isCivic01Win ||
-        ((opts.livery?.tintStrength>0||opts.livery?.cabinMode&&opts.livery.cabinMode!=='off') && ((carIdStr==='bolan'&&matLbl==='Material_326')||(carIdStr==='potohar'&&matLbl==='Mat.4'))) ||
+        ((opts.driver||opts.livery?.tintStrength>0||opts.livery?.cabinMode&&opts.livery.cabinMode!=='off') && ((carIdStr==='bolan'&&matLbl==='Material_326')||(carIdStr==='potohar'&&matLbl==='Mat.4'))) ||
         (carIdStr==='starlet' && matLbl==='Material.002') ||
         (carIdStr==='hilux' && matLbl==='material_6_16') || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
       const isExistingTrans = mats.some(m => m && m.transparent && m.opacity < 0.92) && !glassExcludeRE.test(matLbl);

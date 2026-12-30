@@ -187,6 +187,7 @@
 
   function disposeObj(obj) {
     if (!obj) return;
+    window.GTDrivers?.cleanupCar(obj);
     obj.traverse(child => {
       const geoShared = child.geometry && (child.geometry._nfsShared || (child.geometry.userData && child.geometry.userData._nfsShared));
       if (child.isInstancedMesh) child.dispose();
@@ -3529,12 +3530,13 @@
     const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer+'|'+(window.NFSCarModels.appearanceKey?.(l)||[l.bodyFinish,l.rimColor,l.rimFinish].join('/'));
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
-      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true, livery:p.livery });
+      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true, livery:p.livery,driver:true });
       mountSuspension(S.playerGroup);
       mountFinish(S.playerGroup);
+      window.GTDrivers?.install(S.playerGroup,p.car,p.driverProfile,p.livery,false);
       S.playerGroup.rotation.order = 'YXZ';
       S.playerGroup.traverse((o) => {
-        if (o.isMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
+        if (o.isMesh && !o.isSkinnedMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
       });
       S.scene.add(S.playerGroup);
       S.playerKey = pKey;
@@ -3570,6 +3572,7 @@
     S.playerGroup.rotation.y = -(p.bodyYaw || 0) * 0.45 + pWreckSpin;
     const grade = BUF.pitches[LOOK_BEHIND] * (1-basePct) + BUF.pitches[LOOK_BEHIND+1] * basePct;
     poseSuspension(S.playerGroup,p,grade);
+    window.GTDrivers?.update(S.playerGroup.userData.driver,p,stepDt,race.time,PERF.tier);
     const bm = S.playerGroup.userData.brakeMats;
     if (bm) for (const lens of bm) lens.emissiveIntensity = braking ? 3.4 : 0.48;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
@@ -4098,10 +4101,10 @@
       const r = race.rivals[i];
       if (!r || r.finished || r.eliminated) { entry.mesh.visible = false; continue; }
       const rVer = (window.NFSCarModels && window.NFSCarModels.getModelVersion) ? window.NFSCarModels.getModelVersion(r.car.id) : 0;
-      const rKey = r.car.id + '|' + (r.color || '') + (r.ghost ? '|G' : '') + '|v' + rVer;
+      const rKey = r.car.id + '|' + (r.color || '') + (r.ghost ? '|G' : '') + '|v' + rVer + '|' + JSON.stringify([r.livery,r.driverProfile]);
       if (entry.key !== rKey) {
         S.scene.remove(entry.mesh); disposeObj(entry.mesh);
-        entry.mesh = window.NFSCarModels.buildCar(r.car, r.color, { detail: 'race', projectedContact: true });
+        entry.mesh = window.NFSCarModels.buildCar(r.car, r.color, { detail: 'race', projectedContact: true,driver:!r.ghost,livery:r.livery });
         if (r.ghost) {
           entry.mesh.traverse(ch => {
             if (!ch.isMesh || !ch.material) return;
@@ -4118,7 +4121,7 @@
           if(ch.isMesh && !ch.material?.transparent) ch.receiveShadow=true;
         });
         mountSuspension(entry.mesh);
-        if(!r.ghost)mountFinish(entry.mesh);
+        if(!r.ghost){mountFinish(entry.mesh);window.GTDrivers?.install(entry.mesh,r.car,r.driverProfile||window.GTDrivers.npc(r.name||i),r.livery,true);}
         S.scene.add(entry.mesh); entry.key = rKey;
       }
       const dSeg = relDist(r.z, p.z) / segLen;
@@ -4133,6 +4136,13 @@
       const rWreckSpin = (r.wreckTimer || 0) > 0 ? (1.5 - r.wreckTimer) * 7.8 : 0;
       entry.mesh.rotation.y = yaws[pi] + (yaws[pi + 1] - yaws[pi]) * pf - (r.bodyYaw || 0) * 0.35 + rWreckSpin;
       poseSuspension(entry.mesh,r,pitches[pi] + (pitches[pi + 1] - pitches[pi])*pf);
+      if(!r.ghost && r.livery)window.NFSCarModels.updateAppearance?.(entry.mesh,race.time,S.todState?.nightFactor||0,reduced||paused);
+      const driver=entry.mesh.userData.driver;
+      if(driver){
+        const metres=Math.abs(dSeg*ROAD_SEG_LEN);
+        driver.group.visible=metres<(PERF.tier==='high'?34:PERF.tier==='med'?22:12);
+        if(driver.group.visible)window.GTDrivers.update(driver,r,stepDt,race.time,PERF.tier);
+      }
       const rbm = entry.mesh.userData.brakeMats;
       if (rbm) for (const lens of rbm) lens.emissiveIntensity = r.braking ? 3.2 : 0.42;
       if (entry.mesh.userData.wheels) {
