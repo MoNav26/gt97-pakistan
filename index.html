@@ -15469,6 +15469,78 @@ window.NFS_CAR_PHOTOS = {};
   // Forecast the next bend in metres. Each sample is a speed limit at the apex.
   // Back-propagate those limits using v² = v_apex² + 2as, which also handles
   // compound corners where a tighter second bend requires braking early.
+  // Opportunistic door-to-door challenges. They steer through the existing
+  // contact-patch response and only score on actual overlap, never teleport.
+  function stopBash(r){
+    r.bashTarget=null;
+    r.bashUntil=0;
+  }
+  function bashConnected(attacker,target){
+    if(attacker.bashTarget!==target || !(attacker.bashUntil>race.time))return false;
+    attacker.bashHits=(attacker.bashHits||0)+1;
+    stopBash(attacker);
+    const victim=target===-1?race.player:race.rivals[target];
+    if(victim)victim.bashProtectedUntil=race.time+3.4;
+    return true;
+  }
+  function planRivalBash(r,apex,wet,dust){
+    const now=race.time,track=race.track,player=race.player,scale=track.metresPerSegment/SEG_LEN;
+    const hard=race.difficulty==='elite', easy=race.difficulty==='rookie';
+    const unsafe=race.mode==='multiplayer'||now<4||apex||r.speed<44||
+      r.speed>155||wet>.82||dust>.85||r.pace<r.speed-12||
+      r.collisionCd>0||r.respawnGhost>0||r.wreckTimer>0;
+    if(unsafe){stopBash(r);return;}
+    function targetOK(v){
+      if(!v||v===r||v.ghost||v.remote||v.eliminated||v.finished||v.respawnGhost>0||
+         v.wreckTimer>0||v.collisionCd>0||v.bashProtectedUntil>now)return false;
+      if(Math.abs((v===player?playerProgress():aiProgress(v))-aiProgress(r))>track.length*.45)return false;
+      const dz=relZ(v.z,r.z)*scale,dx=Math.abs(v.x-r.x);
+      if(Math.abs(dz)>4.0||dx<.16||dx>.70||Math.abs(v.speed-r.speed)>13||
+         Math.abs(v.x)>.69||Math.abs(r.x)>.78)return false;
+      // Do not pin someone against a verge or swipe into occupied traffic.
+      const dir=Math.sign(v.x-r.x), line=v.x-dir*.13;
+      if(Math.abs(line)>.78||Math.abs(v.x+dir*.19)>.88)return false;
+      for(const o of [player,...race.rivals,...track.traffic]){
+        if(o===r||o===v||o.ghost||o.eliminated||o.finished||o.respawnGhost>0)continue;
+        const gap=relZ(o.z,r.z)*scale;
+        if(gap>-7 && gap<14 && o.x>Math.min(r.x,v.x)-.26 && o.x<Math.max(r.x,v.x)+.27)return false;
+      }
+      return true;
+    }
+    if(r.bashTarget!=null){
+      const target=r.bashTarget===-1?player:race.rivals[r.bashTarget];
+      if(now<r.bashUntil && targetOK(target)){
+        r.targetX=clamp(target.x-Math.sign(target.x-r.x)*.13,-.78,.78);
+        r.pace=Math.min(r.pace,target.speed+4);
+        r.boostClear=false;
+        return;
+      }
+      stopBash(r);
+      return;
+    }
+    if(now<(r.bashReadyAt||0)||now<(r.bashCheckAt||0))return;
+    const candidates=[player,...race.rivals];
+    let best=null,bestId=null,score=Infinity;
+    for(let i=0;i<candidates.length;i++){
+      const v=candidates[i],id=i-1;
+      if(!targetOK(v)||race.rivals.some(o=>o!==r && o.bashTarget===id && o.bashUntil>now))continue;
+      const d=Math.abs(relZ(v.z,r.z)*scale)+Math.abs(v.x-r.x)*4;
+      if(d<score){score=d;best=v;bestId=id;}
+    }
+    if(!best)return;
+    r.bashCheckAt=now+2.6+Math.random()*1.7;
+    const appetite={aggressive:.86,blocker:.57,chaotic:.51,lateBraker:.30,underdog:.20,steady:.13,smooth:.05}[r.personality]||.1;
+    const probability=appetite*(hard?1.12:easy?.48:.85)*(1-.38*wet-.22*dust);
+    if(Math.random()>=probability)return;
+    r.bashTarget=bestId;
+    r.bashUntil=now+.95;
+    r.bashReadyAt=now+(easy?11:hard?7.4:9)+Math.random()*3;
+    r.bashAttempts=(r.bashAttempts||0)+1;
+    r.targetX=clamp(best.x-Math.sign(best.x-r.x)*.13,-.78,.78);
+    r.pace=Math.min(r.pace,best.speed+4);
+    r.boostClear=false;
+    if(bestId===-1)showSubMsg('RIVAL SWIPE · HOLD YOUR LINE',.7);
+  }
   function planRival(r, pTop, idx) {
     const { track, player } = race;
     const m = track.metresPerSegment, scale = m / SEG_LEN;
@@ -15528,9 +15600,15 @@ window.NFS_CAR_PHOTOS = {};
       path.brake = brake;
     }
     let immediate = limit;
+    const activeSwipe=r.bashUntil>race.time && r.bashTarget!=null
+      ? (r.bashTarget===-1?player:race.rivals[r.bashTarget]) : null;
     function obstacle(o, width, length, intent) {
       const gap = relZ(o.z,r.z)*scale;
       const closing = (r.speed-o.speed)/3.6;
+      // Only permit the intended alongside contact, never ignore forward
+      // safety braking for a target that pulls ahead or any other vehicle.
+      if(o===activeSwipe && Math.abs(gap)<3.1 && Math.abs(closing)<3.6 &&
+         Math.abs(o.x-r.x)>.16 && !apex && !o.respawnGhost && !o.wreckTimer)return;
       if (gap < -Math.max(12,-closing*1.4+7) || gap > Math.max(22,closing*2.35+12)) return;
       // Travel at the leader's pace once the following gap has closed.
       const buffer = length + .9 + following * Math.min(speed,o.speed/3.6);
@@ -15602,6 +15680,7 @@ window.NFS_CAR_PHOTOS = {};
     r.cap = cap;
     // Last-resort evasive braking only if a blocked lane leaves no safe option.
     r.decel = 3.6*Math.min(14,best.brake);
+    planRivalBash(r,apex,wet,dust);
   }
 
   // The network publishes poses at ~18 Hz. Interpolate corrections between
@@ -15649,6 +15728,7 @@ window.NFS_CAR_PHOTOS = {};
       r.respawnGhost = Math.max(0, (r.respawnGhost || 0) - dt);
       r.lastHitByPlayer = Math.max(0, (r.lastHitByPlayer || 0) - dt);
       if ((r.wreckTimer || 0) > 0) {
+        stopBash(r);
         r.wreckTimer -= dt;
         r.speed = damp(r.speed, 0, 4.0, dt);
         r.braking = true;
@@ -15730,6 +15810,9 @@ window.NFS_CAR_PHOTOS = {};
             } else {
               r.speed *= 0.96; o.speed *= 0.96;
             }
+            bashConnected(r,race.rivals.indexOf(o));
+            bashConnected(o,race.rivals.indexOf(r));
+            stopBash(r);stopBash(o);
             r.collisionCd = 0.45; o.collisionCd = 0.45;
             r.laneLock = 0.7; o.laneLock = 0.7;
             if ((r.respawnGhost || 0) <= 0) registerRivalHit(r);
@@ -15951,10 +16034,13 @@ window.NFS_CAR_PHOTOS = {};
           // Side-swipe rub: small scrub, lateral wobble
           r.speed = Math.max(15, r.speed * (0.96 - sev * 0.04));
         }
+        const aiBash=!isRearEnd && bashConnected(r,-1);
+        stopBash(r);
         r.collisionCd = 0.42;
-        r.lastHitByPlayer = 2.5;
-        registerRivalHit(r, true);
-        hitTraffic(r.x, dz, isRearEnd ? 1.0 : 0.94, isRearEnd ? 'SHUNT!' : 'TRADE PAINT!', sev, isRearEnd ? 'rear' : 'side');
+        if(!aiBash)r.lastHitByPlayer = 2.5;
+        registerRivalHit(r, !aiBash);
+        hitTraffic(r.x, dz, isRearEnd ? 1.0 : 0.94,
+          isRearEnd ? 'SHUNT!' : aiBash ? 'RIVAL SWIPE!' : 'TRADE PAINT!', sev, isRearEnd ? 'rear' : 'side');
         return;
       }
     }
