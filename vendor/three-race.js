@@ -3531,7 +3531,6 @@
       return !seg.junctionGap && (offset>0 ? seg.clearanceLeft : seg.clearanceRight) >= Math.abs(offset)+radius;
     }
     window.GTIntersections?.update(S.scene, track, BUF, LOOK_BEHIND, baseIdx);
-    window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
     const relDist = (zA, zB) => {
       let d = zA - zB;
       if (d > track.length / 2) d -= track.length;
@@ -4315,6 +4314,7 @@
         S.hemi.intensity = (1.02 + .66*wetSky + .44*(1-lightLevel)) * (1-.21*nightFac);
       }
       window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac);
+      window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
       S.groundMesh.material.color.setRGB(gBright, gBright, gBright + nightFac * 0.08);

@@ -393,7 +393,20 @@
       geo.index.needsUpdate=true;
       lastX=gx;lastZ=gz;
     }
-    return {mesh,crop};
+    // Sample the exact two rendered triangles, including the cut and
+    // switchback ceiling. Bilinear interpolation can float trees on ridges.
+    function surface(x,z){
+      const u=(x-minX)/cell,v=(z-minZ)/cell,i=Math.floor(u),j=Math.floor(v);
+      if(i<0||j<0||i>=width-1||j>=height-1)return;
+      const a=j*width+i,du=u-i,dv=v-j;
+      const k=nearest[a+(du>.5?1:0)+(dv>.5?width:0)];
+      if(k<0)return;
+      const h=a*3+1,row=width*3;
+      const y=du+dv<=1 ? pos[h]*(1-du-dv)+pos[h+3]*du+pos[h+row]*dv :
+        pos[h+row+3]*(du+dv-1)+pos[h+row]*(1-du)+pos[h+3]*(1-dv);
+      return {y:y+centre.y,k};
+    }
+    return {mesh,crop,surface};
   }
   function dispose(scene) {
     const pool=pools.get(scene);
@@ -447,5 +460,5 @@
     }
     u.night.value=clamp(nightFactor||0);
   }
-  root.GTTerrain={update,dispose};
+  root.GTTerrain={update,dispose,surface:scene=>pools.get(scene)?.foothills.surface};
 })(window);

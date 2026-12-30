@@ -2566,6 +2566,62 @@
     }
   }
 
+  // The crossing mesh ends at 47.6 m. Return its shoulders into the
+  // verge and give the closed street an actual destination instead of
+  // leaving an asphalt slab projecting over the terrain skirt.
+  function branchEnd(put,id,side,y,seed,grade,rural,low,far,edge){
+    const dry=id==='quetta',hill=id==='murree',park=id==='islamabad';
+    const sand=dry?0xb3916a:park?0x99977c:0xb4977e;
+    const frame=hill?0x644739:park?0x335443:0x35484a;
+    const wall=id==='lahore'||id==='peshawar'?'brick':'stone';
+    const floor=z=>y-z*Math.tan(grade);
+    const box=(d,z,h,w,l,b,col)=>put('box',side*d,floor(z)+h,z,w,b,l,col,0,0,grade);
+    // The old kerb gap was 26 m across, twice the side-road width.
+    // Support the ends of the paving on both sides without coplanar tops.
+    for(const sign of [-1,1]){
+      put(rural?'verge':'earth',side*10.65,floor(sign*10)-.58,sign*10,5.45,1.14,6.4,
+        rural?0xc8ce9f:0xbba890,0,0,grade);
+      box(8.28,sign*10,.057,.38,6.36,.17,0xa39479);
+    }
+    if(edge<46 || Math.abs(grade)>.065)return;
+    // Sunken foundation under the gate and lip of the branch.
+    box(45.15,0,-2.52,5.15,14.6,4.96,0x837760);
+    const width=rural?5.2:6.4;
+    put(wall,side*46.5,y+.83,0,.62,2.12,14.5,sand,0,0,grade);
+    box(46.5,0,1.95,.85,14.7,.18,0xd5c6a8);
+    put('sheet',side*46.05,y+1.21,0,.24,2.46,width,frame,0,0,grade);
+    for(const a of [-1,1]){
+      box(46.1,a*width*.52,1.33,.73,.61,2.94,sand);
+      box(46.1,a*width*.52,2.83,.86,.77,.18,0xd8cbae);
+      box(45.9,a*.084,1.19,.09,.08,2.34,0x212824);
+      const z=8.7*a,h=(hill?8:dry?4.7:6)+seed%3;
+      put(hill?'stem':'trunk',side*42,floor(z)+h*.33,z,.24,h*.78,.24,0x69543e,seed);
+      for(let j=0;j<4;j++) {
+        const w=h*(hill?.51-j*.10:.73);
+        put(hill?'pine':'spray',side*42,floor(z)+h*(hill?.4+j*.19:.8),z,
+          w,hill?w*1.3:h*.69,hill?w:1,dry?0xc9bc88:hill?0x9faeaa:0xb8cd90,seed+j*2.39,.12);
+      }
+    }
+    // A shaded bus stop on the opposite corner from the shop row.
+    if(far || edge<48)return;
+    const z=-9.6,roof=[0x2d6158,0x9c4531,0x3d5665][seed%3];
+    box(21,z,.02,6.8,2.98,.32,0xaa9c82);
+    for(const s of [-1,1]){
+      box(21+s*2.47,z-.75,1.53,.14,.15,2.85,frame);
+      box(21+s*1.47,z-.2,.41,.16,.68,.49,frame);
+    }
+    box(21,z-.2,.69,4.32,.56,.13,0x734a31);
+    box(21,z-.52,1.08,4.32,.12,.52,0x81573b);
+    put('sheet',side*21,floor(z)+2.98,z,5.93,.16,2.63,roof,0,0,grade+.09);
+    box(21,z+1.24,2.75,5.92,.13,.32,0xe1d8b9);
+    if(!low){
+      box(21,z-.88,1.95,4.82,.11,1.16,frame);
+      put('shop'+(seed%SHOPS.length),side*21,floor(z-.88)+1.95,z-.8,4.3,.94,1,0xfff0d5,0,0,grade);
+      box(24.89,z,.63,.77,.76,1.13,0x416355);
+      box(24.89,z,1.23,.86,.84,.13,frame);
+    }
+  }
+
   // Wrap a market row around the far corner of a closed side street.
   // The crossing kerb ends at 6.85 m and the mapped second row begins
   // at 37 m. Leave both limits clear, including the awnings and parapets.
@@ -2835,6 +2891,8 @@
           strip(water ? (river ? basin : 'box') : rural ? 'verge' : 'earth', side*(edge+start)*.5,water&&river?-.21:-1.08,edge-start,2,
             water ? 0x14384e : rural ? (dry ? 0xffcfac : 0xcbe0b6) : 0xcebfaf);
         }
+        if (junction && (segments[n].junction & (side>0?1:2)) && !reserved && !water)
+          branchEnd(put,id,side,y,seed,grade,rural,low,far,edge);
         if (junction && (segments[n].junction & (side>0?1:2)) && !reserved && !water && !rural &&
             clearance>40 && radius>90 && Math.abs(grade)<.031 && Math.abs(sinTurn)<.008)
           cornerShops(put,id,side,y,seed,grade,night,low,far);
@@ -3011,6 +3069,31 @@
         // row. Only mapped parks, rural verges or Islamabad garden lots have
         // permission for extra vegetation; no buildings, junctions, water or
         // steep switchbacks. Sparse 3–4-piece silhouettes stay cheap at range.
+        // Break up empty parcels behind garden walls and fill the
+        // exposed ground between guardrails and the distant tree line.
+        const openLot=lots.open[plot] && !water && !reserved && edge>36 && radius>54;
+        if(openLot && !rural){
+          const fence=id==='lahore'||id==='peshawar'?'brick':'stone';
+          const finish=dry?0xbf9f76:coast?0xcebda1:0xab946f;
+          put(fence,at(28),y+.67,0,.55,1.82,13.2,finish,0,0,grade);
+          box(at(28),y+1.63,0,.67,.14,13.4,0xd4c8af,0,0,grade);
+          for(const a of [-1,1]){
+            const d=23.8+(seed%4)*.62,pos=a*4.9,floor=y-pos*Math.tan(grade);
+            const h=4.6+(seed+(a+1)*5)%6;
+            put('trunk',at(d),floor+h*.31,pos,.24,h*.75,.24,0x67543d,seed);
+            for(let j=0;j<3;j++)put('spray',at(d+.62*Math.cos(j*2.3)),floor+h*.81,pos+.63*Math.sin(j*2.3),
+              h*.8,h*.72,1,dry?0xc9b585:0xb5c984,seed+j*2.36,sway,.28);
+          }
+        }
+        if(rural&&!water&&!reserved&&!lodgeSite&&!compoundSite&&edge>41&&radius>61&&offset%8===3){
+          const h=1.24+(seed%6)*.31,d=31+seed%6;
+          for(let j=0;j<(low?2:4);j++){
+            const along=j*1.88-2.9,ground=y-.12-along*Math.tan(grade);
+            put(dry?'shelf':'spray',at(d+1.7*Math.sin(j+seed)),ground+(dry?-.29:h*.39),along,
+              h*(dry?1.74:2.2),h,dry?h*1.82:1,dry?0xdcb98b:hill?0x81996d:0xa8be72,
+              seed+j*2.23,sway,.21);
+          }
+        }
         const midGreen=rural || parks.has(zone) || (id==='islamabad' && site==='garden');
         if(!low && midGreen && !water && !reserved && !lodgeSite && !compoundSite &&
            edge>40 && radius>55 && (n+(side>0?9:0))%18===0) {

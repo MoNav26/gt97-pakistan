@@ -108,6 +108,10 @@
     const junction = new Uint8Array(N), gap = new Uint8Array(N);
     const streets = root.GTStreetData?.[id];
     const buildings = streets?.N === N ? streets.buildings : [];
+    // A mapped side street can face a bank that the stage depicts as
+    // open water. Keep the landward arm and its pavement gap independent.
+    const banks=(root.NFSTracks?.[id]?.zones||[]).filter(z=>
+      ['clifton','dodarya','hanna-lake'].includes(z.id));
     let last=-100;
     if (streets?.N===N) for (const [n,mask] of streets.crossings) {
       if (n<25 || n>N-25 || n-last<47) continue;
@@ -115,7 +119,8 @@
         const i=n+delta;
         if (Math.abs(pitch[i])>.072 || Math.abs(turn[i])>.004 ||
             Math.abs(turn[i-6])+Math.abs(turn[i+6])>.011) continue;
-        const open=mask & ((left[i]>46 ? 1 : 0) | (right[i]>46 ? 2 : 0));
+        const shore=banks.some(z=>i+5>=z.startFrac*N && i-5<z.endFrac*N);
+        const open=mask & ((!shore && left[i]>46 ? 1 : 0) | (right[i]>46 ? 2 : 0));
         if (!open) continue;
         junction[i]=open;
         gap.fill(open,i-5,i+6);

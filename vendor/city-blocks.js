@@ -265,7 +265,205 @@
       }
     }
   }
-  function build(scene,track,T) {
+  // Plan only the space behind the authored streets. Reserve the map first,
+  // including period omissions (a cleared plot must stay clear) and other
+  // legs of the circuit. All coordinates are projected metres, never camera-relative.
+  function neighbourhoods(route,mod,id,rows,extra,surface,low){
+    const {N,heading,east,north}=route;
+    const used=new Set(),woods=new Map(),bases=new Map();
+    const pine=id==='murree',dry=id==='quetta';
+    const parks=new Set(['shakarparian','margalla','faisalave','iqbal_park']);
+    const wet=new Set(['clifton','dodarya','hanna-lake']);
+    function cells(x,z,w,d,write){
+      for(let j=Math.floor((z-d)/5);j<=Math.floor((z+d)/5);j++)
+        for(let i=Math.floor((x-w)/5);i<=Math.floor((x+w)/5);i++){
+          const key=j*65536+i;
+          if(write)used.add(key);
+          else if(used.has(key))return true;
+        }
+      return false;
+    }
+    for(const [n,,...ring] of rows){
+      const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(let i=0;i<ring.length;i+=2){
+        const x=-east[n]+c*ring[i]-s*ring[i+1],z=north[n]+s*ring[i]+c*ring[i+1];
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z);
+      }
+      cells((l+r)/2,(t+b)/2,(r-l)/2,(b-t)/2,true);
+    }
+    // A return leg can be hundreds of segments away. Protect it and
+    // rasterise the full water bank even where its nearest sample changes.
+    for(let n=0;n<N;n+=2){
+      cells(-east[n],north[n],33,33,true);
+      if(wet.has(mod.zones.find(a=>n/N>=a.startFrac&&n/N<a.endFrac)?.id))
+        for(let d=25;d<166;d+=10)cells(-east[n]+Math.cos(heading[n])*d,north[n]+Math.sin(heading[n])*d,8,8,true);
+    }
+    for(const l of mod.landmarkPlacements||[]){
+      const n=Math.round(l.frac*N)%N;
+      cells(-east[n],north[n],58,58,true);
+    }
+    for(let n=0;n<N;n+=6){
+      const zone=mod.zones.find(a=>n/N>=a.startFrac&&n/N<a.endFrac)?.id;
+      if(!zone)continue;
+      const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
+      const wild=parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
+      const orchard=zone==='urak-valley';
+      for(const side of [-1,1]){
+        if(side>0&&wet.has(zone))continue;
+        const sparse=Number(extra?.period?.verge?.[n/6])&(side>0?2:1);
+        const lane=side>0?1:2;
+        const limit=(side>0?route.left:route.right)[n];
+        let seed=(Math.imul(n+N*side,0x45d9f3b)^0xa341316c)>>>0;
+        const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+        for(const band of [53,75,99,128]){
+          const u=side*(band+random()*9),v=(random()-.5)*11;
+          if(Math.abs(u)+9>limit || (low&&band===128))continue;
+          const x=-east[n]+c*u-s*v,z=north[n]+s*u+c*v;
+          const ground=surface(x,z);
+          if(!ground||Math.abs((ground.k-n+N*1.5)%N-N*.5)>15)continue;
+          const plot=!wild&&!sparse&&!(route.gap[n]&lane)&&Math.abs(route.turn[n])<.019;
+          if(plot&&random()<(id==='islamabad'?.42:.73)){
+            const a=4+random()*3,b=4.7+random()*3.9;
+            const w=Math.abs(c)*a+Math.abs(s)*b,d=Math.abs(s)*a+Math.abs(c)*b;
+            if(!cells(x,z,w,d,false)){
+              const ring=[u-a,v-b,u+a,v-b,u+a,v+b,u-a,v+b];
+              let high=ground.y,base=ground.y;
+              for(let i=0;i<8;i+=2){
+                const y=surface(-east[n]+c*ring[i]-s*ring[i+1],north[n]+s*ring[i]+c*ring[i+1])?.y;
+                high=Math.max(high,y);base=Math.min(base,y);
+              }
+              if(high-base<3.5){
+                const floors=1+Math.floor(random()*(dry?2:id==='karachi'?5:3));
+                cells(x,z,w,d,true);
+                bases.set(rows.length,high);
+                rows.push([n,3.25*floors,...ring]);
+                continue;
+              }
+            }
+          }
+          if(random()>(wild?.93:.45)||cells(x,z,2,2,false))continue;
+          const chunk=Math.floor(n/40);
+          if(!woods.has(chunk))woods.set(chunk,[]);
+          const count=wild?(low?3:6):2;
+          const h=pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
+          for(let i=0;i<count;i++){
+            const tx=i?x+random()*17-8:x,tz=i?z+random()*17-8:z;
+            if(cells(tx,tz,1,1,false))continue;
+            const g=surface(tx,tz);
+            if(!g)continue;
+            const size=h*(.66+.5*random());
+            woods.get(chunk).push([tx,g.y-.45,tz,size,random()*Math.PI,random()]);
+          }
+        }
+      }
+    }
+    return {woods,bases};
+  }
+
+  // Two silhouettes share a cutout atlas. Draw branches and sunlit leaf
+  // clusters once, then use crossed planes only beyond the detailed trees.
+  function groveMaterial(T,id){
+    const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+    const ctx=cv.getContext('2d'),pine=id==='murree',dry=id==='quetta';
+    let seed=811;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const leaves=pine?['#182f2a','#214238','#355947','#52715c']:
+      dry?['#4e4d2a','#626836','#858449','#aea565']:['#203b22','#355731','#50753a','#75984d'];
+    for(const cx of [128,384]){
+      ctx.fillStyle='#514332';ctx.fillRect(cx-3,46,6,210);
+      // Irregular branch whorls with drooping tips, broken crowns
+      // and smaller leaves at the outside of the silhouette.
+      const count=pine?44:33;
+      for(let j=0;j<count;j++){
+        const t=j/count,side=j%2?1:-1;
+        const y=(pine?193-181*t:141-112*t)+rand()*12;
+        const width=pine?104*(1-t)**.77+5:90*Math.sqrt(1-(t-.48)**2*3.45);
+        const x=cx+width*side*(.36+.64*rand()),end=y+(pine?8+rand()*24:rand()*25-15);
+        ctx.strokeStyle='#403421';ctx.lineWidth=1.7;
+        ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(x,end);ctx.stroke();
+        for(let k=0;k<68;k++){
+          const f=rand(),r=(pine?2:4)+rand()*(pine?4:6);
+          const px=cx+(x-cx)*f+rand()*12-6;
+          const py=y+(end-y)*f+(rand()-.5)*(pine?11:31);
+          ctx.fillStyle=leaves[Math.min(3,Math.floor(t*.76+rand()*1.8+(k>47?1:0)))];
+          ctx.beginPath();ctx.ellipse(px,py,r*1.45,pine?r*.56:r,side*(pine?.57:.31),0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+    const tex=new T.CanvasTexture(cv);
+    if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.sRGBEncoding;
+    const mat=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.39,side:T.DoubleSide});
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal *= faceDirection;');
+    };
+    return mat;
+  }
+
+  function groveGeometry(T,trees,pine){
+    const p=[],uv=[],colors=[],indices=[];
+    for(const [x,y,z,h,angle,tint] of trees){
+      const w=h*(pine?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.76+tint*.48;
+      for(let i=0;i<2;i++){
+        const a=angle+i*Math.PI*.5,dx=w*Math.cos(a),dz=w*Math.sin(a),j=p.length/3;
+        p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
+        uv.push(u,0,u+.5,0,u+.5,1,u,1);
+        for(const v of [.52,.52,light,light])colors.push(v,v,v);
+        indices.push(j,j+1,j+2,j,j+2,j+3);
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.setIndex(indices);
+    // Use upward canopy normals on both crossed cards. This avoids a
+    // hard lighting split down the centre as the sun passes behind them.
+    const normals=new Float32Array(p.length);
+    for(let i=1;i<normals.length;i+=3)normals[i]=1;
+    g.setAttribute('normal',new T.BufferAttribute(normals,3));
+    return g;
+  }
+
+
+  // Concrete stair heads, tank plinths and pitched tin roofs silhouette
+  // against the sky. Emit into the same opaque roof buffer as the map.
+  function roofline(batch,coords,y,finishes,seed,hill){
+    const {roofP,roofC}=batch;
+    function face(a,b,c,d,tint){
+      for(const v of [a,b,c,a,c,d]){
+        roofP.push(...v);
+        roofC.push(tint.r,tint.g,tint.b);
+      }
+    }
+    function point(i,h){return [coords[i].x,y+h,coords[i].y];}
+    if(hill){
+      const ridge=i=>[(coords[i].x+coords[i+1].x)/2,y+2.8,(coords[i].y+coords[i+1].y)/2];
+      const r=ridge(0),s=ridge(2),metal=finishes[seed%2?1:3];
+      face(point(0,0),point(3,0),s,r,metal);
+      face(point(2,0),point(1,0),r,s,metal);
+      for(const i of [0,2]){
+        roofP.push(...point(i,0),...point(i+1,0),...ridge(i));
+        for(let j=0;j<3;j++)roofC.push(.36,.29,.23);
+      }
+      return;
+    }
+    const x=(coords[0].x+coords[2].x)*.5,z=(coords[0].y+coords[2].y)*.5;
+    function box(x,z,w,d,base,h,col){
+      const ring=[[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]];
+      const top=ring.map(([a,b])=>[a,y+base+h,b]);
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        face([ring[i][0],y+base,ring[i][1]],[ring[j][0],y+base,ring[j][1]],top[j],top[i],col);
+      }
+      face(top[0],top[3],top[2],top[1],col);
+    }
+    if(seed%3!==1)box(x,z,1.65,1.35,0,2.23,finishes[seed%3?0:4]);
+    if(seed%2)box(x,z,.72,.76,seed%3===1?0:2.23,1.25,finishes[3]);
+  }
+
+  function build(scene,track,T,surface,low) {
     const route=track.route, id=track.stage.id, chunks=new Map();
     const mat=facade(T,id);
     const mod=root.NFSTracks[id];
@@ -274,11 +472,15 @@
     const finishes=[0xaaa295,id==='murree'?0x874c39:0x6b777d,0xdfd0b7,0x38454a,0x908679].map(hex=>new T.Color(hex));
     // Append only, preserving positional references into the Blosm roof export.
     const extra=root.GTInfill?.[id];
-    const rows=extra && extra.N===route.N && extra.start===route.start
-      ? route.buildings.concat(extra.buildings) : route.buildings;
+    const matched=extra && extra.N===route.N && extra.start===route.start;
+    const rows=route.buildings.concat(matched?extra.buildings:[]);
+    const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
+      : {woods:new Map(),bases:new Map()};
+    const leaves=woods.size?groveMaterial(T,id):null;
     // Index cheaply once. Allocate geometry only for the moving window.
     const byChunk=new Map();
-    const retired=new Set(rows===route.buildings ? [] : extra.period?.omit);
+    for(const chunk of woods.keys())byChunk.set(chunk,[]);
+    const retired=new Set(matched?extra.period?.omit:[]);
     for (const [index,row] of rows.entries()) {
       if (retired.has(index)) continue;
       const chunk=Math.floor(row[0]/40);
@@ -303,7 +505,7 @@
         const hSeed=(n*13+Math.abs(ring[0])*19)%103;
         const estimate=area<85 ? 1+hSeed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+hSeed%4 : 2+hSeed%3;
         const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
-        const h=height||floors*3.25, y=route.elevation[n]+h;
+        const h=height||floors*3.25, y=(bases.get(index)??route.elevation[n])+h;
         const color=new T.Color(wallPalettes[id][seed%6]);
         const phase=(seed%4)*.25, level=((seed>>2)%8)*.125;
         const coords=[];
@@ -342,7 +544,8 @@
             roofC.push(finish.r*shade,finish.g*shade,finish.b*shade);
           }
         } else {
-          // Untextured concrete roof caps for the extra Overture outlines.
+          if(bases.has(index))roofline(batch,coords,y,finishes,seed,id==='murree');
+          // Cap supplemental footprints where no exported roof is available.
           const finish=finishes[seed%2 ? 0 : 4];
           for (const face of T.ShapeUtils.triangulateShape(coords,[])) {
             for (const i of face) {
@@ -355,6 +558,14 @@
       const meshes=[];
       chunks.set(chunk,meshes);
       const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
+      const trees=woods.get(chunk);
+      if(trees?.length){
+        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree'),leaves);
+        grove.name='Hillside canopy';
+        grove.visible=false;
+        scene.add(grove);
+        meshes.push({n:chunk*40+20,mesh:grove});
+      }
       if (!p.length) return;
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -381,17 +592,19 @@
         meshes.push({n:chunk*40+20,mesh:tiles,roofCount:roofP.length/3});
       }
     }
-    return {route,mat,roofMat,extra,byChunk,chunks,materialize};
+    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface};
   }
   function update(scene,track,path,base,behind,low) {
+    const surface=root.GTTerrain?.surface?.(scene);
     let pool=pools.get(scene);
-    if(pool && (pool.route!==track.route || pool.extra!==root.GTInfill?.[track.stage.id])) {
+    if(pool && (pool.route!==track.route || pool.surface!==surface || pool.extra!==root.GTInfill?.[track.stage.id])) {
       for (const group of pool.chunks.values()) for (const {mesh} of group) {scene.remove(mesh); mesh.geometry.dispose();}
+      pool.leaves?.map.dispose();pool.leaves?.dispose();
       pool.mat.map.dispose(); pool.mat.emissiveMap.dispose(); pool.mat.roughnessMap.dispose();
       pool.mat.dispose();pool.roofMat.map?.dispose();pool.roofMat.dispose();pools.delete(scene);pool=null;
     }
     if (!track.route) return;
-    if (!pool) {pool=build(scene,track,root.THREE); pools.set(scene,pool);}
+    if (!pool) {pool=build(scene,track,root.THREE,surface,low); pools.set(scene,pool);}
     const night=root.NFSThreeRace?.getTimeOfDay?.()?.nightFactor || 0;
     pool.mat.emissiveIntensity=.035+1.65*night;
     const route=track.route, yaw=route.heading[base]+path.yaws[behind];

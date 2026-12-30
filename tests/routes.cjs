@@ -7,15 +7,17 @@ require('../vendor/gt-engine.js');
 require('../assets/terrain-pipeline/blocks.js');
 global.NFSTracks={};
 global.document={createElement:()=>({getContext:()=>({
+  beginPath(){},ellipse(){},fill(){},stroke(){},moveTo(){},lineTo(){},
   createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),scale(){},fillRect(){}
 })})};
-for (const script of ['route-data','street-data','route-geometry','intersections','city-blocks'])
+for (const script of ['route-data','street-data','route-geometry','intersections','terrain','city-blocks'])
   require('../vendor/'+script+'.js');
 const scene=new THREE.Scene();
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)]));
 const behind=10;
 assert.equal(Object.keys(GTRoutesData).length,6);
 for (const id in GTRoutesData) {
+  require('../vendor/tracks/'+id+'.js');
   const stage={id};
   const r=GTRouteGeometry.get(stage);
   assert.equal(GTStreetData[id].N,r.N);
@@ -66,9 +68,14 @@ for (const id in GTRoutesData) {
   assert.ok(Math.abs(r.turn[0])<.01);
   assert.ok(Math.max(...r.pitch.map(Math.abs))<.161);
   assert.ok(Math.max(...r.turn.map(Math.abs))<.125);
-  NFSTracks[id]={zones:[]};
+  for(const zone of NFSTracks[id].zones){
+    if(!['clifton','dodarya','hanna-lake'].includes(zone.id))continue;
+    for(let n=Math.ceil(zone.startFrac*r.N);n<zone.endFrac*r.N;n++)
+      assert.equal((r.junction[n]|r.gap[n])&1,0,id+' seaward junction '+n);
+  }
   const track={stage,route:r,N:r.N,segments:Array.from(r.junction,junction=>({junction}))};
-  let maxCount=0;
+  let maxCount=0,trees=0;
+  const checked=new WeakSet();
   for (let i=0;i<r.N;i++) {
     const j=(i+1)%r.N, f=.72;
     const dist=Math.hypot(r.east[j]-r.east[i],r.north[j]-r.north[i]);
@@ -81,7 +88,23 @@ for (const id in GTRoutesData) {
     }
     if (i%24===0 || r.junction[i] || i===r.N-1) {
       GTIntersections.update(scene,track,path,behind,i);
-      GTCityBlocks.update(scene,track,path,i,behind,i%48===0);
+      const low=i<r.N/2;
+      GTTerrain.update(scene,track,path,i,behind,low?'low':'med',.2);
+      GTCityBlocks.update(scene,track,path,i,behind,low);
+      const ground=GTTerrain.surface(scene);
+      for(const m of scene.children){
+        if(m.name!=='Hillside canopy'||checked.has(m))continue;
+        checked.add(m);
+        const a=m.geometry.attributes.position;
+        for(let j=0;j<a.count;j+=8){
+          const x=(a.getX(j)+a.getX(j+1))*.5,z=(a.getZ(j)+a.getZ(j+1))*.5;
+          const {y,k}=ground(x,z);
+          assert.ok(Math.abs(a.getY(j)+.45-y)<.01,id+' tree separated from terrain');
+          const dx=x+r.east[k],dz=z-r.north[k];
+          assert.ok(Math.hypot(dx,dz)>32,id+' grove in street');
+          trees++;
+        }
+      }
       const active=scene.children.filter(m=>m.name==='Mapped façades');
       assert.ok(active.length<=11,'Bound the live building batches');
       assert.ok(active.filter(m=>m.visible).length<=7);
@@ -96,7 +119,9 @@ for (const id in GTRoutesData) {
       }
     }
   }
+  assert.ok(trees>0,id+' missing canopy');
+  GTTerrain.dispose(scene);
   for (const m of scene.children) assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
   assert.ok(maxCount>0);
-  console.log(id,r.N,'segments,',r.junction.filter(Boolean).length,'intersections,',r.buildings.length,'footprints');
+  console.log(id,r.N,'segments,',r.junction.filter(Boolean).length,'intersections,',r.buildings.length,'footprints,',trees,'trees sampled');
 }
