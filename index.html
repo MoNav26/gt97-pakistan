@@ -6663,7 +6663,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
   #loadCity{font-size:clamp(22px,5vw,42px)}
 }
 </style>
-  <link rel="stylesheet" href="./assets/attract/presentation.css">
+  <link rel="stylesheet" href="./assets/attract/presentation.css?v=81.5">
 <style>
 /* GT97 illustrated selection strips */
 #mainMenu .nav-list .nav-item{
@@ -6691,6 +6691,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #mainMenu .nav-item:nth-child(7){--city:url("./assets/attract/lahore.webp");--ink:#ff8761}
 #mainMenu .nav-item:nth-child(8){--city:url("./assets/attract/karachi.webp");--ink:#ffd055}
 #mainMenu .nav-item:nth-child(9){--city:url("./assets/attract/islamabad.webp");--ink:#9acafa}
+#mainMenu .nav-item:nth-child(10){--city:url("./assets/attract/quetta.webp");--ink:#c0dfff}
 
 @media(orientation:portrait){
  #mainMenu .nav-item .nav-label{font-size:clamp(15px,4.5vw,22px)!important}
@@ -6700,6 +6701,57 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 @media(prefers-reduced-motion:no-preference){
  html:not(.reduced-motion) #mainMenu .nav-item{transition:filter .18s,background-position .32s}
  html:not(.reduced-motion) #mainMenu .nav-list .nav-item:hover{background-position:center,96% 67%!important}
+}
+</style>
+
+<style>
+/* Records and profile hub: same warm arcade palette, scrollable independently
+   of the header and back button, including compact portrait displays. */
+#recordsScreen{background:linear-gradient(105deg,#07101bf5,#101c2cee),url('./assets/attract/islamabad.webp') center/cover}
+.record-shell{width:min(1120px,100%);margin:0 auto;padding:clamp(8px,2vw,24px);display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;box-sizing:border-box}
+.record-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #ba975b88;padding:2px 0 8px}
+.record-head h2{font:italic 900 clamp(22px,4vw,38px)/1 var(--display);letter-spacing:.04em;color:#fff;margin:3px 0}
+.record-head .eyebrow{font-size:10px;color:#ffd394}
+.record-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.record-tabs button{font:800 12px var(--ui);color:#becde0;background:#102035;border:1px solid #657d9c77;border-radius:3px;padding:10px}
+.record-tabs button[aria-pressed=true]{color:#ffce81;border-color:#ffce81;background:#26364d}
+.record-panel[hidden]{display:none!important}
+.record-panel:has(#recordPBs){order:2}
+.record-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 3px 8px;display:flex;flex-direction:column;gap:10px}
+.record-panel{border:1px solid #72869e55;background:#102035bd;padding:10px;border-radius:5px}
+.record-panel h3{font:italic 800 16px var(--display);color:#ffd394;margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em}
+.record-profile,.record-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.record-panel label{display:grid;gap:4px;font:700 10px var(--ui);color:#cfdeee;letter-spacing:.05em;min-width:0;flex:1 1 145px}
+.record-panel select,.record-panel input:not([type=file]){min-width:0;width:100%;padding:8px 7px;color:#edf5ff;background:#06101d;border:1px solid #526887;border-radius:3px;font:500 14px var(--ui);min-height:38px}
+.record-panel .btn{min-height:38px;padding:8px 12px;font-size:12px}
+.record-panel .record-note{font-size:11px;line-height:1.45;margin:7px 0 0;color:#bac9da}
+.record-pbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.record-pb{background:#081525;border-left:2px solid #c7a15d;padding:6px 8px;color:#dce7f3;font-size:11px}
+.record-pb b{display:block;color:#ffd394;font-size:13px}
+.record-filters{margin-bottom:8px}
+.record-table{display:grid;gap:5px}
+.record-row{display:grid;grid-template-columns: minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.8fr);align-items:center;gap:6px;padding:8px;background:#091728;border-left:3px solid #6087a6;border-radius:3px}
+.record-row.ok{border-left-color:#ffbd51}
+.record-row b,.record-row small {display:block;overflow-wrap:anywhere}
+.record-row b{font:800 13px var(--ui);color:#f0f5ff}
+.record-row small{font:500 10px var(--ui);color:#aebfd1;margin-top:3px}
+.record-row .record-time{font-variant-numeric:tabular-nums;text-align:right}
+.record-summary{color:#bdc9d9;font-size:11px;margin:6px 0}
+.record-page{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.record-page button:disabled{opacity:.4}
+@media(max-width:620px){
+ .record-profile label{flex-basis:100%}
+ .record-row{grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,.8fr);gap:5px;padding:7px}
+ .record-row .record-detail{grid-column:1/-1;display:flex;justify-content:space-between;gap:6px;order:4}
+ .record-row .record-detail small{margin:0}
+ .record-pbs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .record-filters label{flex-basis:42%}
+}
+@media(max-height:640px) and (min-width:520px),(pointer:coarse) and (min-width:720px){
+ #mainMenu .nav-list{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ #mainMenu .nav-item{height:clamp(48px,20vh,88px)}
+ #mainMenu .nav-label{font-size:clamp(11px,2vw,20px)!important}
+ #mainMenu .nav-num{font-size:12px!important}
 }
 </style>
 </head>
@@ -6867,6 +6919,39 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           <div class="attract-shot attract-quetta" style="--shot-delay:32s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 05 / 06</span><strong>Quetta</strong><em>Hill Pass · Mountain · dry</em></div></div>
           <div class="attract-shot attract-murree" style="--shot-delay:40s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 06 / 06</span><strong>Murree</strong><em>Mountain Run · Highlands · rain</em></div></div>
         </div>
+        <script>
+        (() => {
+          const splash=document.getElementById('splash'), gallery=splash.querySelector('.attract-gallery');
+          const slides=[...gallery.querySelectorAll('.attract-shot')], motion=matchMedia('(prefers-reduced-motion: reduce)');
+          let queue=[], current=null, incoming=null, timer=0, fadeTimer=0;
+          function refill() {
+            queue=slides.slice();
+            for(let i=queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]];}
+            if(queue[0]===current && queue.length>1)[queue[0],queue[1]]=[queue[1],queue[0]];
+          }
+          function next(){if(!queue.length)refill();return queue.shift();}
+          function active(){return splash.classList.contains('show')&&!document.hidden&&!motion.matches&&!document.documentElement.classList.contains('reduced-motion');}
+          function setCurrent(slide){
+            slides.forEach(x=>x.classList.remove('is-current','is-incoming','is-fading'));
+            current=slide;incoming=null;current.classList.add('is-current');
+            gallery.dataset.current=current.querySelector('strong').textContent;
+          }
+          function stop(){clearTimeout(timer);clearTimeout(fadeTimer);timer=fadeTimer=0;if(incoming)setCurrent(incoming);}
+          function schedule(){stop();if(active())timer=setTimeout(advance,6500);}
+          function advance(){
+            timer=0;if(!active())return;
+            incoming=next();
+            // Keep the outgoing slide opaque underneath the incoming frame.
+            incoming.classList.add('is-incoming');void incoming.offsetWidth;
+            incoming.classList.add('is-fading');
+            fadeTimer=setTimeout(()=>{setCurrent(incoming);schedule();},1200);
+          }
+          gallery.classList.add('is-shuffled');setCurrent(next());schedule();
+          new MutationObserver(schedule).observe(splash,{attributes:true,attributeFilter:['class']});
+          new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+          document.addEventListener('visibilitychange',schedule);motion.addEventListener?.('change',schedule);
+        })();
+        </script>
       <div class="splash-frame">
         <header class="splash-mast">
           <span class="eyebrow">Grand Trunk · Street Racing '97</span>
@@ -6995,8 +7080,16 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 </span>
                 <span class="nav-arrow" aria-hidden="true">▸</span>
               </button>
-              <button id="btnCredits" class="nav-item" type="button">
+              <button id="btnRecords" class="nav-item" type="button">
                 <span class="nav-num">09</span>
+                <span class="nav-plate">
+                  <span class="nav-label">Records &amp; Saves</span>
+                  <span class="nav-sub">Race history · leaderboards · player profiles</span>
+                </span>
+                <span class="nav-arrow" aria-hidden="true">▸</span>
+              </button>
+              <button id="btnCredits" class="nav-item" type="button">
+                <span class="nav-num">10</span>
                 <span class="nav-plate">
                   <span class="nav-label">Credits</span>
                   <span class="nav-sub">The crew behind the wheel</span>
@@ -7731,6 +7824,51 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           <div class="credits-actions">
             <button id="creditsBack" class="btn btn-primary" type="button">Back</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recordsScreen" class="screen" aria-label="Race records and saved profiles">
+      <div class="record-shell">
+        <header class="record-head">
+          <div><span class="eyebrow">GT ’97 · Driver archive</span><h2>Records &amp; Saves</h2><span id="recordActive" class="eyebrow"></span></div>
+          <button id="recordsBack" class="btn btn-primary" type="button">Back</button>
+        </header>
+        <nav class="record-tabs" aria-label="Records and saves views">
+          <button id="recordTabHistory" type="button" aria-pressed="true">RACE RECORDS</button>
+          <button id="recordTabProfiles" type="button" aria-pressed="false">PLAYER PROFILES &amp; SAVES</button>
+        </nav>
+        <div class="record-body">
+          <section class="record-panel" data-record-view="profiles" hidden>
+            <h3>Driver profiles · local saves</h3>
+            <div class="record-profile">
+              <label>Saved profile<select id="profileSelect"></select></label>
+              <button id="profileSwitch" class="btn" type="button">Switch</button>
+              <label>New profile name<input id="profileName" maxlength="24" placeholder="Player name"></label>
+              <button id="profileCreate" class="btn" type="button">New profile</button>
+              <button id="profileExport" class="btn" type="button">Export current</button>
+              <button id="profileImport" class="btn" type="button">Import as new</button>
+              <input type="file" id="profileFile" accept=".json,application/json" hidden>
+            </div>
+            <p id="profileStatus" class="record-note" role="status">Each slot keeps its own cars, money, records and settings. No fixed slot limit; browser storage applies.</p>
+          </section>
+          <section class="record-panel" data-record-view="history">
+            <h3>Track best laps · includes earlier personal bests</h3>
+            <div class="record-pbs" id="recordPBs"></div>
+          </section>
+          <section class="record-panel" data-record-view="history">
+            <h3>Run history &amp; leaderboard</h3>
+            <div class="record-filters">
+              <label>Drivers<select id="recordScope"><option value="current">This profile</option><option value="all">All local profiles</option></select></label>
+              <label>Circuit<select id="recordTrack"><option value="">All tracks</option></select></label>
+              <label>Mode<select id="recordMode"><option value="">All modes</option></select></label>
+              <label>Sort<select id="recordSort"><option value="recent">Newest first</option><option value="lap">Fastest lap</option><option value="total">Fastest total (finished)</option><option value="position">Best finish position</option></select></label>
+              <label>Race length<select id="recordLaps"><option value="">All lengths</option><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="4">4 laps</option><option value="5">5 laps</option></select></label>
+            </div>
+            <p id="recordSummary" class="record-summary"></p>
+            <div id="recordRows" class="record-table"></div>
+            <div class="record-page"><button id="recordPrev" class="btn" type="button">Previous</button><span id="recordPage" class="record-note"></span><button id="recordNext" class="btn" type="button">Next</button></div>
+          </section>
         </div>
       </div>
     </section>
@@ -13872,7 +14010,24 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- storage / settings ---------------- */
-  const SAVE_KEY = window.location?.search === '?visual-test' ? 'gt97_visual_test' : 'nfs2pk_save_v1';
+  const SAVE_BASE = window.location?.search === '?visual-test' ? 'gt97_visual_test' : 'nfs2pk_save_v1';
+  const recordModes={quick:'Quick Race',champ:'Championship',time:'Time Trial',checkpoint:'Checkpoint Blitz',knockout:'Knockout',multiplayer:'Multiplayer'};
+  const PROFILE_KEY=SAVE_BASE+'_profiles', ACTIVE_PROFILE=SAVE_BASE+'_active';
+  const validSlotId=id=>id==='default'||/^p-[a-z0-9-]{8,60}$/.test(String(id));
+  const slotSaveKey=id=>id==='default'?SAVE_BASE:SAVE_BASE+'_slot_'+id;
+  function readProfiles(){
+    try{
+      const list=JSON.parse(localStorage.getItem(PROFILE_KEY)||'[]');
+      return [{id:'default',name:'Player 1',tag:''},...(Array.isArray(list)?list.filter(p=>p&&p.id!=='default'&&validSlotId(p.id)&&typeof p.name==='string'&&localStorage.getItem(slotSaveKey(p.id))).map(p=>({id:p.id,name:p.name.slice(0,24),tag:String(p.tag||'').slice(0,18)})):[])].map(p=>{
+        const def=Array.isArray(list)&&list.find(x=>x?.id==='default');
+        return p.id==='default'&&def?{id:'default',name:String(def.name||'Player 1').slice(0,24),tag:String(def.tag||'').slice(0,18)}:p;
+      });
+    }catch(e){return [{id:'default',name:'Player 1',tag:''}];}
+  }
+  let profiles=readProfiles();
+  let activeProfile='default';
+  try{const id=localStorage.getItem(ACTIVE_PROFILE);if(profiles.some(p=>p.id===id))activeProfile=id;}catch(e){}
+  const SAVE_KEY=slotSaveKey(activeProfile);
   const DEFAULT_KEYBINDS = {
     up: 'ArrowUp',
     down: 'ArrowDown',
@@ -13936,7 +14091,7 @@ window.NFS_CAR_PHOTOS = {};
     ghosts: {},
     medals: {},
     career: { races: 0, wins: 0, nearMisses: 0 },
-    best: {},
+    best: {}, runHistory: [],
     champ: { active: false, round: 0, points: {}, carId: 'mehran', color: 2, winner: null }
   });
   let save = defaultSave();
@@ -13956,6 +14111,7 @@ window.NFS_CAR_PHOTOS = {};
       save.champ = Object.assign(defaultSave().champ, parsed.champ || {});
       save.career = Object.assign(defaultSave().career, parsed.career || {});
       save.best = parsed.best || {};
+      save.runHistory=Array.isArray(parsed.runHistory)?parsed.runHistory.filter(validRun):[];
       save.upgrades = migrateUpgrades(parsed.upgrades,parsed.upgradeLevelVersion);
       save.upgradeLevelVersion=2;
       save.liveries=parsed.liveries && typeof parsed.liveries==='object' && !Array.isArray(parsed.liveries)?parsed.liveries:{};
@@ -13964,7 +14120,11 @@ window.NFS_CAR_PHOTOS = {};
       if (typeof save.cash !== 'number' || !isFinite(save.cash)) save.cash = 350000;
     }
   } catch (e) { /* private mode: play unsaved */ }
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  let saveWriteFailed=false;
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY,JSON.stringify(save));saveWriteFailed=false; }
+    catch(e){if(!saveWriteFailed){saveWriteFailed=true;try{toast('Save storage unavailable or full · export your save',3500);}catch(_) {}}}
+  }
 
   const bodyFinishes=['factory','gloss','satin','matte','metallic','pearl'];
   const rimFinishes=['factory','gloss','satin','matte','metallic','polished'];
@@ -14069,7 +14229,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   let touchSteer = 0;
 
-  const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'pause', 'results', 'champScreen'];
+  const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'recordsScreen', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
     currentScreen = id;
     closeSongPanel();
@@ -14100,6 +14260,7 @@ window.NFS_CAR_PHOTOS = {};
       });
     }
     if (id === 'options') syncOptionsUI();
+    if (id === 'recordsScreen') openRecords();
     if ($(id)) $(id).scrollTop = 0;
   }
   function showRaceUI() {
@@ -16366,6 +16527,158 @@ window.NFS_CAR_PHOTOS = {};
     race.msg2Timer = secs || 1.0;
   }
 
+  function validRun(x){
+    return !!x&&typeof x==='object'&&typeof x.track==='string'&&Object.hasOwn(recordModes,x.mode)
+      &&typeof x.car==='string'&&typeof x.driver==='string'&&Number.isFinite(x.when)&&Number.isFinite(x.total)
+      &&x.total>=0&&Number.isFinite(x.laps)&&x.laps>=1&&x.laps<=5
+      &&['Finished','Time up','Knocked out','Abandoned','Restarted'].includes(x.status)
+      &&(x.bestLap===null||Number.isFinite(x.bestLap)&&x.bestLap>0)
+      &&(x.position===null||Number.isFinite(x.position))&&Number.isFinite(x.completed)&&Number.isFinite(x.field);
+  }
+  function logRun(status) {
+    if(!race||race.historyLogged||race.loading||race.time<=0)return;
+    const p=race.player;
+    const total=Number(p.finishTime||race.time);
+    if(!Number.isFinite(total))return;
+    race.historyLogged=true;
+    const entry={when:Date.now(),track:race.stage.id,route:race.track.recordKey,mode:race.mode,car:p.car.id,
+      driver:String(p.name||driverTag()).slice(0,20),difficulty:race.difficulty,
+      total:Math.round(total*1000)/1000,bestLap:p.bestLap>0?Math.round(p.bestLap*1000)/1000:null,
+      laps:race.laps,completed:Math.max(0,Math.min(race.laps,p.lap||0)),
+      position:race.results?.playerPos??null,field:race.results?.rows?.length??(race.rivals.filter(r=>!r.ghost).length+1),status};
+    if(validRun(entry)){(save.runHistory ||= []).push(entry);persist();}
+  }
+  let recordPageIndex=0;
+  const recordPageSize=30;
+  function recordsTab(tab){
+    $('recordTabHistory').setAttribute('aria-pressed',String(tab==='history'));
+    $('recordTabProfiles').setAttribute('aria-pressed',String(tab==='profiles'));
+    document.querySelectorAll('[data-record-view]').forEach(el=>el.hidden=el.dataset.recordView!==tab);
+    document.querySelector('.record-body').scrollTop=0;
+  }
+  function openRecords(){
+    recordsTab('history');
+    const active=profiles.find(p=>p.id===activeProfile)||profiles[0];
+    $('recordActive').textContent='Active profile: '+active.name;
+    $('profileSelect').innerHTML=profiles.map((p,i)=>'<option value="'+i+'">'+escapeName(p.name)+'</option>').join('');
+    $('profileSelect').value=String(profiles.indexOf(active));
+    if($('recordTrack').options.length===1)for(const stage of STAGES){
+      const opt=document.createElement('option');opt.value=stage.id;opt.textContent=stage.city;$('recordTrack').appendChild(opt);
+    }
+    if($('recordMode').options.length===1)for(const [key,label] of Object.entries(recordModes)){
+      const opt=document.createElement('option');opt.value=key;opt.textContent=label;$('recordMode').appendChild(opt);
+    }
+    $('recordPBs').innerHTML=STAGES.map(stage=>{
+      const times=Object.entries(save.best||{}).filter(([key,v])=>(key===stage.id||key.startsWith(stage.id+'-'))&&v?.lap>0&&Number.isFinite(v.lap)).map(([,v])=>v.lap);
+      return '<div class="record-pb">'+escapeName(stage.city)+'<b>'+fmtTime(times.length?Math.min(...times):null)+'</b></div>';
+    }).join('');
+    recordPageIndex=0;renderRecords();
+  }
+  function renderRecords(){
+    let all=(save.runHistory||[]).filter(validRun);
+    if($('recordScope').value==='all'){
+      all=all.map(r=>({...r,profile:profiles.find(p=>p.id===activeProfile)?.name||'Current'}));
+      for(const p of profiles){
+        if(p.id===activeProfile)continue;
+        try{
+          const data=JSON.parse(localStorage.getItem(slotSaveKey(p.id))||'{}');
+          if(Array.isArray(data.runHistory))all.push(...data.runHistory.filter(validRun).map(r=>({...r,profile:p.name})));
+        }catch(e){}
+      }
+    }
+    const track=$('recordTrack').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
+    let rows=all.filter(r=>(!track||r.track===track)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
+    if(sort==='lap')rows=rows.filter(r=>r.bestLap!==null).sort((a,b)=>a.bestLap-b.bestLap||b.when-a.when);
+    else if(sort==='total')rows=rows.filter(r=>r.status==='Finished').sort((a,b)=>a.total-b.total||b.when-a.when);
+    else if(sort==='position')rows=rows.filter(r=>r.status==='Finished'&&r.field>1&&r.position!==null).sort((a,b)=>a.position-b.position||a.total-b.total||b.when-a.when);
+    else rows.sort((a,b)=>b.when-a.when);
+    const max=Math.max(0,Math.ceil(rows.length/recordPageSize)-1);
+    recordPageIndex=clamp(recordPageIndex,0,max);
+    $('recordSummary').textContent=rows.length+' matching · '+all.length+' saved runs. '+(sort==='recent'?'History begins with this update.':'Filter by circuit, mode and lap count for comparable results.');
+    $('recordRows').innerHTML=rows.slice(recordPageIndex*recordPageSize,(recordPageIndex+1)*recordPageSize).map((r,i)=>{
+      const stage=STAGES.find(s=>s.id===r.track), car=findCar(r.car), model=window.NFSModelCode?.(car)||shortName(car);
+      const d=new Date(r.when);
+      const pos=r.position===null||r.field<2?'—':r.position+'/'+r.field;
+      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
+       '<div class="record-detail"><b>'+escapeName(r.driver)+' · '+escapeName(model)+(r.profile?' · '+escapeName(r.profile):'')+'</b><small>'+escapeName(r.status)+' · '+escapeName(String(r.difficulty||'racer'))+' · '+pos+' · '+escapeName(isNaN(d.getTime())?'':d.toLocaleString())+'</small></div>'+
+       '<div class="record-time"><b>'+fmtTime(r.bestLap)+'</b><small>BEST LAP</small></div><div class="record-time"><b>'+fmtTime(r.total)+'</b><small>TOTAL</small></div></article>';
+    }).join('')||'<p class="record-note">No matching runs yet. Your first race will appear here automatically.</p>';
+    $('recordPage').textContent=rows.length?'Page '+(recordPageIndex+1)+' / '+(max+1):'No results';
+    $('recordPrev').disabled=recordPageIndex===0;$('recordNext').disabled=recordPageIndex>=max;
+  }
+  function profileMessage(msg){$('profileStatus').textContent=msg;}
+  function saveCurrentProfile(){
+    const p=profiles.find(p=>p.id===activeProfile);if(p)p.tag=driverTag();
+    localStorage.setItem(SAVE_KEY,JSON.stringify(save));
+    localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));
+  }
+  function activateProfile(id){
+    if(id===activeProfile)return;
+    const target=profiles.find(p=>p.id===id);if(!target)return;
+    try{
+      saveCurrentProfile();
+      if(target.tag)localStorage.setItem('gt97_mp_name',target.tag);
+      else localStorage.removeItem('gt97_mp_name');
+      localStorage.setItem(ACTIVE_PROFILE,id);window.location.reload();
+    }catch(e){profileMessage('Could not switch: '+e.message);}
+  }
+  function newProfile(name,data,tag){
+    name=String(name||'New player').trim().slice(0,24)||'New player';
+    let id;do{id='p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);}while(localStorage.getItem(slotSaveKey(id))!==null);
+    const entry={id,name,tag:String(tag||name).slice(0,18)};
+    saveCurrentProfile();
+    localStorage.setItem(slotSaveKey(id),JSON.stringify(data));
+    profiles.push(entry);
+    try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));}
+    catch(e){profiles.pop();localStorage.removeItem(slotSaveKey(id));throw e;}
+    activateProfile(id);
+  }
+  function exportProfile(){
+    try{
+      try{saveCurrentProfile();}catch(e){} // Allow an emergency file backup even if browser storage is full.
+      const p=profiles.find(p=>p.id===activeProfile);
+      const json=JSON.stringify({format:'gt97-save',version:1,profile:p.name,driver:driverTag(),save},null,2);
+      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;
+      a.download='GT97-'+p.name.replace(/[^a-z0-9_-]+/gi,'-')+'-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      profileMessage('Save exported. Keep this file somewhere safe.');
+    }catch(e){profileMessage('Export failed: '+e.message);}
+  }
+  function validateSaveFile(text){
+    const parsed=JSON.parse(text,(k,v)=>{if(['__proto__','constructor','prototype'].includes(k)||typeof v==='number'&&!Number.isFinite(v))throw Error('Invalid save data');return v;});
+    const data=parsed?.format==='gt97-save'&&parsed.version===1?parsed.save:parsed;
+    const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    if(!object(data)||!object(data.settings)||!Number.isFinite(data.cash)||!object(data.upgrades)||!CARS.some(c=>c.id===data.carId))throw Error('Not a compatible GT97 save');
+    for(const key of ['best','champ','career','keybinds','ghosts','medals','liveries'])if(data[key]!=null&&!object(data[key]))throw Error('Invalid '+key);
+    if(data.runHistory!=null&&(!Array.isArray(data.runHistory)||!data.runHistory.every(validRun)))throw Error('Invalid race history');
+    if(Object.values(data.best||{}).some(v=>!object(v)))throw Error('Invalid personal bests');
+    if(Object.values(data.ghosts||{}).some(v=>!object(v)||v.pts!=null&&(!Array.isArray(v.pts)||v.pts.some(pt=>!Array.isArray(pt)||pt.length<3||pt.some(n=>!Number.isFinite(n))))))throw Error('Invalid ghost laps');
+    if(Object.values(data.medals||{}).some(v=>!object(v)))throw Error('Invalid medals');
+    if(data.champ?.points&&!object(data.champ.points))throw Error('Invalid standings');
+    if(Object.values(data.champ?.points||{}).some(n=>!Number.isFinite(n)))throw Error('Invalid standings points');
+    const defaults=defaultSave(),clean=Object.fromEntries(Object.keys(defaults).map(k=>[k,data[k]===undefined?defaults[k]:data[k]]));
+    for(const [key,value] of Object.entries(defaults.settings)){
+      if(typeof clean.settings[key]!==typeof value)clean.settings[key]=value;
+    }
+    clean.cash=Math.max(0,clean.cash);
+    clean.color=Number.isFinite(clean.color)?Math.max(0,Math.floor(clean.color)):defaults.color;
+    clean.champ=Object.assign({},defaults.champ,clean.champ);
+    clean.career=Object.assign({},defaults.career,clean.career);
+    if(!Number.isFinite(clean.champ.round))clean.champ.round=0;
+    for(const key of Object.keys(defaults.career))if(!Number.isFinite(clean.career[key]))clean.career[key]=0;
+    return {name:String(parsed.profile||'Imported player').slice(0,24),tag:String(parsed.driver||'').slice(0,18),data:clean};
+  }
+  async function importProfile(file){
+    if(!file)return;
+    try{
+      if(file.size>12*1024*1024)throw Error('Save file exceeds 12 MB');
+      const {name,tag,data}=validateSaveFile(await file.text());
+      if(!window.confirm('Import this save as a new player profile and switch to it? Your current profile will be preserved.'))return;
+      newProfile(name,data,tag);
+    }catch(e){profileMessage('Import failed: '+e.message);}
+  }
+
   function finishRace() {
     const p = race.player;
     if (race.state === 'finished') return;
@@ -16410,6 +16723,7 @@ window.NFS_CAR_PHOTOS = {};
       st.last = race.time;
       save.best[race.track.recordKey] = st;
     }
+    logRun(p.eliminated?'Knocked out':race.finishReason==='TIME UP'?'Time up':'Finished');
     persist();
   }
 
@@ -17663,6 +17977,7 @@ window.NFS_CAR_PHOTOS = {};
 
   function restartRace() {
     if (!race || race.state === 'finished' || race.mode === 'multiplayer') return;
+    if(race.state==='racing')logRun('Restarted');
     const { mode } = race;
     const carIdx = CARS.findIndex(c => c.id === race.car.id);
     const stageIdx = STAGES.findIndex(s => s.id === race.stage.id);
@@ -17713,6 +18028,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function quitToMenu() {
+    if(race?.state==='racing')logRun('Abandoned');
     window.GTReplay?.release();
     window.GTLoading?.hide();
     if (race?.mode==='multiplayer' && race.loading) window.NFSMultiplayer?.leaveLobby();
@@ -17895,7 +18211,7 @@ window.NFS_CAR_PHOTOS = {};
       if (currentScreen === 'garage') { if (garageReturn === 'menu') showScreen('mainMenu'); else goStageSelect(gameMode); refreshMenu(); }
       else if (currentScreen === 'stageScreen') { if (gameMode === 'champ') showScreen('mainMenu'); else { goGarage(gameMode, 'menu'); } }
       else if (currentScreen === 'options') { if (optionsReturn === 'pause') showScreen('pause'); else showScreen('mainMenu'); }
-      else if (currentScreen === 'credits') showScreen('mainMenu');
+      else if (currentScreen === 'credits' || currentScreen === 'recordsScreen') showScreen('mainMenu');
       else if (currentScreen === 'results') { /* stay */ }
       else if (currentScreen === 'champScreen') { showScreen('mainMenu'); refreshMenu(); }
       return;
@@ -17931,6 +18247,7 @@ window.NFS_CAR_PHOTOS = {};
     if (mapped) keys[mapped] = false;
   });
   window.addEventListener('blur', () => { touchSteer = 0; for (const k in keys) keys[k] = false; });
+  window.addEventListener('pagehide', e=>{if(!e.persisted&&race?.state==='racing')logRun('Abandoned');});
 
   function cycleCamera() {
     const modes = ['chase', 'close', 'hood'];
@@ -18018,6 +18335,18 @@ window.NFS_CAR_PHOTOS = {};
     $('btnMulti')?.addEventListener('click', () => { sfx('click'); showScreen('multiplayerScreen'); syncMpUI(); });
     $('btnGarage').addEventListener('click', () => { sfx('click'); goGarage('browse', 'menu'); });
     $('btnOptions').addEventListener('click', () => { sfx('click'); optionsReturn = 'menu'; showScreen('options'); });
+    $('btnRecords')?.addEventListener('click', () => { sfx('click'); showScreen('recordsScreen'); });
+    $('recordsBack')?.addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
+    $('recordTabHistory')?.addEventListener('click',()=>recordsTab('history'));
+    $('recordTabProfiles')?.addEventListener('click',()=>recordsTab('profiles'));
+    for(const id of ['recordScope','recordTrack','recordMode','recordSort','recordLaps'])$(id)?.addEventListener('change',()=>{recordPageIndex=0;renderRecords();});
+    $('recordPrev')?.addEventListener('click',()=>{recordPageIndex--;renderRecords();});
+    $('recordNext')?.addEventListener('click',()=>{recordPageIndex++;renderRecords();});
+    $('profileSwitch')?.addEventListener('click',()=>activateProfile(profiles[+$('profileSelect').value]?.id));
+    $('profileCreate')?.addEventListener('click',()=>{const name=$('profileName').value.trim();if(!name){profileMessage('Enter a new player name first.');return;}try{newProfile(name,defaultSave(),name);}catch(e){profileMessage('Could not create profile: '+e.message);}});
+    $('profileExport')?.addEventListener('click',exportProfile);
+    $('profileImport')?.addEventListener('click',()=>$('profileFile').click());
+    $('profileFile')?.addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';importProfile(f);});
     $('btnCredits').addEventListener('click', () => { sfx('click'); showScreen('credits'); });
     $('creditsBack').addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
 
