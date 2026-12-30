@@ -15,7 +15,7 @@
   const ROAD_SEG_LEN = 2.4;
   const ROAD_HALF_W = 7.6;
   const LOOK_AHEAD = 145;
-  const LOOK_BEHIND = 10;
+  const LOOK_BEHIND = 25;
   const TOTAL_SEGS = LOOK_AHEAD + LOOK_BEHIND;
 
   // Deterministic 0..1 hash for world-anchored grass, grates, delineators & puddle rings
@@ -3247,6 +3247,12 @@
     data.sprungBody=body;
   }
 
+  function wheelRate(wheel,v){
+    const a=v.axles;
+    const side=(wheel.userData.contact||wheel.position).x<0?1:0;
+    return a?.tyres?.[(wheel.userData.front?0:2)+side]?.rate ??
+      (wheel.userData.front?a?.frontRate:a?.rearRate) ?? 1;
+  }
   function poseSuspension(root, v, grade) {
     const body=root.userData.sprungBody;
     const pitch=-(v.squat||0)*1.4, roll=-(v.lean||0)*.52;
@@ -3262,6 +3268,57 @@
     const h=root.userData.wheelR || .32;
     body.rotation.set(pitch,0,roll,'XYZ');
     body.position.set(h*Math.sin(roll),lift+h*(1-Math.cos(pitch)*Math.cos(roll)),-h*Math.sin(pitch)*Math.cos(roll));
+  }
+
+  // Draw into a small scissored portion of the back buffer before the
+  // main pass replaces it. Copy directly to the mirror without readPixels.
+  function drawMirror(race,now,grade,warming){
+    if(race.cameraShot || window.NFS_GAME?.save.settings.mirror===false)return;
+    const out=document.getElementById('rearView');
+    if(!out || out.dataset.fallback)return;
+    const r=S.renderer, T=window.THREE, low=PERF.tier==='low';
+    const interval=low?125:S.isMob?90:60;
+    if(!warming && now>=S.lastMirror && now-S.lastMirror<interval)return;
+    S.lastMirror=now;
+    const cam=S.mirrorCam||(S.mirrorCam=new T.PerspectiveCamera(25,420/88,.18,64));
+    const car=S.playerGroup, visible=car.visible;
+    const w=Math.min(r.domElement.width,low?210:S.isMob?315:420);
+    const h=Math.min(r.domElement.height,Math.round(w*88/420));
+    const scale=r.getPixelRatio(), y=r.domElement.height-h;
+    if(!w||!h)return;
+    const background=S.scene.background;
+    const shadow=r.shadowMap.autoUpdate;
+    const prev=r.getViewport(S.mirrorViewport||=new T.Vector4());
+    const clip=r.getScissor(S.mirrorClip||=new T.Vector4());
+    const test=r.getScissorTest(),fog=S.scene.fog, density=fog?.density;
+    const x=car.position.x,z=car.position.z,eye=car.position.y+1.38;
+    cam.position.set(x,eye,z);
+    cam.lookAt(x+Math.sin(car.rotation.y)*-5,eye-5*Math.tan(grade)-.42,z-5);
+    try {
+      car.visible=false;
+      r.shadowMap.autoUpdate=false;
+      if(fog?.isFogExp2){fog.density=Math.max(density,.032);S.scene.background=fog.color;}
+      r.setViewport(0,0,w/scale,h/scale);
+      r.setScissor(0,0,w/scale,h/scale);
+      r.setScissorTest(true);
+      r.render(S.scene,cam);
+      const c=out.getContext('2d');
+      c.save();
+      c.setTransform(-1,0,0,1,out.width,0);
+      c.drawImage(r.domElement,0,y,w,h,0,0,out.width,out.height);
+      c.restore();
+    } catch(e) {
+      out.dataset.fallback='1';
+      console.warn('Rear camera unavailable',e);
+    } finally {
+      r.setScissorTest(test);
+      r.setScissor(clip);
+      r.setViewport(prev);
+      r.shadowMap.autoUpdate=shadow;
+      if(fog?.isFogExp2)fog.density=density;
+      S.scene.background=background;
+      car.visible=visible;
+    }
   }
 
   function render(race, camMode, braking, now, segLen, dt, paused, warmField = false) {
@@ -3360,8 +3417,8 @@
     const roll = ((p.speed || 0) / 3.6) * stepDt / Math.max(0.15, wr);
     if (S.playerGroup.userData.wheels) {
       for (const wg of S.playerGroup.userData.wheels) {
-        wg.rotation.x += roll * ((wg.userData.front ? p.axles?.frontRate : p.axles?.rearRate) ?? 1);
-        if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * (.38 - .19 * Math.min(1,p.speed/140));
+        wg.rotation.x += roll * wheelRate(wg,p);
+        if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * (.38 - .19 * Math.min(1,p.speed/140))*(p.axles?.response||1);
       }
     }
 
@@ -3561,7 +3618,7 @@
       S.visibleProps.length = 0;
 
       const aheadLim = warming ? LOOK_AHEAD - 1 : Math.min(LOOK_AHEAD, PERF.tier==='low' ? 64 : PERF.tier==='med' ? 89 : 115);
-      const behindStart = camMode === 'hood' ? 0 : -4;
+      const behindStart = window.NFS_GAME?.save.settings.mirror===false ? -4 : -LOOK_BEHIND;
       for (let k = behindStart; k <= aheadLim; k++) {
         const ws = ((baseIdx + k) % track.N + track.N) % track.N;
         const pi = k + LOOK_BEHIND;
@@ -3892,7 +3949,7 @@
       if (entry.mesh.userData.wheels) {
         for (const wg of entry.mesh.userData.wheels) {
           wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / (entry.mesh.userData.wheelR || .33) *
-            ((wg.userData.front ? r.axles?.frontRate : r.axles?.rearRate) ?? 1);
+            wheelRate(wg,r);
           if (wg.userData.front) wg.rotation.y = -(r.bodyYaw || 0) * .5;
         }
       }
@@ -4341,15 +4398,27 @@
     // Floating golden dust motes (Peshawar, Quetta, Karachi sunset / dynamic fx.dust)
     if (S.dustPoints && S.activeBiome) {
       const dustLvl = Math.max(fx && fx.dust ? fx.dust : 0, (S.activeBiome.dust ? (1 - (S.todState.nightFactor || 0)) * 0.75 : 0));
-      S.dustPoints.visible = dustLvl > 0.10 && !rainOn;
+      const coastal=race.stage.id==='karachi';
+      const arid=race.stage.id==='quetta'||race.stage.id==='peshawar';
+      S.dustPoints.visible = (coastal || arid || dustLvl > 0.10) && !rainOn;
       if (S.dustPoints.visible) {
-        S.dustPoints.material.opacity = Math.min(0.58, dustLvl * 0.52);
+        const motes=S.dustPoints.material;
+        motes.opacity=coastal?.22:Math.max(arid?.24:0,Math.min(.5,dustLvl*.48));
+        motes.color.setHex(coastal?0xb7dded:S.activeBiome.dustCol);
+        motes.size=coastal?.105:arid?.18:.14;
         const da = S.dustPoints.geometry.attributes.position.array;
         const ds = S.dustSeeds;
         const tSec = (now || 0) * 0.001;
         for (let i = 0; i < da.length; i += 3) {
           da[i] = ds[i] + Math.sin(tSec * 0.55 + i) * 2.2;
           da[i + 1] = ds[i + 1] + Math.cos(tSec * 0.38 + i * 0.7) * 0.9;
+          if(coastal){
+            da[i]=Math.abs(ds[i])*.50+6+Math.sin(tSec*1.5+i)*1.8;
+            da[i+1]=.4+ds[i+1]*.23+Math.sin(tSec*2+i)*.38;
+          }else if(arid){
+            da[i]+=gustX*.17+Math.sin(i+tSec*.87)*2;
+            da[i+1]=.16+Math.abs(da[i+1])*.32;
+          }
           da[i + 2] = ((ds[i + 2] - ((S.totalZ * 0.55) % 68)) + 68) % 68 + 2;
         }
         S.dustPoints.geometry.attributes.position.needsUpdate = true;
@@ -4491,6 +4560,7 @@
     }
 
     S.canvas.style.display = 'block';
+    drawMirror(race,now,grade,warming);
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
     window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);

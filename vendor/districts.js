@@ -980,6 +980,21 @@
 
     function batch(key, geometry, count, material = trimMat) {
       if (key==='pine' || key==='leaf' || key==='spray' || key==='tuft') {
+        // Bake shadowed leaf bases and bleached edges into the shared mesh.
+        // No new draw or texture. Keep any existing artist colours.
+        const pos=geometry.attributes.position;
+        geometry.computeBoundingBox();
+        const bounds=geometry.boundingBox;
+        const tint=geometry.attributes.color || new T.BufferAttribute(new Float32Array(pos.count*3).fill(1),3);
+        for(let j=0;j<pos.count;j++){
+          const h=(pos.getY(j)-bounds.min.y)/Math.max(.001,bounds.max.y-bounds.min.y);
+          const patch=.5+.5*Math.sin(pos.getX(j)*8.7+pos.getZ(j)*12.4+3*h);
+          const light=.63+.44*h+.11*patch;
+          tint.setXYZ(j,tint.getX(j)*light*(.95+.26*patch),
+            tint.getY(j)*light,tint.getZ(j)*light*(1-.32*patch));
+        }
+        geometry.setAttribute('color',tint);
+        material.vertexColors=true;
         window.GTLighting?.foliage(material);
         // Use subpixel sample coverage where MSAA is available.
         if(material.alphaTest && +T.REVISION>=187) material.alphaToCoverage=true;
@@ -1210,7 +1225,8 @@
         sphere.radius=m.userData.extent*Math.max(Math.abs(w),Math.abs(h),Math.abs(d))+.45;
         // Preserve silhouettes that can cast into the near-field shadow map.
         if (!(shadows && m.castShadow && dummy.position.lengthSq()<52*52) &&
-            !view.intersectsSphere(sphere)) return;
+            !view.intersectsSphere(sphere) &&
+            !(dummy.position.z<0 && dummy.position.z>-60 && Math.abs(dummy.position.x)<26)) return;
       }
       dummy.scale.set(w, h, d);
       dummy.rotation.set(pitch, yaw + heading, roll, 'YXZ');
@@ -2663,7 +2679,7 @@
         Math.hypot(length, rise) + overlap, color, Math.atan2(dx, dz), 0, pitch);
     }
     const segments = race.track.segments;
-    for (let k = -6; k < limit && k + behind + 1 < xs.length; k++) {
+    for (let k = -Math.min(behind,24); k < limit && k + behind + 1 < xs.length; k++) {
       const i = k + behind;
       const n = (base + k + N) % N;
       const f = n / N;
@@ -2865,7 +2881,8 @@
           const spreading=avenue && seed%5!==0;
           const x=at(spreading?9.84+(seed%5)*.16:9.19+(seed%11)*.069);
           const h=(spreading?6.23:hill?5.12:4.13)+(seed%29)*(hill?.167:.118);
-          put('shade',x,y+.155,z,4.42,1,5.58,0xffffff,0,0,grade);
+          put('shade',x+sway*h*.52,y+.155,z,Math.min(5.4,h*.8),1,
+            Math.min(7,h*(.78+night*.18)),0xffffff,0,0,grade);
           if(!far) put('shade',x,y+(rural?.167:.192),z,1.47,1,1.95,0xffffff,0,0,grade);
           if (!rural) {
             box(x,y+.155,z,.95,.045,1.6,0x594937);

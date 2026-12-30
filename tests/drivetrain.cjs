@@ -31,6 +31,26 @@ for (const layout of ['FWD','RWD','4WD','AWD']) {
   assert.ok(measure(layout,1,0,0,true).rearRate<.1);
   assert.equal(measure(layout,.82,0,0,false,5).accel,5);
 }
+// Hard right, countersteer and lift on two surfaces. Steering should
+// unload the right contact and the transient slide should settle.
+for(const layout of ['FWD','RWD','AWD','4WD']){
+  function corner(mu){
+    const v={speed:115,steer:1,car:{dims:[4.2,1.7,1.5],weight:1200,specs:{drive:layout}}};
+    for(let i=0;i<60;i++)drive(v,20,mu,.64,0,false,1/60);
+    const a=v.axles;
+    assert.ok(a.tyres[0].load>a.tyres[1].load);
+    assert.ok(a.tyres[0].rate!==a.tyres[1].rate);
+    assert.ok(Math.abs(a.tyres.reduce((n,w)=>n+w.load,0)-1)<1e-6);
+    const slip=a.scrub;
+    for(let i=0;i<90;i++){
+      v.steer=i<15?-.5:0;
+      drive(v,0,mu,.1,.5,false,1/60);
+    }
+    assert.ok(Math.abs(a.slide)<.01 && a.brake>0);
+    return slip;
+  }
+  assert.ok(corner(.68)>=corner(1));
+}
 const {context,step,runUntilRacing}=require('./race-harness.cjs')({mapped:true});
 const game=context.NFS_GAME;
 let now=0;

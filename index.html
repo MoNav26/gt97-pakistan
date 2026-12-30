@@ -6646,6 +6646,19 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 </style>
 </head>
 <body>
+<style>
+#ostKey,#ostMenu,#ostPanel button{cursor:pointer;color:#ffd186;background:#101b2eef;border:1px solid #746342;border-radius:8px;font:bold 18px system-ui;min-width:42px;height:42px;pointer-events:auto;touch-action:manipulation}
+#ostKey{position:absolute;top:55px;right:6px;z-index:9}
+body.touch-device #ostKey{top:0;right:104px}
+@media(max-width:680px){body.touch-device #ostKey{top:54px;right:0}}
+#ostPanel{position:fixed;z-index:10000;top:calc(52px + env(safe-area-inset-top));right:12px;background:#091321f7;color:#fff;border:1px solid #637588;border-radius:12px;padding:10px;width:min(264px,88vw);font:13px system-ui}
+#ostPanel div{display:flex;justify-content:space-between;margin:8px 0}
+#ostMenu{position:absolute;top:8px;right:8px;z-index:10}
+#ostPanel small{color:#a4c1cf}
+</style>
+<aside id="ostPanel" hidden aria-label="Grand Trunk ’97 OST"><strong id="ostTitle"></strong>
+<div><button type="button" data-song="prev" aria-label="Previous track">⏮</button><button type="button" data-song="toggle" aria-label="Play or pause music">Ⅱ</button><button type="button" data-song="next" aria-label="Next track">⏭</button><button type="button" data-song="close" aria-label="Close music">×</button></div>
+<small>[ Previous · &#92; Play or pause · ] Next</small></aside>
 
   <!-- ============================================================ -->
   <!-- PROCEDURAL WORLD LAYERS (engine paints #bgCanvas behind them) -->
@@ -6820,6 +6833,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
     <!-- MAIN MENU                                                  -->
     <!-- ========================================================== -->
     <section id="mainMenu" class="screen menu" aria-label="Main menu">
+      <button type="button" id="ostMenu" aria-label="Music controls">♫</button>
       <div class="screen-shell menu-shell">
         <header class="menu-top">
           <div class="brand-mini" aria-label="Grand Trunk '97 GT Pakistan">
@@ -7363,6 +7377,10 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
                 </button>
               </div>
               <div class="toggle-row">
+                <span>Live rear mirror</span>
+                <button id="optMirror" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="mirror"><span class="toggle-knob"></span></button>
+              </div>
+              <div class="toggle-row">
                 <span>Music</span>
                 <button id="optMusic" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="music">
                   <span class="toggle-knob"></span>
@@ -7656,6 +7674,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
         <span class="hud-small">Pause</span>
       </div>
     </div>
+    <button type="button" id="ostKey" aria-label="Music controls" title="Music controls">♫</button>
     <button id="hudPause" class="hud-pause" type="button" aria-label="Pause race">II</button>
     <button id="hudCam" class="hud-cam" type="button" aria-label="Change camera">CAM</button>
 
@@ -10759,16 +10778,44 @@ window.NFS_TIPS = [
     peshawar:  ['05 The Brass Bazaar Pursuit',168],
     quetta:    ['06 Quetta Pass Pursuit',160],
     murree:    ['07 Murree Mountain Run',160],
-    recap:     ['08 Sunset on the Trunk Road',108]
+    recap:     ['08 Sunset on the Trunk Road',108],
+    horizon:['09 Chasing the Horizon',120], suite:['10 Lahore Night Pursuit',120],
+    salt:['11 Salt Spray Chase',120], dusk:['12 Dusk on Margalla · Original',120],
+    meridian:['13 The Grand Meridian',120], ridge:['14 Crest of the Ridge',120],
+    market:['15 Tearing Through the Marketplace',155], rubab:['16 Rubab at Redline',165]
   };
-  let deck, deckGain, deckPaused=false;
+  let deck, deckGain, deckPaused=false, held=false, station, history=[], cursor=0;
+  const queues={menu:['horizon','suite'],karachi:['salt'],islamabad:['dusk','meridian'],
+    murree:['ridge'],peshawar:['market','rubab']};
+  function tune(id){
+    if(station!==id){
+      station=id; cursor=0; history=[id,...(queues[id]||[])];
+    }
+    startRadio(history[cursor],.35);
+  }
+  function transport(action){
+    if(!settings.music || !radio?.recording)return;
+    if(action==='toggle'){
+      held=!held;
+      if(held)deck.pause();else radio.unpause();
+      return;
+    }
+    if(action==='prev' && cursor===0){deck.currentTime=0;return;}
+    cursor+=action==='prev'?-1:1;
+    if(cursor===history.length){
+      const pool=Object.keys(OST).filter(k=>k!==radio.id && k!=='recap' && k!=='menu');
+      history.push(pool[Math.floor(Math.random()*pool.length)]);
+    }
+    startRadio(history[cursor],.24);
+  }
   // Reuse one gesture-unlocked media element. Stream compressed cuts instead
   // of retaining three-minute stereo PCM buffers during map loading.
   function playCut(id) {
     if (!deck) {
       deck = new Audio();
       deck.preload='none';
-      deck.loop=true;
+      deck.loop=false;
+      deck.onended=()=>transport('next');
       deckGain=ctx.createGain();
       ctx.createMediaElementSource(deck).connect(deckGain);
       deckGain.connect(master);
@@ -10783,7 +10830,7 @@ window.NFS_TIPS = [
       pause(){deckPaused=true;deck.pause();},
       unpause(){
         deckPaused=false;
-        if(document.hidden || radio!==cut)return;
+        if(held || document.hidden || radio!==cut)return;
         deck.play().catch(e=>{
           if(radio!==cut || deckPaused || document.hidden || e.name==='AbortError')return;
           if(e.name==='NotAllowedError'){
@@ -10875,9 +10922,10 @@ window.NFS_TIPS = [
     positionUp: safe(positionUp),
 
     playRadio: safe(function (stageId) {
-      startRadio(stageId, 0.7);
+      tune(stageId);
     }),
 
+    transport: safe(transport),
     stopRadio: safe(function () {
       radioWanted = null;
       stopRadioInternal(0.5);
@@ -10907,7 +10955,7 @@ window.NFS_TIPS = [
       var tr = radio.track || {};
       return {
         active: true,
-        recording: !!radio.recording,
+        recording: !!radio.recording, paused:held,
         seconds: radio.recording ? deck.currentTime : undefined,
         track: tr.name || radioWanted || 'unknown',
         bpm: tr.bpm || 0,
@@ -13551,7 +13599,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
-<script src="./vendor/districts.js?v=78"></script>
+<script src="./vendor/districts.js?v=79"></script>
 <script src="./vendor/people-models.js?v=77"></script>
 <script src="./vendor/street-life.js?v=77"></script>
 <script src="./vendor/env-models.js?v=78"></script>
@@ -13566,7 +13614,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=78"></script>
+<script src="./vendor/three-race.js?v=79"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -13604,7 +13652,7 @@ window.NFS_CAR_PHOTOS = {};
   // Prefer CPU raster for the three small, low-frequency instruments. This
   // keeps their first path and gradient draws off the race's GPU queue.
   if (TOUCH_DEVICE) {
-    for (const id of ['hudGauge', 'minimap', 'rearView']) {
+    for (const id of ['hudGauge', 'minimap']) {
       document.getElementById(id).getContext('2d', {willReadFrequently:true});
     }
   }
@@ -13682,7 +13730,7 @@ window.NFS_CAR_PHOTOS = {};
   ];
   const defaultSave = () => ({
     settings: {
-      difficulty: 'racer', laps: 2, traffic: true, music: true, sfx: true,
+      difficulty: 'racer', laps: 2, traffic: true, mirror: true, music: true, sfx: true,
       volume: 0.8, musicVol: 0.8, sfxVol: 0.9, ambVol: 0.75,
       camera: 'chase', quality: 'auto', scheme: 'wheel', assist: true,
       invertSteer: false, sensitivity: 1.0, reducedMotion: false, colorblind: false
@@ -13802,6 +13850,7 @@ window.NFS_CAR_PHOTOS = {};
   const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
     currentScreen = id;
+    $('ostPanel').hidden=true;
     if(id==='mainMenu' && audioReady) {
       window.NFSAudio.resume();
       if(save.settings.music)window.NFSAudio.playRadio('menu');
@@ -13833,6 +13882,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   function showRaceUI() {
     currentScreen = 'race';
+    $('ostPanel').hidden=true;
     for (const s of screenIds) { const el = $(s); if (el) el.classList.remove('show'); }
     hud.classList.add('show');
     touch.classList.add('show');
@@ -14159,6 +14209,44 @@ window.NFS_CAR_PHOTOS = {};
     const rUse = hand ? 0 : Math.min(1,r/Math.max(.01,rMax));
     a.yaw = lateral * (.055*(rUse*rUse-fUse*fUse) + .16*(a.rearSlip-a.frontSlip));
     a.turn = clamp(1+a.yaw, .82, 1.16);
+    // Four contact patches in order front left/right, rear left/right.
+    // Geometry ratios are estimates based on the roster's envelope.
+    const [length,width,height]=v.car.dims || [4,1.65,1.4];
+    const mass=clamp((v.car.weight||1100)/1100,.55,2.2);
+    const base=clamp(length*.61,1.85,3.35);
+    const response=clamp(2.5/base/Math.pow(mass,.17),.78,1.24);
+    const steer=v.steer ?? Math.sign(v.bodyYaw||0)*corner;
+    const transfer=clamp(steer*lateral*height*.27/width,-.30,.30);
+    const tyres=a.tyres||(a.tyres=Array.from({length:4},()=>({rate:1,slip:0})));
+    let frontWash=0,rearWash=0,loss=0,braking=0;
+    for(let i=0;i<4;i++){
+      const t=tyres[i],side=i%2?1:-1,lead=i<2;
+      const share=lead?front:1-front;
+      t.load=share*(.5-side*transfer);
+      const edge=Math.abs((v.x||0)+side*width*.057);
+      const shoulder=edge>1 && !v.offroad ? .67:1;
+      const cap=36.5*grip*t.load*shoulder*clamp(1.06-.22*t.load,.91,1.04);
+      const thrust=(lead?f:r)*.5;
+      const stop=brake*30*(lead?.32:.18);
+      const use=(thrust-stop)/Math.max(.1,cap);
+      const sweep=lateral*(lead?1.05:1)*(1+.12*(mass-1))/shoulder;
+      const reserve=hand&&!lead?.04:Math.sqrt(Math.max(0,1-Math.min(.99,use*use)));
+      t.lateral=Math.max(0,sweep-reserve);
+      t.longitudinal=hand&&!lead?-.92:clamp(use,-1,1)*Math.max(0,1-reserve/Math.max(.01,sweep),1-1/Math.max(.01,Math.abs(use)));
+      t.slip=damp(t.slip,Math.min(1,Math.hypot(t.longitudinal,t.lateral)),12,dt);
+      t.rate=damp(t.rate,Math.max(.06,(lead?a.frontRate:a.rearRate)+t.longitudinal*.35-side*steer*width*.043),18,dt);
+      loss+=Math.max(0,thrust-cap)*.5;
+      braking+=Math.min(stop,cap);
+      if(lead)frontWash+=t.lateral*.5;else rearWash+=t.lateral*.5;
+    }
+    // Preserve the calibrated axle limits, subtract asymmetric wheelspin only.
+    a.accel=Math.max(0,a.accel-loss*Math.abs(transfer));
+    a.brake=brake>0?clamp(braking/(30*brake*Math.min(1,grip)),.68,1):1;
+    a.response=response;
+    const target=steer*clamp(rearWash-frontWash*.48,-.3,.82)*response;
+    a.slide=damp(a.slide||0,target,steer*(a.slide||0)<0?11:hand?5:3.8,dt);
+    a.wash=clamp(frontWash,0,.85);
+    a.scrub=Math.min(1,Math.max(frontWash,rearWash)*v.speed/70);
     return a;
   }
 
@@ -15147,10 +15235,10 @@ window.NFS_CAR_PHOTOS = {};
     const axles = driveForces(p, demand, surfaceGrip,
       Math.abs(p.steer)*.67 + Math.abs(seg.curve)*.09, brake, hand, dt);
     p.speed += axles.accel * dt;
-    p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip);
+    p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip, axles.scrub);
     if (brake > 0.02) {
       const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,.75);
-      const b = 3.6*brakeLimit(eff,brakeGrip)*brake*Math.sqrt(1-cornerLoad*cornerLoad)*dt;
+      const b = 3.6*brakeLimit(eff,brakeGrip)*axles.brake*brake*Math.sqrt(1-cornerLoad*cornerLoad)*dt;
       p.speed = Math.max(0, p.speed - b);
     }
     p.speed = Math.max(0, p.speed + (p.speed > 0 || throttle > .02 ? hillForce * dt : 0));
@@ -15179,7 +15267,9 @@ window.NFS_CAR_PHOTOS = {};
     const slide=hand ? .48 : brake > .15 ? .64 : 1;
     const steerRate=(.76+1.05*speedPct)*grip*weightTransfer*axles.turn*steerSpeedFac*
       (hand ? 1.35*driftSlip : 1)*(1-load*.18*slide);
-    p.x+=p.steer*steerRate*dt;
+    const help=save.settings.assist?.60:1;
+    p.x+=(p.steer*steerRate*(.55+.45*axles.response)*(1-.34*axles.wash*help)
+      +axles.slide*.50*help*steerSpeedFac)*dt;
     const push=(race.difficulty==='rookie' ? .80:1)*(1+.58*load*slide);
     const cent=seg.curve*.132*Math.pow(clamp(p.speed/110,0,2.5),1.52)*push/Math.max(.83,surfaceGrip);
     p.x-=cent*dt;
@@ -15217,7 +15307,7 @@ window.NFS_CAR_PHOTOS = {};
     p.drift = damp(p.drift, hand && p.speed > 48 ? p.steer * driftSlip : 0, 5.2, dt);
     const moving = clamp(p.speed/55,0,1);
     ride(p,prevSpeed,(p.steer*.83 + clamp(seg.curve*.125,-.56,.56))*moving,dt);
-    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.42)*moving,-.55,.55),8,dt);
+    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.42+axles.slide*.41)*moving,-.55,.55),8,dt);
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
@@ -15536,7 +15626,7 @@ window.NFS_CAR_PHOTOS = {};
       r.braking = target < r.speed - 4;
       const axles = driveForces(r, demand, surface, Math.min(.67,Math.abs(desired-r.x)*32) +
         Math.abs(look.curve)*.09, r.braking ? 1 : 0, false, dt);
-      const rAccel = target > r.speed ? axles.accel : r.decel;
+      const rAccel = target > r.speed ? axles.accel : r.decel*axles.brake;
       r.x += clamp(desired-r.x,-laneRate*dt*axles.turn,laneRate*dt*axles.turn);
       const latVel = (r.x-prevRx)/Math.max(.004,dt);
       const prevSpeed = r.speed;
@@ -16681,7 +16771,10 @@ window.NFS_CAR_PHOTOS = {};
     $('hudGear').textContent = p.speed < 2 ? 'N' : String(calcGear(p));
     if (p.bestLap != null) $('hudBest').textContent = fmtTime(save.best[race.track.recordKey]?.lap ?? p.bestLap);
 
-    window.GTRearView?.draw($('rearView'),race,SEG_LEN,window.NFSThreeRace?.getPerf?.()?.tier);
+    const mirror=$('rearView');
+    mirror.style.display=save.settings.mirror===false?'none':'';
+    if(save.settings.mirror!==false && (!window.NFSThreeRace?.render || mirror.dataset?.fallback))
+      window.GTRearView?.draw(mirror,race,SEG_LEN,window.NFSThreeRace?.getPerf?.()?.tier);
 
     // Nitro HUD bar
     const nPct = Math.round(clamp((p.nitro / Math.max(1, p.nitroMax)) * 100, 0, 100));
@@ -16948,7 +17041,7 @@ window.NFS_CAR_PHOTOS = {};
     document.querySelectorAll('[data-opt="quality"]').forEach(b => b.classList.toggle('on', b.dataset.value === (s.quality || 'auto')));
     document.querySelectorAll('[data-opt="scheme"]').forEach(b => b.classList.toggle('on', b.dataset.value === (s.scheme || 'wheel')));
     for (const [id, key] of [
-      ['optTraffic', 'traffic'], ['optMusic', 'music'], ['optSfx', 'sfx'],
+      ['optTraffic', 'traffic'], ['optMirror','mirror'], ['optMusic', 'music'], ['optSfx', 'sfx'],
       ['optReducedMotion', 'reducedMotion'], ['optColorblind', 'colorblind'], ['optAssist', 'assist'], ['optInvertSteer', 'invertSteer']
     ]) {
       const el = $(id); if (!el) continue;
@@ -17010,7 +17103,7 @@ window.NFS_CAR_PHOTOS = {};
       });
     });
     for (const [id, key] of [
-      ['optTraffic', 'traffic'], ['optMusic', 'music'], ['optSfx', 'sfx'],
+      ['optTraffic', 'traffic'], ['optMirror','mirror'], ['optMusic', 'music'], ['optSfx', 'sfx'],
       ['optReducedMotion', 'reducedMotion'], ['optColorblind', 'colorblind'], ['optAssist', 'assist'], ['optInvertSteer', 'invertSteer']
     ]) {
       const el = $(id); if (!el) continue;
@@ -17536,6 +17629,29 @@ window.NFS_CAR_PHOTOS = {};
     fadeTo(() => { showScreen('mainMenu'); refreshMenu(); });
   }
   function bindButtons() {
+    const panel=$('ostPanel');
+    const menuSong=$('ostMenu');
+    function refreshSong(){
+      if(panel.hidden)return;
+      const state=window.NFSAudio.getTrackerState();
+      $('ostTitle').textContent=save.settings.music ? state.track || 'Grand Trunk ’97 OST' : 'Music off · enable in Options';
+      panel.querySelector('[data-song=toggle]').textContent=state.paused?'▶':'Ⅱ';
+    }
+    function toggleSongs(){panel.hidden=!panel.hidden;refreshSong();}
+    menuSong.onclick=$('ostKey').onclick=toggleSongs;
+    panel.onclick=e=>{
+      const action=e.target.dataset.song;
+      if(!action)return;
+      if(action==='close')panel.hidden=true;
+      else {window.NFSAudio.transport(action);refreshSong();}
+    };
+    window.addEventListener('keydown',e=>{
+      if(!['mainMenu','garage','race','results'].includes(currentScreen)||e.repeat||e.altKey||e.ctrlKey||e.metaKey||
+        e.target.closest?.('input,textarea,select,[contenteditable]')||keyName(e))return;
+      const action={BracketLeft:'prev',BracketRight:'next',Backslash:'toggle'}[e.code];
+      if(action){e.preventDefault();window.NFSAudio.transport(action);refreshSong();}
+    });
+    window.setInterval?.(refreshSong,1500);
     $('splashStart').addEventListener('click', startFromSplash);
     $('btnQuick').addEventListener('click', () => { sfx('click'); goGarage('quick', 'menu'); });
     $('btnChamp').addEventListener('click', () => {

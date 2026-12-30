@@ -1,6 +1,6 @@
 # Grand Trunk ’97 OST · GT Pakistan
 
-Local v78.1 uses the supplied instrumental recordings. Each game cut is stereo AAC at 112 kb/s in assets/ost. Only the selected track streams. The first start gesture unlocks playback. The music slider and master volume apply independently of engine and ambient effects. The recap loops until you leave results.
+Local v79 uses the supplied instrumental recordings. Each game cut is stereo AAC at 112 kb/s in assets/ost. Only the selected track streams. The first start gesture unlocks playback. The music slider and master volume apply independently of engine and ambient effects. The recap starts on results. Use ♫ in the menu or HUD, or press [ for previous, ] for next and backslash to play or pause. Rebound driving controls take priority.
 
 | Placement | Track | Kit BPM | Source MP3 stem |
 | --- | --- | ---: | --- |
@@ -13,7 +13,15 @@ Local v78.1 uses the supplied instrumental recordings. Each game cut is stereo A
 | Murree | 07 Murree Mountain Run | 160 | Murree_Mountain_Run |
 | Results | 08 Sunset on the Trunk Road | 108 | Sunset_on_the_Trunk_Road |
 
-BPM entries follow the release kit. Audio plays at its recorded speed. The Islamabad assignment is inferred. Dusk_on_Margalla has the 120 BPM pulse of archive track 12. Margalla_Pursuit measures nearer 136 BPM. The Lahore and Peshawar pulses also measure nearer 152 and 160 BPM respectively. No archive tracks are included.
+BPM entries follow the release kit. Audio plays at its recorded speed. The Islamabad assignment is inferred. Dusk_on_Margalla has the 120 BPM pulse of archive track 12. Margalla_Pursuit measures nearer 136 BPM. The Lahore and Peshawar pulses also measure nearer 152 and 160 BPM respectively. After the local queue ends, the player picks a random instrumental without immediately repeating the current song. No vocal file was available.
+
+| Queue | Supplied alternates in order |
+| --- | --- |
+| Menu | 09 Chasing the Horizon, 10 Lahore Night Pursuit |
+| Karachi | 11 Salt Spray Chase |
+| Islamabad | 12 Dusk on Margalla (original), 13 The Grand Meridian |
+| Murree | 14 Crest of the Ridge |
+| Peshawar | 15 Tearing Through the Marketplace, 16 Rubab at Redline |
 
 ## Offline fallback
 
