@@ -21,9 +21,29 @@ function setActiveButton(){
  for(const b of document.querySelectorAll('[data-driver-tab]'))b.setAttribute('aria-pressed',String(b.dataset.driverTab===tab));
  for(const [id,flag] of [['driverFull',mode==='full'],['driverFace',mode==='portrait'],['driverRotate',auto]])$(id).setAttribute('aria-pressed',String(flag));
 }
+function lockState(){
+ const D=root.GTDrivers,count=profile.locks.length,max=D.lockKeys.length;
+ $('driverLockCount').textContent=count===max?'All '+max+' locked':count+' / '+max+' locked';
+ $('driverLockToggle').textContent=count===max?'Unlock all':'Lock all';
+ $('driverRandom').setAttribute('aria-disabled',String(count===max));
+}
+function lockButton(key,label){
+ const b=document.createElement('button');b.type='button';b.className='driver-lock';b.id='driverLock_'+key;
+ const set=()=>{
+  const locked=profile.locks.includes(key);
+  b.setAttribute('aria-pressed',String(locked));b.setAttribute('aria-label',(locked?'Unlock ':'Lock ')+label+' for randomizer');
+  b.title=locked?'Locked: keep this setting when randomizing':'Unlocked: randomize this setting';
+  b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="'+(locked?'M9 10V7a3 3 0 016 0v3':'M9 10V7a3 3 0 016 0')+'"/><circle cx="12" cy="15" r="1"/></svg>';
+ };
+ b.onclick=()=>{
+  const locks=new Set(profile.locks);locks.has(key)?locks.delete(key):locks.add(key);
+  profile=root.GTDrivers.normalize({...profile,locks:[...locks]});onChange?.(profile);set();lockState();
+ };
+ set();return b;
+}
 function field(key){
- const D=root.GTDrivers,[label,opts]=defs[key],wrapper=document.createElement('label'),name=document.createElement('span');
- wrapper.className='driver-control';name.textContent=label;wrapper.append(name);
+ const D=root.GTDrivers,[label,opts]=defs[key],wrapper=document.createElement('div'),name=document.createElement('label');
+ wrapper.className='driver-control';name.textContent=label;name.htmlFor='driverField_'+key;wrapper.append(name,lockButton(key,label));
  let input;
  if(opts){
   input=document.createElement('select');
@@ -53,7 +73,7 @@ function fields(){
   }
   el.prepend(swatch);
  }
- setActiveButton();
+ setActiveButton();lockState();
 }
 let canvasWired=false;
 function prepare(){
@@ -109,9 +129,8 @@ function draw(now){
  renderer.render(scene,camera);
 }
 function randomize(){
- const skins=['#dab08e','#c89367','#b9815e','#a66e49','#865538','#704531'],hair=['#201c19','#342720','#504136','#141616'],clothes=['#d8c7a5','#465e55','#5e3740','#283b5b','#7f734e','#dedbd1','#7b4631','#4b4a48'];
- const pick=a=>a[Math.floor(Math.random()*a.length)];
- profile=root.GTDrivers.normalize({...profile,body:pick(['masculine','feminine']),skin:pick(skins),hair:pick(hair),eyes:pick(['#493322','#302c21','#6b5740']),shirt:pick(clothes),pants:pick(['#232a31','#404146','#7b705f','#334d6a']),shoes:pick(['#3e342d','#201e1c','#645544']),hairStyle:pick(['natural','tidy','short']),outfit:pick(['street','smart','kurta']),faceWidth:25+Math.round(Math.random()*50),jaw:25+Math.round(Math.random()*50),nose:25+Math.round(Math.random()*50),brow:25+Math.round(Math.random()*50),height:25+Math.round(Math.random()*50),eyewear:pick(['none','none','clear','aviator']),headwear:'none',facialHair:'none',watch:pick(['none','steel','leather'])});
+ if(profile.locks.length===root.GTDrivers.lockKeys.length)return;
+ profile=root.GTDrivers.reroll(profile);
  onChange?.(profile);fields();schedule();
 }
 let wired=false;
@@ -122,6 +141,7 @@ function bind(){
  $('driverFace').onclick=()=>{mode='portrait';setActiveButton();};
  $('driverRotate').onclick=()=>{auto=!auto;setActiveButton();};
  $('driverRandom').onclick=randomize;
+ $('driverLockToggle').onclick=()=>{const D=root.GTDrivers;profile=D.normalize({...profile,locks:profile.locks.length===D.lockKeys.length?[]:D.lockKeys});onChange?.(profile);fields();};
  $('driverReset').onclick=()=>{profile=root.GTDrivers.normalize();onChange?.(profile);fields();schedule();};
 }
 function open(data,name,changed){

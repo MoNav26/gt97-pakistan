@@ -14,8 +14,17 @@
 #driverScreen .driver-controls-panel{display:flex;min-height:0;flex-direction:column;gap:12px;background:rgba(7,15,29,.88);border:1px solid rgba(172,192,211,.19);border-radius:6px;padding:14px;overflow:auto}
 #driverScreen .driver-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:sticky;top:0;background:#0a1523;z-index:1;padding-bottom:5px}
 #driverScreen .driver-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 13px;align-content:start}
-#driverScreen .driver-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font:600 11px system-ui;letter-spacing:.06em;color:#aebecd;text-transform:uppercase;background:rgba(86,107,123,.12);border-radius:4px;padding:10px 9px;min-width:0}
-#driverScreen .driver-control>span{grid-column:1/-1}
+#driverScreen .driver-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;font:600 11px system-ui;letter-spacing:.06em;color:#aebecd;text-transform:uppercase;background:rgba(86,107,123,.12);border-radius:4px;padding:7px 9px;min-width:0}
+#driverScreen .driver-control>label{min-width:0;line-height:1.2}
+#driverScreen .driver-lock{display:flex;justify-content:center;align-items:center;width:32px;height:32px;padding:0;cursor:pointer;border-radius:4px;color:#b0bbc7;background:#182635;border:1px solid #41556a;justify-self:end}
+#driverScreen .driver-lock svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#driverScreen .driver-lock[aria-pressed=true]{color:#f5cd7f;background:#503f22;border-color:#d3a34e}
+#driverScreen .driver-randomizer{display:grid;grid-template-columns:auto auto 1fr;gap:6px;align-items:center}
+#driverScreen .driver-randomizer button{min-height:34px;padding:9px 11px;font-size:11px;white-space:nowrap}
+#driverScreen .driver-randomizer #driverRandom[aria-disabled=true]{opacity:.42;cursor:not-allowed}
+#driverScreen .driver-randomizer #driverLockCount{font:600 11px system-ui;text-align:right;color:#e6b861;white-space:nowrap}
+#driverScreen .driver-randomizer small{grid-column:1/-1;color:#a5b5c4;font:11px system-ui;line-height:1.2}
+
 #driverScreen .driver-control select,#driverScreen .driver-control input{width:100%;min-width:0;background:#111e2a;color:#ecf0f3;border:1px solid #4c6173;border-radius:3px;padding:6px;min-height:35px;box-sizing:border-box;font:13px system-ui;grid-column:1/-1}
 #driverScreen .driver-control input[type=range]{accent-color:#f1bd63;padding:0;border:0;grid-column:1}
 #driverScreen .driver-control output{font-size:12px;color:#e8b861;min-width:23px;text-align:right}
@@ -38,6 +47,9 @@
  #driverScreen .driver-controls-panel{padding:9px;overflow:visible;gap:5px}
  #driverScreen .driver-fields{gap:6px}
  #driverScreen .driver-control{padding:6px;gap:4px}
+ #driverScreen .driver-lock{width:34px;height:34px}
+ #driverScreen .driver-randomizer button{padding:8px;font-size:10px}
+ #driverScreen .driver-randomizer #driverLockCount{font-size:10px}
  #driverScreen .driver-tabs button,#driverScreen .driver-view-buttons button{font-size:10px;min-height:33px}
  #driverScreen .driver-footer{margin-top:6px}
 }

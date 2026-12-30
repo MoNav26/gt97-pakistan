@@ -8,16 +8,42 @@ const defaults={body:'masculine',outfit:'street',drivingStyle:'casual',skin:'#b9
 const options={drivingStyle:['casual','sport'],body:['masculine','feminine'],outfit:['street','smart','kurta'],hairStyle:['natural','tidy','short'],eyewear:['none','clear','aviator'],headwear:['none','cap','pakol','dupatta'],facialHair:['none','moustache','stubble'],watch:['none','steel','leather']};
 const colors=['skin','hair','eyes','shirt','pants','shoes'];
 const sliders=['faceWidth','jaw','nose','brow','height'];
+const lockKeys=[...Object.keys(options),...colors,...sliders];
 const finite=v=>Number.isFinite(Number(v));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeHex=(v,d)=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():d;
 function normalize(input){
- const p={...defaults};
+ const p={...defaults,locks:[]};
  if(!input||typeof input!=='object'||Array.isArray(input))return p;
  for(const [k,a] of Object.entries(options))if(a.includes(input[k]))p[k]=input[k];
  for(const k of colors)p[k]=safeHex(input[k],p[k]);
  for(const k of sliders)if(input[k]!=null&&finite(input[k]))p[k]=clamp(Math.round(Number(input[k])),0,100);
+ if(Array.isArray(input.locks))p.locks=lockKeys.filter(k=>input.locks.includes(k));
  return p;
+}
+// Reroll only unlocked fields. A selected color, shape or accessory stays
+// byte-for-byte unchanged, including custom hexadecimal colors.
+const rollPalettes={
+ skin:['#dab08e','#c89367','#b9815e','#a66e49','#865538','#704531'],
+ hair:['#201c19','#342720','#504136','#141616'],
+ eyes:['#493322','#302c21','#6b5740','#392a20'],
+ shirt:['#d8c7a5','#465e55','#5e3740','#283b5b','#7f734e','#dedbd1','#7b4631','#4b4a48'],
+ pants:['#232a31','#404146','#7b705f','#334d6a'],
+ shoes:['#3e342d','#201e1c','#645544']
+};
+function reroll(input,rng=Math.random){
+ const p=normalize(input),locked=new Set(p.locks);
+ const choose=(key,values)=>{
+  if(locked.has(key))return;
+  const alternatives=values.filter(v=>v!==p[key]);
+  if(alternatives.length)p[key]=alternatives[Math.min(alternatives.length-1,Math.floor(rng()*alternatives.length))];
+ };
+ for(const key of ['body','outfit','drivingStyle','hairStyle','eyewear','watch'])choose(key,options[key]);
+ for(const key of colors)choose(key,rollPalettes[key]);
+ for(const key of sliders)choose(key,Array.from({length:101},(_,i)=>i));
+ if(!locked.has('facialHair')&&p.body==='feminine')p.facialHair='none';else choose('facialHair',options.facialHair);
+ choose('headwear',p.body==='feminine'?['none','cap','dupatta']:['none','cap','pakol']);
+ return normalize(p);
 }
 function modelFor(p){return p.body==='feminine'?(p.outfit==='smart'?'q_woman_formal':'q_woman_casual'):(p.outfit==='street'?'q_man_casual':'q_man_casual2');}
 const models=new Map(),pending=new Map();
@@ -416,5 +442,5 @@ function dispose(actor){
  actor.group.parent?.remove(actor.group);for(const q of rigs)q?.dispose?.();for(const m of mats)m?.dispose?.();for(const geo of geos)geo?.dispose?.();
 }
 function cleanupCar(carRoot){const a=carRoot?.userData?.driver;if(!a)return;const rigs=new Set();a.group.traverse(o=>{if(o.isSkinnedMesh)rigs.add(o.skeleton);});for(const r of rigs)r?.dispose?.();}
-root.GTDrivers={normalize,defaults,options,colors,sliders,preload,load,modelFor,addActor,install,update,cabinFit,idlePose,npc,rivalLivery,dispose,cleanupCar};
+root.GTDrivers={normalize,reroll,defaults,options,colors,sliders,lockKeys,preload,load,modelFor,addActor,install,update,cabinFit,idlePose,npc,rivalLivery,dispose,cleanupCar};
 })(typeof window==='undefined'?globalThis:window);

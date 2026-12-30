@@ -8069,8 +8069,9 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           </section>
           <section class="driver-controls-panel">
             <nav class="driver-tabs" aria-label="Driver customization categories"><button type="button" data-driver-tab="appearance" aria-pressed="true">Appearance</button><button type="button" data-driver-tab="wardrobe" aria-pressed="false">Wardrobe</button><button type="button" data-driver-tab="accessories" aria-pressed="false">Accessories</button></nav>
+            <div class="driver-randomizer" aria-label="Randomizer controls"><button id="driverRandom" class="btn btn-primary" type="button">Randomize</button><button id="driverLockToggle" class="btn btn-ghost" type="button">Lock all</button><span id="driverLockCount" role="status">0 locked</span><small>Lock any feature to keep it during rerolls.</small></div>
             <div class="driver-fields" id="driverFields"></div>
-            <footer class="driver-footer"><button id="driverRandom" class="btn btn-ghost" type="button">Random look</button><button id="driverReset" class="btn btn-ghost" type="button">Factory defaults</button><span>Saved automatically to this profile.</span></footer>
+            <footer class="driver-footer"><button id="driverReset" title="Reset all driver features and clear locks" class="btn btn-ghost" type="button">Factory defaults</button><span>Saved automatically to this profile.</span></footer>
           </section>
         </div>
       </div>
