@@ -29,6 +29,7 @@
     contact: null,
     contactTex: null,
     floor: null,
+    road: null, roadMode: false, roadTexture: null, keyBase: 1.36, wheelRoll: 0,
     modelMetrics: null,
     extraDispose: []
   };
@@ -85,6 +86,48 @@
     else t.encoding = window.THREE.sRGBEncoding;
     t._nfsOwned = true;
     return t;
+  }
+
+  // Lightweight side-view attract road. One textured surface rendered with
+  // the same selected car and contact shadow as the garage, no race engine.
+  function createAttractRoad(T) {
+    const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+    const ctx=cv.getContext('2d');ctx.fillStyle='#42464c';ctx.fillRect(0,0,512,256);
+    let seed=197;const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(let i=0;i<9500;i++){
+      const g=36+Math.floor(r()*73);ctx.fillStyle='rgba('+g+','+g+','+g+',.38)';
+      ctx.fillRect(r()*512,r()*256,1+r()*2,1+r()*1.5);
+    }
+    ctx.fillStyle='#88877c';ctx.fillRect(0,0,512,7);ctx.fillRect(0,249,512,7);
+    ctx.fillStyle='#e5d191';ctx.fillRect(0,15,512,2);ctx.fillRect(0,239,512,2);
+    ctx.fillStyle='#e9e7de';ctx.fillRect(0,87,222,3);ctx.fillRect(0,168,222,3);
+    const map=new T.CanvasTexture(cv);
+    if('colorSpace' in map)map.colorSpace=T.SRGBColorSpace;else map.encoding=T.sRGBEncoding;
+    map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;map.repeat.set(18,1);
+    map.anisotropy=4;map._nfsOwned=true;
+    const road=new T.Mesh(new T.PlaneGeometry(90,12),new T.MeshStandardMaterial({map,roughness:.95,metalness:0}));
+    road.rotation.x=-Math.PI/2;road.position.y=-.07;road.receiveShadow=true;
+    STATE.roadTexture=map;STATE.road=road;STATE.scene.add(road);
+  }
+  function configureRoad(opts) {
+    const road=opts.studio==='road', changing=road!==STATE.roadMode;
+    if(road&&!STATE.road)createAttractRoad(window.THREE);
+    if(STATE.road)STATE.road.visible=road;
+    if(STATE.floor)STATE.floor.visible=!road;
+    if(STATE.turntable)STATE.turntable.visible=!road;
+    if(changing){
+      STATE.roadMode=road;STATE.camDist=0;STATE.yaw=null;STATE.lastDrawKey='';
+      if(!road)for(const w of STATE.carGroup?.userData?.wheels||[])w.rotation.x=0;
+    }
+    const light=road?Math.max(.12,Math.min(1,opts.daylight??1)):1;
+    STATE.renderer.toneMappingExposure=road ? .50+light*.52 : 1.02;
+    STATE.keyLight.intensity=STATE.keyBase*(road ? .25+.75*light : 1);
+    STATE.keyLight.color.set(road&&light<.45?0xc4d7ff:road&&light<.75?0xffba76:0xfff0d8);
+    if(STATE.roadTexture)STATE.roadTexture.offset.x=road?(opts.t||0)*2.15:0;
+    if(STATE.road)STATE.road.material.color.setScalar(.22+.78*light);
+    STATE.renderer.shadowMap.autoUpdate=!road;
+    if(changing)STATE.renderer.shadowMap.needsUpdate=true;
+    return road;
   }
 
   let _canThree = null;
@@ -288,7 +331,7 @@
       STATE.scene = scene;
       STATE.camera = camera;
       STATE.turntable = turntable;
-      STATE.keyLight = key;
+      STATE.keyLight = key; STATE.keyBase=key.intensity;
       STATE.envTex = envTex;
       return true;
     } catch (err) {
@@ -562,6 +605,7 @@
   function render(hostEl, car, colorHex, opts) {
     if (!ensureInit(hostEl)) return false;
     opts = opts || {};
+    const road=configureRoad(opts);
 
     const w = Math.max(1, hostEl.clientWidth || 640);
     const h = Math.max(1, hostEl.clientHeight || 360);
@@ -627,6 +671,7 @@
       STATE.scene.add(STATE.carGroup);
       STATE.carKey = key;
       STATE.camDist = 0; // re-fit camera for the new model
+      STATE.renderer.shadowMap.needsUpdate=true;
       const mm = STATE.modelMetrics;
       if (STATE.contact) STATE.contact.scale.set(mm.width * 1.65, mm.length * 1.34, 1);
       if (STATE.turntable) {
@@ -644,6 +689,11 @@
     else STATE.yaw += wrapPi(yawTarget - STATE.yaw) * (1 - Math.exp(-dt * 16));
     const yaw = STATE.yaw;
     if (STATE.carGroup) STATE.carGroup.rotation.y = yaw;
+    if(road&&STATE.carGroup){
+      const radius=STATE.carGroup.userData.wheelR||.32;
+      STATE.wheelRoll=(opts.t||0)*7.2/radius;
+      for(const wheel of STATE.carGroup.userData.wheels||[])wheel.rotation.x=STATE.wheelRoll%(Math.PI*2);
+    }
     if (STATE.turntable) STATE.turntable.rotation.y = yaw; // Locked 1:1 so the car never skates!
     if (STATE.contact) STATE.contact.rotation.z = yaw;
 
@@ -676,7 +726,7 @@
     const still = STATE.canvas.style.display === 'block' && STATE.lastDrawKey === key &&
       STATE.drawW === w && STATE.drawH === h && Math.abs(STATE.drawYaw-yaw)<.00015 &&
       Math.abs(STATE.drawTilt-STATE.tilt)<.00015 && Math.abs(STATE.drawDistance-STATE.camDist)<.0005;
-    if (still) return true;
+    if (still && (!road || opts.still)) return true;
     STATE.drawW=w; STATE.drawH=h; STATE.drawYaw=yaw; STATE.drawTilt=STATE.tilt;
     STATE.drawDistance=STATE.camDist; STATE.lastDrawKey=key;
     STATE.canvas.style.display = 'block';
@@ -695,6 +745,8 @@
     if (STATE.contact) { if (STATE.contact.geometry) STATE.contact.geometry.dispose(); if (STATE.contact.material) STATE.contact.material.dispose(); STATE.contact = null; }
     if (STATE.turntable) { disposeGroup(STATE.turntable); STATE.turntable = null; }
     if (STATE.floor) { if (STATE.floor.geometry) STATE.floor.geometry.dispose(); if (STATE.floor.material) { if (STATE.floor.material.map) STATE.floor.material.map.dispose(); STATE.floor.material.dispose(); } STATE.floor = null; }
+    if(STATE.road){STATE.road.geometry.dispose();STATE.road.material.dispose();STATE.roadTexture?.dispose();STATE.road=null;STATE.roadTexture=null;}
+    STATE.roadMode=false;
     if (STATE.renderer) {
       try { STATE.renderer.forceContextLoss(); } catch (e) {}
       try { STATE.renderer.dispose(); } catch (e) {}

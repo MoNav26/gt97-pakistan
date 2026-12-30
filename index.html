@@ -6852,6 +6852,49 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #options[data-options-tab="race"] .opt-group h3{font-size:12px!important}
 }
 </style>
+
+<style>
+.drive-stage{position:relative;overflow:hidden;isolation:isolate;background:#132235}
+.drive-city{position:absolute;inset:0 -7% 0;background-position:center 24%;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity 1.25s ease;animation:drive-pan 16s ease-in-out infinite alternate;z-index:0;filter:saturate(1.15) contrast(1.02)}
+.drive-time{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,24,66,var(--road-night,0)),rgba(253,122,42,var(--road-gold,0)));z-index:1;pointer-events:none}
+.drive-sun{position:absolute;left:var(--road-sun-x,72%);top:var(--road-sun-y,18%);width:clamp(32px,6vw,92px);aspect-ratio:1;background:radial-gradient(circle,#fff6d4 0%,#ffd696a4 22%,#ff8e502f 42%,transparent 72%);border-radius:50%;transform:translate(-50%,-50%);opacity:var(--road-day,.8);z-index:1;pointer-events:none}
+.drive-caption{position:absolute;left:12px;bottom:12px;z-index:4;display:grid;gap:2px;color:#fff;text-shadow:0 2px 5px #000;background:#080f1bbb;padding:7px 9px;border-left:2px solid #ffc35f;pointer-events:none}
+.drive-caption span{color:#ffd394;font:700 9px var(--ui);letter-spacing:.16em}
+.drive-caption b{font:italic 900 clamp(15px,2vw,30px)/1 var(--display);text-transform:uppercase}
+.drive-caption small{font:600 10px var(--ui);color:#d8e4f0}
+@keyframes drive-pan{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+#mainMenu .spot-stage.drive-stage{background:#142033}
+#mainMenu .spot-stage.drive-stage:after{content:none}
+#mainMenu .drive-stage .spot-floor,#mainMenu .drive-stage .spot-glow{display:none}
+#splashDrive{display:none;position:absolute;inset:auto 0 8% 31%;height:65%;z-index:1;background:none;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 100%),linear-gradient(180deg,transparent 0%,#000 9%,#000 88%,transparent 100%);mask-composite:intersect}
+#splashDrive .drive-screen{position:absolute;inset:0}
+#splashDriveCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#splashDrive .drive-caption{left:auto;right:4%;bottom:3%;text-align:right;border-left:0;border-right:2px solid #ffc35f}
+#splashDrive .drive-sun{top:var(--road-sun-y,12%);width:clamp(52px,10vw,180px)}
+#splash .attract-photo{filter:saturate(1.28) contrast(1.08) brightness(var(--attract-light,1.2))}
+@media(min-width:900px) and (min-height:520px){
+ #splashDrive{display:block}
+ #splash .attract-gallery{inset:0;z-index:0;isolation:isolate}
+ #splash .attract-caption{display:none}
+ #splash::before{z-index:2;background:linear-gradient(90deg,#040914e8 0%,#050a14d6 22%,#050a148c 37%,transparent 65%),linear-gradient(0deg,#030711b8,transparent 27%)!important}
+ #splash::after{z-index:2;pointer-events:none}
+ #splash .splash-frame{z-index:3}
+ #splashDrive .drive-caption{bottom:9%;right:4%}
+}
+@media(min-width:720px) and (min-height:540px) and (pointer:coarse){
+ #mainMenu .menu-shell{flex:1 1 auto;min-height:100%;height:100%;box-sizing:border-box}
+ #mainMenu .menu-layout{display:flex!important;flex-direction:column;flex:1 1 auto!important;gap:8px;min-height:0}
+ #mainMenu .menu-nav{flex:0 0 auto;min-height:0}
+ #mainMenu .nav-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:clamp(44px,7vh,64px)}
+ #mainMenu .nav-item{height:auto!important;min-height:0!important}
+ #mainMenu .nav-label{font-size:clamp(15px,2.05vw,25px)!important}
+ #mainMenu .spotlight{display:flex!important;flex:1;min-height:130px;padding:3px;gap:0}
+ #mainMenu .spot-stage{flex:1;min-height:120px;margin:0}
+ #mainMenu .spot-head,#mainMenu .spot-info,#mainMenu .spot-tip,#mainMenu .spot-foot,#mainMenu .menu-circuit-strip{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){.drive-city{animation:none;transition:none}}
+html.reduced-motion .drive-city{animation:none;transition:none}
+</style>
 </head>
 <body>
 <style>
@@ -7050,6 +7093,10 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           document.addEventListener('visibilitychange',schedule);motion.addEventListener?.('change',schedule);
         })();
         </script>
+        <div id="splashDrive" class="drive-stage" aria-hidden="true">
+          <div class="drive-sun"></div><div class="drive-screen"><canvas id="splashDriveCanvas"></canvas></div>
+          <div class="drive-caption"><span>GT ’97 · ROAD PREVIEW</span><b id="splashDriveCar">Selected ride</b><small id="splashDriveDay"></small></div>
+        </div>
       <div class="splash-frame">
         <header class="splash-mast">
           <span class="eyebrow">Grand Trunk · Street Racing '97</span>
@@ -7204,7 +7251,10 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span class="spot-index">01 <i>/</i> 33</span>
             </div>
 
-            <div class="spot-stage" aria-hidden="true">
+            <div class="spot-stage drive-stage" aria-hidden="true">
+              <div class="drive-city drive-layer-a"></div><div class="drive-city drive-layer-b"></div>
+              <div class="drive-time"></div><div class="drive-sun"></div>
+              <div class="drive-caption"><span>GT ’97 · LIVE DRIVE</span><b id="menuDriveCity">Pakistan</b><small id="menuDriveDay"></small></div>
               <span class="spot-glow"></span>
               <svg class="spot-car" viewBox="0 0 640 280" focusable="false">
                 <defs>
@@ -13996,7 +14046,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/three-shaders.js?v=76"></script>
 <script src="./vendor/three-postfx.js?v=77"></script>
 <script src="./vendor/car-models.js?v=81.2"></script>
-<script src="./vendor/three-showroom.js?v=76"></script>
+<script src="./vendor/three-showroom.js?v=82.0"></script>
 <script src="./vendor/tracks/karachi.js?v=81.6"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
 <script src="./vendor/tracks/islamabad.js?v=76"></script>
@@ -18047,27 +18097,73 @@ window.NFS_CAR_PHOTOS = {};
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
     stage.appendChild(cv);
   }
-  function drawMenuPreview(now) {
-    if (currentScreen !== 'mainMenu') return;
-    ensureMenuCarCanvas();
-    const cv = $('menuPreview');
-    if (!cv || !sizeCanvas(cv)) return;
-    const c = CARS[selectedCarIdx];
-    const livery=getLivery(c.id), color=paintColor(c,livery);
-    const W = cv._cssW || cv.clientWidth || 600, H = cv._cssH || cv.clientHeight || 360;
-    const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, W, H);
-    const hostEl = cv.parentElement;
-    const still=save.settings.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const t=still ? 0 : now/1000;
-    const zoom=W>=500 && H>=140 ? 1.16 : 1.0;
-    if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: 2.38 + t * 0.18, t, zoom, studio: 'garage', livery
-    })) {
-      return;
-    }
-    Art.drawPreviewCar(ctx, c, color, t + 1.4, { zoom: 1.06 });
+  const driveCities=['karachi','lahore','islamabad','peshawar','quetta','murree'];
+  const menuDrive={queue:[],current:'',layer:0,changed:0,last:0};
+  let driveLast=0;
+  function scenicDay(t){
+    const phase=(t/48+.18)%1,day=clamp(.5+.5*Math.sin(phase*TAU),.10,1);
+    return {day,gold:Math.max(0,1-Math.abs(day-.56)*5)*.24,
+      label:day>.76?'DAYLIGHT':day>.43?'GOLDEN HOUR':day>.24?'DUSK':'NIGHT',
+      sunX:10+phase*82,sunY:8+Math.abs(phase-.25)*55};
   }
+  function driveWeather(host,d){
+    host.style.setProperty('--road-day',d.day.toFixed(3));
+    host.style.setProperty('--road-night',((1-d.day)*.66).toFixed(3));
+    host.style.setProperty('--road-gold',d.gold.toFixed(3));
+    host.style.setProperty('--road-sun-x',d.sunX+'%');
+    host.style.setProperty('--road-sun-y',d.sunY+'%');
+  }
+  function nextDriveCity(){
+    if(!menuDrive.queue.length){
+      menuDrive.queue=shuffle(driveCities.slice(),Math.random);
+      if(menuDrive.queue[0]===menuDrive.current)[menuDrive.queue[0],menuDrive.queue[1]]=[menuDrive.queue[1],menuDrive.queue[0]];
+    }
+    return menuDrive.queue.shift();
+  }
+  function updateMenuScenery(host,t,still){
+    const layers=[host.querySelector('.drive-layer-a'),host.querySelector('.drive-layer-b')];
+    if(!menuDrive.current||(!still&&t-menuDrive.changed>=8)){
+      const first=!menuDrive.current,old=menuDrive.layer;
+      menuDrive.current=nextDriveCity();menuDrive.changed=t;
+      if(!first)menuDrive.layer=1-old;
+      const next=layers[menuDrive.layer],prior=layers[old];
+      if(next){
+        next.style.backgroundImage='url("./assets/attract/'+menuDrive.current+'.webp")';
+        next.style.zIndex='1';next.style.opacity='0';void next.offsetWidth;
+        if(!first&&prior)prior.style.zIndex='0';
+        next.style.opacity='1';
+      }
+    } else if(t-menuDrive.changed>1.4&&layers[1-menuDrive.layer])layers[1-menuDrive.layer].style.opacity='0';
+    host.dataset.driveCity=menuDrive.current;
+    $('menuDriveCity').textContent=menuDrive.current.toUpperCase();
+  }
+  function drawDrivePreview(now){
+    // Cap the decorative WebGL pass, and never render while a short-screen
+    // layout hides the scene. The title and menu reuse one showroom context.
+    if(currentScreen!=='mainMenu'&&currentScreen!=='splash')return;
+    if(now-driveLast<48)return;driveLast=now;
+    const title=currentScreen==='splash';
+    if(!title)ensureMenuCarCanvas();
+    const cv=$(title?'splashDriveCanvas':'menuPreview'),host=title?$('splashDrive') : cv?.parentElement;
+    if(!host||!cv||host.clientWidth<4||host.clientHeight<4||!sizeCanvas(cv))return;
+    const c=CARS[selectedCarIdx],livery=getLivery(c.id),color=paintColor(c,livery);
+    const still=save.settings.reducedMotion||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const t=still?0:now/1000,d=scenicDay(t);
+    driveWeather(host,d);
+    if(title){
+      document.querySelector('#splash .attract-gallery')?.style.setProperty('--attract-light',(.60+d.day*.64).toFixed(3));
+      $('splashDriveCar').textContent=c.name;$('splashDriveDay').textContent=(document.querySelector('#splash .attract-gallery')?.dataset.current||'Pakistan').toUpperCase()+' · '+d.label;
+    }else{
+      updateMenuScenery(host,t,still);$('menuDriveDay').textContent=c.name+' · '+d.label;
+    }
+    const ctx=cv.getContext('2d'),W=cv._cssW||cv.clientWidth,H=cv._cssH||cv.clientHeight;
+    ctx.clearRect(0,0,W,H);
+    const zoom=W/H>1.5?1.48:1.08;
+    if(window.NFSThreeShowroom?.render(host=== $('splashDrive')?host.querySelector('.drive-screen'):host,c,color,
+      {yaw:Math.PI*.5-.09,t,zoom,tilt:-.026,studio:'road',daylight:d.day,still:!!still,livery}))return;
+    if(!title)Art.drawPreviewCar(ctx,c,color,Math.PI*.5,{zoom:1.06});
+  }
+  function drawMenuPreview(now){drawDrivePreview(now);}
   function refreshMenu() {
     const c = CARS[selectedCarIdx];
     if(document.activeElement!==$('menuDriver'))$('menuDriver').value = driverTag();
@@ -18224,7 +18320,7 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
     if (currentScreen === 'garage') drawGaragePreview(now);
-    if (currentScreen === 'mainMenu') drawMenuPreview(now);
+    if (currentScreen === 'mainMenu' || currentScreen === 'splash') drawDrivePreview(now);
     if (currentScreen === 'stageScreen' && now - previewLast > 400) { previewLast = now; }
     if (currentScreen === 'mainMenu') {
       menuTipTimer += dt;
