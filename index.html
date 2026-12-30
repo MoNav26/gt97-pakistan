@@ -6654,10 +6654,19 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 @media(max-width:760px){body:not(.touch-device) #ostKey{top:calc(env(safe-area-inset-top,0px) + 166px);right:calc(env(safe-area-inset-right,0px) + 10px)} body:not(.touch-device) #hud .hud-assist{top:calc(env(safe-area-inset-top,0px) + 208px)!important}}
 body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-edge) + 5px) 0 auto auto;min-width:var(--race-edge);height:32px;padding:3px 5px}
 @media (orientation:portrait),(max-width:499px){body.touch-device #hud .hud-map{bottom:calc(var(--grip) + 45px)!important} body.touch-device #hud #ostKey{inset:auto 0 calc(var(--grip) + 8px) auto}}
-#ostPanel{position:fixed;z-index:10000;top:calc(52px + env(safe-area-inset-top));right:12px;background:#091321f7;color:#fff;border:1px solid #637588;border-radius:12px;padding:10px;width:min(264px,88vw);font:13px system-ui}
-#ostPanel div{display:flex;justify-content:space-between;margin:8px 0}
+#ostPanel{position:fixed;z-index:10000;box-sizing:border-box;display:flex;align-items:center;gap:7px;background:#091321f7;color:#fff;border:1px solid #637588;border-radius:8px;padding:2px 3px;font:11px system-ui;pointer-events:auto;white-space:nowrap;overflow:hidden}
+#ostPanel[hidden]{display:none!important}
+#ostPanel strong{max-width:160px;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#ostPanel button{flex:0 0 auto;min-width:30px;width:30px;height:28px;padding:0;font-size:15px;line-height:1;border-radius:5px}
+#ostPanel[data-compact="true"] strong,#ostPanel small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#ostPanel[data-compact="true"]{gap:0}
+@media (orientation:portrait),(max-width:499px){
+  body.touch-device.ost-race-open #hud #hudNitroWrap{bottom:calc(var(--grip) + 48px)!important}
+  body.touch-device.ost-race-open #hud #hudLiveBadge{bottom:calc(var(--grip) + 80px)!important}
+}
+#ostPanel div{display:flex;flex:0 0 auto;align-items:center;gap:3px;margin:0}
 #ostMenu{position:absolute;top:8px;right:8px;z-index:10}
-#ostPanel small{color:#a4c1cf}
+#ostPanel button:focus-visible,#ostKey:focus-visible,#ostMenu:focus-visible{outline:2px solid #ffd186;outline-offset:-2px}
 </style>
 <aside id="ostPanel" hidden aria-label="Grand Trunk ’97 OST"><strong id="ostTitle"></strong>
 <div><button type="button" data-song="prev" aria-label="Previous track">⏮</button><button type="button" data-song="toggle" aria-label="Play or pause music">Ⅱ</button><button type="button" data-song="next" aria-label="Next track">⏭</button><button type="button" data-song="close" aria-label="Close music">×</button></div>
@@ -6836,7 +6845,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     <!-- MAIN MENU                                                  -->
     <!-- ========================================================== -->
     <section id="mainMenu" class="screen menu" aria-label="Main menu">
-      <button type="button" id="ostMenu" aria-label="Music controls">♫<br>MUSIC</button>
+      <button type="button" id="ostMenu" aria-label="Music controls" aria-controls="ostPanel" aria-expanded="false">♫<br>MUSIC</button>
       <div class="screen-shell menu-shell">
         <header class="menu-top">
           <div class="brand-mini" aria-label="Grand Trunk '97 GT Pakistan">
@@ -7677,7 +7686,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
         <span class="hud-small">Pause</span>
       </div>
     </div>
-    <button type="button" id="ostKey" aria-label="Music controls" title="Music controls">♫ MUSIC</button>
+    <button type="button" id="ostKey" aria-label="Music controls" aria-controls="ostPanel" aria-expanded="false" title="Music controls">♫ MUSIC</button>
     <button id="hudPause" class="hud-pause" type="button" aria-label="Pause race">II</button>
     <button id="hudCam" class="hud-cam" type="button" aria-label="Change camera">CAM</button>
 
@@ -13853,7 +13862,7 @@ window.NFS_CAR_PHOTOS = {};
   const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
     currentScreen = id;
-    $('ostPanel').hidden=true;
+    closeSongPanel();
     if(id==='mainMenu' && audioReady) {
       window.NFSAudio.resume();
       if(save.settings.music)window.NFSAudio.playRadio('menu');
@@ -13885,7 +13894,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   function showRaceUI() {
     currentScreen = 'race';
-    $('ostPanel').hidden=true;
+    closeSongPanel();
     for (const s of screenIds) { const el = $(s); if (el) el.classList.remove('show'); }
     hud.classList.add('show');
     touch.classList.add('show');
@@ -17631,21 +17640,50 @@ window.NFS_CAR_PHOTOS = {};
     sfx('click');
     fadeTo(() => { showScreen('mainMenu'); refreshMenu(); });
   }
+  function closeSongPanel(){
+    $('ostPanel').hidden=true;
+    $('ostMenu').setAttribute('aria-expanded','false');
+    $('ostKey').setAttribute('aria-expanded','false');
+    document.body.classList.remove('ost-race-open');
+  }
   function bindButtons() {
     const panel=$('ostPanel');
     const menuSong=$('ostMenu');
+    const raceSong=$('ostKey');
+    let songAnchor=null;
+    function placeSongPanel(){
+      if(panel.hidden || !songAnchor)return;
+      const box=songAnchor.getBoundingClientRect();
+      if(!box.width || !box.height){closeSongPanel();return;}
+      const available=Math.max(0,box.left-12);
+      panel.dataset.compact=String(available<330 || (songAnchor===raceSong&&TOUCH_DEVICE));
+      panel.style.maxWidth=available+'px';
+      panel.style.right=(window.innerWidth-box.left+5)+'px';
+      panel.style.top=(box.top+Math.max(0,(box.height-panel.offsetHeight)/2))+'px';
+    }
     function refreshSong(){
       if(panel.hidden)return;
       const state=window.NFSAudio.getTrackerState();
       $('ostTitle').textContent=save.settings.music ? state.track || 'Grand Trunk ’97 OST' : 'Music off · enable in Options';
       panel.querySelector('[data-song=toggle]').textContent=state.paused?'▶':'Ⅱ';
+      panel.title=$('ostTitle').textContent+' · [ Previous · \\ Play/pause · ] Next';
+      placeSongPanel();
     }
-    function toggleSongs(){panel.hidden=!panel.hidden;refreshSong();}
-    menuSong.onclick=$('ostKey').onclick=toggleSongs;
+    function toggleSongs(event){
+      if(!panel.hidden){closeSongPanel();return;}
+      songAnchor=event.currentTarget;
+      panel.hidden=false;
+      songAnchor.setAttribute('aria-expanded','true');
+      document.body.classList.toggle('ost-race-open',songAnchor===raceSong);
+      refreshSong();
+    }
+    menuSong.onclick=raceSong.onclick=toggleSongs;
+    window.addEventListener('resize',placeSongPanel);
+    window.visualViewport?.addEventListener('resize',placeSongPanel);
     panel.onclick=e=>{
       const action=e.target.dataset.song;
       if(!action)return;
-      if(action==='close')panel.hidden=true;
+      if(action==='close'){closeSongPanel();songAnchor?.focus({preventScroll:true});}
       else {window.NFSAudio.transport(action);refreshSong();}
     };
     window.addEventListener('keydown',e=>{
