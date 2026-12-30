@@ -6648,7 +6648,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 <body>
 <style>
 #ostKey,#ostMenu,#ostPanel button{cursor:pointer;color:#ffd186;background:#101b2eef;border:1px solid #746342;border-radius:8px;font:bold 18px system-ui;min-width:42px;height:42px;pointer-events:auto;touch-action:manipulation}
-#ostKey{position:absolute;top:55px;right:6px;z-index:9}
+#ostKey,#ostMenu{font-size:11px!important;line-height:16px!important;color:#ffcf64!important;border-color:#ffc353!important} #ostKey{position:absolute;top:55px;right:6px;z-index:9}
 body.touch-device #ostKey{top:0;right:104px}
 @media(max-width:680px){body.touch-device #ostKey{top:54px;right:0}}
 #ostPanel{position:fixed;z-index:10000;top:calc(52px + env(safe-area-inset-top));right:12px;background:#091321f7;color:#fff;border:1px solid #637588;border-radius:12px;padding:10px;width:min(264px,88vw);font:13px system-ui}
@@ -6833,7 +6833,7 @@ body.touch-device #ostKey{top:0;right:104px}
     <!-- MAIN MENU                                                  -->
     <!-- ========================================================== -->
     <section id="mainMenu" class="screen menu" aria-label="Main menu">
-      <button type="button" id="ostMenu" aria-label="Music controls">♫</button>
+      <button type="button" id="ostMenu" aria-label="Music controls">♫<br>MUSIC</button>
       <div class="screen-shell menu-shell">
         <header class="menu-top">
           <div class="brand-mini" aria-label="Grand Trunk '97 GT Pakistan">
@@ -7674,7 +7674,7 @@ body.touch-device #ostKey{top:0;right:104px}
         <span class="hud-small">Pause</span>
       </div>
     </div>
-    <button type="button" id="ostKey" aria-label="Music controls" title="Music controls">♫</button>
+    <button type="button" id="ostKey" aria-label="Music controls" title="Music controls">♫<br>MUSIC</button>
     <button id="hudPause" class="hud-pause" type="button" aria-label="Pause race">II</button>
     <button id="hudCam" class="hud-cam" type="button" aria-label="Change camera">CAM</button>
 
@@ -13587,7 +13587,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=76"></script>
 <script src="./vendor/three-shaders.js?v=76"></script>
 <script src="./vendor/three-postfx.js?v=77"></script>
-<script src="./vendor/car-models.js?v=78"></script>
+<script src="./vendor/car-models.js?v=79.1"></script>
 <script src="./vendor/three-showroom.js?v=76"></script>
 <script src="./vendor/tracks/karachi.js?v=77"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -13614,7 +13614,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=79"></script>
+<script src="./vendor/three-race.js?v=79.1"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 

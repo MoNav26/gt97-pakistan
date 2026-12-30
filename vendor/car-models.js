@@ -1997,7 +1997,7 @@
             if (clone.roughness !== undefined) clone.roughness = carIdStr === 'corolla02' ? 0.20 : Math.min(0.28, Math.max(0.12, clone.roughness || 0.20));
             if (clone.clearcoat !== undefined) { clone.clearcoat = restored ? .65 : .90; clone.clearcoatRoughness = restored ? .24 : .12; }
           }
-          if (opts.detail==='race') clone.userData.gtFinish='paint';
+          if (opts.detail==='race') { clone.userData.gtFinish='paint'; clone.transparent=false; clone.opacity=1; clone.depthWrite=true; }
           return clone;
         });
         if (touched) o.material = Array.isArray(o.material) ? painted : painted[0];
@@ -2161,7 +2161,7 @@
         (carIdStr==='starlet' && matLbl==='Material.002') ||
         (carIdStr==='hilux' && matLbl==='material_6_16') || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
       const isExistingTrans = mats.some(m => m && m.transparent && m.opacity < 0.92) && !glassExcludeRE.test(matLbl);
-      if (isNamedGlass || isExistingTrans) {
+      if (isNamedGlass && !mats.some(m=>m?.userData?.gtFinish==='paint')) {
         o.material = Array.isArray(o.material) ? mats.map(() => glbGlassMat) : glbGlassMat;
         o.castShadow = false;
         o.receiveShadow = false;

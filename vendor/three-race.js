@@ -3685,7 +3685,7 @@
             const z = getZoneForFrac(S.stageMod, ws / Math.max(1, track.N));
             const leftKind = pickZonePropKind(z, 'left', ws);
             const pickRight = pickZonePropKind(z, 'right', ws);
-            const rightKind = z?.id === 'hanna-lake' && /dhaba|shop|wall|compound|parked|billboard/i.test(pickRight)
+            const rightKind = ['clifton','dodarya','hanna-lake'].includes(z?.id) && /beachhut|building|hotel|house|dhaba|shop|wall|compound|parked|billboard/i.test(pickRight)
               ? (ws % 4 ? 'gazebo' : 'tree') : pickRight;
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
@@ -3918,7 +3918,7 @@
             if (!ch.isMesh || !ch.material) return;
             const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
             const cloned = mats.map(m => {
-              const cm = (m.userData && m.userData._nfsShared) ? m.clone() : m;
+              const cm = m.clone(); delete cm.userData._nfsShared;
               cm.transparent = true; cm.opacity = 0.45; cm.depthWrite = false;
               return cm;
             });
