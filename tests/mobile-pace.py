@@ -22,6 +22,14 @@ OBSERVER = """()=>{
      function monitor(t){
       const r=g.race;
       if(m && r && m.go && !m.done){
+       // Make the otherwise random high-rpm pop repeatable for the GPU
+       // regression check. Drive normally and wait for an actual upshift.
+       const p=r.player;
+       if(m.exerciseShift && !m.shift && p.speed>45 && p.gear>m.gear) {
+         m.shift={time:r.time,gear:p.gear,natural:p.backfire>0};
+         if(!m.shift.natural)p.backfire=.16;
+       }
+       m.gear=p.gear;
        let q=NFSThreeRace.getPerf();
        m.frames.push([performance.now()-m.go,t,r.time,r.player.speed,q.drawCalls,q.triangles,q.dpr,q.tier]);
        if(r.time>=7.5)m.done=true;
@@ -35,16 +43,16 @@ PHONE = dict(is_mobile=True, has_touch=True, device_scale_factor=2,
                         '(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36')
 
 
-def measure(page, session, city, width, height, out, threshold):
+def measure(page, session, city, width, height, out, threshold, exercise_shift=False):
     page.set_viewport_size(dict(width=width, height=height))
     page.wait_for_timeout(230)
-    page.evaluate("""i=>{
+    page.evaluate("""([i,exerciseShift])=>{
       const g=NFS_GAME;
-      window.m={start:performance.now(),frames:[],prog:[],long:[]};
+      window.m={start:performance.now(),frames:[],prog:[],long:[],exerciseShift};
       g.startRace('quick',g.cars.findIndex(v=>v.id==='civic96'),i,{seed:970321});
       m.city=g.race.stage.id;
       m.cars=g.race.rivals.map(v=>v.car.id);
-    }""", city)
+    }""", [city, exercise_shift])
     page.locator('#raceLoading').wait_for(state='hidden', timeout=120000)
     btn = page.locator('#tAccel').bounding_box()
     session.send('Input.dispatchTouchEvent', dict(type='touchStart', touchPoints=[
@@ -72,6 +80,14 @@ def measure(page, session, city, width, height, out, threshold):
     page.evaluate("window.m=null;NFS_GAME.quitToMenu()")
     frames = data['frames']
     errors = list(data['overlaps']) + list(data['late'])
+    if exercise_shift:
+        shift = data.get('shift')
+        if not shift:
+            errors.append('no high-rpm upshift')
+        else:
+            gaps = [b[0]-a[0] for a, b in zip(frames, frames[1:])
+                    if shift['time'] <= b[2] <= shift['time']+.6]
+            print(f"  gear {shift['gear']} at {shift['time']:.2f} s, peak {max(gaps):.1f} ms")
     if data['ready'] != [100, 0, 3, True, True, 7, True]:
         errors.append(f"grid {data['ready']}")
     if max(row[3] for row in frames) < 20:
@@ -97,6 +113,8 @@ def main():
     parser.add_argument('url')
     parser.add_argument('--out', type=Path, default=Path('screenshots/pace'))
     parser.add_argument('--cities', default='012345')
+    parser.add_argument('--exercise-shift', action='store_true',
+                        help='Guarantee a backfire on the first upshift above 45 km/h')
     parser.add_argument('--max-ms', type=float, help='Optional hard frame gap limit for a known device')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -116,7 +134,7 @@ def main():
         page.evaluate(OBSERVER)
         for i in map(int, args.cities):
             for w, h in [(390, 844), (844, 390)]:
-                failures.extend(measure(page, session, i, w, h, args.out, args.max_ms))
+                failures.extend(measure(page, session, i, w, h, args.out, args.max_ms, args.exercise_shift))
         print('Caches', page.evaluate('caches.keys()'))
         browser.close()
     if failures:

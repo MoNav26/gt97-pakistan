@@ -1368,6 +1368,54 @@
     S.ok = false;
   }
 
+  // Drops drift through two wrapping volumes. A velocity-aligned tail and
+  // per-vertex coverage keep distant rain fine against a bright sky.
+  function rainLayer(T,count,far) {
+    const geo=new T.BufferGeometry();
+    const pos=new T.BufferAttribute(new Float32Array(count*6),3);
+    const tint=new T.BufferAttribute(new Float32Array(count*8).fill(1),4);
+    geo.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+    geo.setAttribute('color',tint.setUsage(T.DynamicDrawUsage));
+    const lines=new T.LineSegments(geo,new T.LineBasicMaterial({
+      color:far?0xb1c5d5:0xd7e7ee,vertexColors:true,transparent:true,depthWrite:false
+    }));
+    lines.visible=false;
+    lines.frustumCulled=false;
+    const span=far?94:34, height=far?27:14, z0=far?32:-5, length=far?85:40;
+    const sizes=new Float32Array(count);
+    for(let n=0;n<count;n++) {
+      const i=n+(far?800:0);
+      pos.setXYZ(n*2,(seeded01(i,11)-.5)*span,seeded01(i,29)*height,z0+seeded01(i,7)*length);
+      sizes[n]=seeded01(i,83);
+    }
+    lines.userData={span,height,z0,length,sizes,far};
+    return lines;
+  }
+
+  function advanceRain(lines,dt,wind,velocity,intensity,eye) {
+    const {span,height,z0,length,sizes,far}=lines.userData;
+    const {position:pos,color:tint}=lines.geometry.attributes;
+    const a=pos.array,c=tint.array;
+    const opacity=(far ? .24 : .55)*Math.min(1,intensity*1.4);
+    for(let n=0,i=0;n<sizes.length;n++,i+=6) {
+      const size=sizes[n], fall=6.2+size*3.9;
+      let x=a[i]+wind*dt, y=a[i+1]-fall*dt, z=a[i+2]-velocity*dt;
+      if(x>span*.5)x-=span;
+      if(x< -span*.5)x+=span;
+      if(y<0)y+=height;
+      if(z<z0)z+=length;
+      const shutter=(.019+size*.026)*(far?1.6:1);
+      a[i]=x; a[i+1]=y; a[i+2]=z;
+      a[i+3]=x+wind*shutter; a[i+4]=y-fall*shutter; a[i+5]=z-velocity*shutter;
+      const depth=z-eye.z;
+      const fade=Math.min(1,Math.max(0,(depth-1)*.30),y*2,(height-y)*.5);
+      const alpha=opacity*(.42+.58*size)*fade*(1-.60*Math.min(1,Math.max(0,y-eye.y)*.21));
+      c[n*8+3]=alpha*.08;
+      c[n*8+7]=alpha;
+    }
+    pos.needsUpdate=tint.needsUpdate=true;
+  }
+
   function ensureInit() {
     if (S.ok) return true;
     if (S.lost) return false;
@@ -1482,16 +1530,8 @@
       scene.add(leftRumble); scene.add(rightRumble);
 
       const rainCount = PERF.tier === 'low' ? 120 : PERF.tier === 'med' ? 240 : 360;
-      const rPos = new Float32Array(rainCount * 6);
-      for (let i = 0; i < rainCount; i++) {
-        const rx = (Math.random() - 0.5) * 65, ry = Math.random() * 26, rz = Math.random() * 75 - 6;
-        rPos[i * 6 + 0] = rx; rPos[i * 6 + 1] = ry; rPos[i * 6 + 2] = rz;
-        rPos[i * 6 + 3] = rx - 0.22; rPos[i * 6 + 4] = ry - 1.5; rPos[i * 6 + 5] = rz - 0.65;
-      }
-      const rainGeo = new THREE.BufferGeometry();
-      rainGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
-      const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xd4ecff, transparent: true, opacity: 0.58 }));
-      rainLines.visible = false; scene.add(rainLines);
+      const rainLines = rainLayer(THREE, rainCount, false);
+      scene.add(rainLines);
 
       S.ok = true;
       S.canvas = canvas;
@@ -1688,16 +1728,7 @@
 
       // Far misty angled rain curtain (layered depth behind close fast streaks)
       const rainFarCount = PERF.tier === 'low' ? 80 : PERF.tier === 'med' ? 165 : 260;
-      const rfPos = new Float32Array(rainFarCount * 6);
-      for (let i = 0; i < rainFarCount; i++) {
-        const rx = (Math.random() - 0.5) * 110, ry = Math.random() * 34, rz = 12 + Math.random() * 115;
-        rfPos[i * 6 + 0] = rx; rfPos[i * 6 + 1] = ry; rfPos[i * 6 + 2] = rz;
-        rfPos[i * 6 + 3] = rx - 0.35; rfPos[i * 6 + 4] = ry - 2.6; rfPos[i * 6 + 5] = rz - 0.5;
-      }
-      const rainFarGeo = new THREE.BufferGeometry();
-      rainFarGeo.setAttribute('position', new THREE.BufferAttribute(rfPos, 3));
-      S.rainFarLines = new THREE.LineSegments(rainFarGeo, new THREE.LineBasicMaterial({ color: 0xa8c6df, transparent: true, opacity: 0.28, depthWrite: false }));
-      S.rainFarLines.visible = false;
+      S.rainFarLines = rainLayer(THREE, rainFarCount, true);
       scene.add(S.rainFarLines);
 
       // Wet-road puddle splash rings ahead of car (pooled shared geometry + texture)
@@ -2454,7 +2485,7 @@
     }
   }
 
-  function renderOverlay(race, camMode, now, W, H, exhaustScreen) {
+  function renderOverlay(race, camMode, now, W, H) {
     const ctx = S.overlayCtx;
     if (!ctx) return;
     const p = race.player, stage = race.stage;
@@ -2463,13 +2494,12 @@
     const reduced = !!window.NFSPlatform?.reducedMotion;
     const hasSpeedFx = !reduced && (!!p.nitroActive || (p.slingshotTimer || 0) > 0);
     const hasDraft = !reduced && (p.draftCharge || 0) > 0.08 && !p.nitroActive;
-    const hasBackfire = camMode !== 'hood' && p.backfire > 0 && !!exhaustScreen;
     const hasSparks = race.sparks && race.sparks.length > 0;
     const hasPips = S.rivalPips && S.rivalPips.length > 0;
     const hasCritDmg = (p.damage || 0) >= 3.6 && (p.wreckTimer || 0) <= 0;
     const hasRainGlass = camMode === 'hood' && (S.lastRainAmt > 0.08 || (stage && stage.weather === 'rain'));
     const hasSunFlare = !!(S.sunScreen && S.sunScreen.alpha > 0.02);
-    const hasFx = camMode === 'hood' || hasSpeedFx || hasDraft || hasBackfire || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
+    const hasFx = camMode === 'hood' || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
 
     if (S.lastCamMode === 'hood' && camMode !== 'hood') {
       if (typeof ctx.reset === 'function') ctx.reset();
@@ -2686,15 +2716,6 @@
       }
       ctx.restore();
     }
-    // Exhaust backfire projected directly from the car's REAL 3D exhaust tip!
-    if (camMode !== 'hood' && p.backfire > 0 && exhaustScreen) {
-      const bf = p.backfire / 0.16;
-      const fg = ctx.createRadialGradient(exhaustScreen.x, exhaustScreen.y, 1, exhaustScreen.x, exhaustScreen.y, 24 * bf + 6);
-      fg.addColorStop(0, `rgba(255,250,220,${0.92 * bf})`);
-      fg.addColorStop(0.45, `rgba(255,150,40,${0.72 * bf})`);
-      fg.addColorStop(1, 'rgba(60,140,255,0)');
-      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(exhaustScreen.x, exhaustScreen.y, 24 * bf + 6, 0, Math.PI * 2); ctx.fill();
-    }
     if (race.sparks && race.sparks.length) {
       ctx.save();
       for (const sp of race.sparks) {
@@ -2872,6 +2893,59 @@
     }
   }
 
+  // Alpha atlas for the existing skid batch. Left half is a soft rounded
+  // chassis footprint, right half is the tighter tyre contact. Trails sample
+  // the fully opaque centre of the chassis tile.
+  function contactMap(T) {
+    const pixels=new Uint8Array(128*64*4).fill(255);
+    for(let y=0;y<64;y++) for(let x=0;x<128;x++) {
+      const u=((x%64)-31.5)/31, v=(y-31.5)/31;
+      const r=x<64 ? Math.pow(u**6+v**6,1/6) : Math.sqrt(u*u+v*v);
+      const t=Math.max(0,Math.min(1,(r-(x<64?.35:.16))/(x<64?.65:.84)));
+      pixels[4*(y*128+x)+3]=Math.round(255*(1-t*t*(3-2*t)));
+    }
+    const tex=new T.DataTexture(pixels,128,64);
+    tex.magFilter=tex.minFilter=T.LinearFilter;
+    tex._nfsOwned=true;
+    tex.needsUpdate=true;
+    return tex;
+  }
+
+  // Project onto the road grade independently of body pitch, lean and
+  // steering. This also follows spins and camera changes during replay.
+  function contactPatches(batch,car,roadIndex,low) {
+    if(!car?.visible || batch.count+5>batch.pos.count/4) return;
+    const data=car.userData, origin=car.position, yaw=car.rotation.y;
+    const distance=origin.distanceTo(S.camera.position);
+    if(distance>=95) return;
+    const i=Math.floor(roadIndex);
+    const roadYaw=BUF.yaws[i]+(BUF.yaws[i+1]-BUF.yaws[i])*(roadIndex-i);
+    const s=Math.sin(roadYaw), c=Math.cos(roadYaw);
+    const opacity=Math.min(1,(95-distance)/28);
+    const uv=batch.mesh.geometry.attributes.uv;
+    function patch(x,z,w,d,angle,alpha,tile) {
+      const a=Math.cos(angle), b=Math.sin(angle), start=batch.count++*4;
+      for(let k=0;k<4;k++) {
+        const u=k&1,v=k>>1;
+        const dx=x+a*(u-.5)*w+b*(v-.5)*d, dz=z-b*(u-.5)*w+a*(v-.5)*d;
+        const f=Math.max(0,Math.min(TOTAL_SEGS-.001,roadIndex+(s*dx+c*dz)/ROAD_SEG_LEN));
+        const j=f|0, y=BUF.ys[j]+(BUF.ys[j+1]-BUF.ys[j])*(f-j);
+        batch.pos.setXYZ(start+k,origin.x+dx,y+.018,origin.z+dz);
+        batch.colour.setXYZW(start+k,0,0,0,alpha*opacity);
+        uv.setXY(start+k,(tile+u)*.5,v);
+      }
+    }
+    patch(0,0,data.width*1.76,data.len*1.32,yaw,.70,0);
+    const near=Math.min(1,((low?22:40)-distance)/8);
+    if(near<=0 || !data.wheels) return;
+    const a=Math.cos(yaw), b=Math.sin(yaw);
+    for(const wheel of data.wheels) {
+      const p=wheel.userData.contact || wheel.position;
+      const r=wheel.userData.radius || data.wheelR || .32;
+      patch(a*p.x+b*p.z,a*p.z-b*p.x,r*2.20,r*3.18,yaw+wheel.rotation.y,.91*near,1);
+    }
+  }
+
   // Sample the rear axle in road coordinates so wakes stay at the shedding
   // point through turns, height changes, camera changes and the lap seam.
   // Smoke and spray share one transparent draw, tyre tracks use one more.
@@ -2910,7 +2984,8 @@
     }
     const map=new T.CanvasTexture(canvas);
     map._nfsOwned=true;
-    const wakes=batch('Wheel spray',256,map), marks=batch('Skid trails',128,null);
+    const wakes=batch('Wheel spray',260,map), marks=batch('Skid trails',128+16*5,contactMap(T));
+    marks.mesh.geometry.attributes.uv.setUsage(T.DynamicDrawUsage);
     wakes.mesh.renderOrder=3;
     marks.mesh.renderOrder=1;
     return {wakes,marks,next:0,tick:0,links:new WeakMap(),pool:Array.from({length:256},()=>({life:0}))};
@@ -3020,13 +3095,134 @@
         const point=h>=2?a:b, side=(h&1) ? .112:-.112;
         marks.pos.setXYZ(j+h,point.px+dz*side/len,point.py+.016,point.pz-dx*side/len);
         marks.colour.setXYZW(j+h,.015,.013,.012,a.dark*Math.min(1,point.life*3));
+        marks.mesh.geometry.attributes.uv.setXY(j+h,.25,.5);
       }
     }
+    // A short jet along the exhaust axis, depth tested against the bumper.
+    // Reuse the warmed spray atlas instead of rasterizing a new canvas
+    // gradient on the first high-rpm shift. Radiance feeds the HDR pass.
+    const outlet=S.playerGroup.userData.exhaustLocal;
+    if (p.backfire>0 && outlet && S.playerGroup.visible) {
+      const chassis=S.playerGroup.userData.sprungBody || S.playerGroup;
+      const energy=Math.min(1,p.backfire/.16);
+      const pulse=.85+.15*Math.sin(race.time*117);
+      for(let n=0;n<4;n++) {
+        const t=n/3, reach=t*pulse*(.08+.34*energy);
+        const tip=S.tmpVec.set(outlet[0],outlet[1]+.06*reach,outlet[2]-reach);
+        chassis.localToWorld(tip);
+        const size=(.105+.072*energy)*(1-.55*t), j=wakes.count++*4;
+        for(let k=0;k<4;k++) {
+          const x=(k&1?size:-size);
+          wakes.pos.setXYZ(j+k,tip.x+x*cos,tip.y+(k>=2?size:-size),tip.z-x*sin);
+          wakes.colour.setXYZW(j+k,n===0?.65:4.2-2*t,n===0?1.55:1.45-t,n===0?3.8:.23-.2*t,energy*(1-.55*t));
+        }
+      }
+    }
+    contactPatches(marks,S.playerGroup,behind,low);
+    for(let i=0;i<race.rivals.length;i++) {
+      const r=race.rivals[i];
+      if(r.ghost || r.eliminated || r.finished) continue;
+      const d=((r.z-p.z+wrap*1.5)%wrap-wrap*.5)/segLen;
+      if(d>=-LOOK_BEHIND && d<=42) contactPatches(marks,S.rivalPool[i].mesh,behind+d,low);
+    }
+    if(marks.count) marks.mesh.geometry.attributes.uv.needsUpdate=true;
     for(const group of [wakes,marks]) {
       group.mesh.visible=group.count>0;
       if(!group.count) continue;
       group.mesh.geometry.setDrawRange(0,group.count*6);
       group.pos.needsUpdate=group.colour.needsUpdate=true;
+    }
+  }
+
+  // One analytic luminaire per car. Lit panels use the nearest working
+  // fixture, without adding a point-light loop to every pixel of the city.
+  // The view-to-body transform keeps rain and heater lines attached to the
+  // glass as the chassis rolls and the replay camera moves around it.
+  function mountFinish(car) {
+    const T=window.THREE;
+    if (!car.userData.isExternalGLB || PERF.tier==='low') return;
+    const u=car.userData.finish={
+      gtFixture:{value:new T.Vector4()}, gtLight:{value:new T.Vector4()},
+      gtBody:{value:new T.Matrix4()}
+    };
+    const seen=new Set();
+    function coat(m) {
+      const tag=m?.userData?.gtFinish;
+      if (!tag || seen.has(m) || !m.isMeshStandardMaterial ||
+          m.onBeforeCompile!==T.Material.prototype.onBeforeCompile) return;
+      seen.add(m);
+      const pane=tag==='glass';
+      m.customProgramCacheKey=()=>'gt-finish-1-'+tag;
+      m.onBeforeCompile=shader=>{
+        const token=shader.fragmentShader.includes('#include <opaque_fragment>')?
+          '#include <opaque_fragment>':'#include <output_fragment>';
+        if (!shader.fragmentShader.includes(token))return;
+        Object.assign(shader.uniforms,u);
+        shader.fragmentShader='uniform vec4 gtFixture,gtLight; uniform mat4 gtBody;\n'+
+          shader.fragmentShader.replace(token,`
+          vec3 shellP=(gtBody*vec4(-vViewPosition,1.)).xyz;
+          vec3 shellV=normalize(vViewPosition);
+          vec3 fixtureL=gtFixture.xyz+vViewPosition;
+          float lampD2=max(dot(fixtureL,fixtureL),.1);
+          fixtureL*=inversesqrt(lampD2);
+          float lobe=clamp(dot(normal,normalize(shellV+fixtureL)),0.,1.);
+          float nDotL=max(dot(normal,fixtureL),0.);
+          float rim=1.-max(0.,dot(normal,shellV));
+          vec3 pool=gtLight.rgb*(gtFixture.w*61./(lampD2+12.));
+          outgoingLight+=pool*nDotL*(diffuseColor.rgb*.89+(.27+rim*.5)*pow(lobe,24.)+2.7*pow(lobe,175.));
+          ${pane?`
+          // Backlight heating grid. Filter the spacing in screen space to
+          // avoid shimmer when a rival recedes below a few pixels in height.
+          float coil=shellP.y*23.;
+          float span=max(fwidth(coil),.002);
+          float lines=1.-smoothstep(.012,.012+span*.55,abs(fract(coil)-.5));
+          float grid=lines*(1.-smoothstep(.48,1.,span))*smoothstep(.52,.85,-shellP.z);
+          outgoingLight=mix(outgoingLight,vec3(.105,.052,.023),.19*grid);
+          vec3 reflected=reflect(-shellV,normal)*mat3(viewMatrix);
+          float sky=smoothstep(-.03,.62,reflected.y);
+          outgoingLight+=vec3(.038,.063,.093)*sky*(.35+rim*1.6);
+          if(gtLight.w>.03) {
+            vec2 paneUV=vec2(shellP.x+shellP.z,shellP.y)*vec2(38.,30.);
+            vec2 cell=floor(paneUV);
+            vec3 h=fract(cell.xyx*vec3(.1031,.1030,.0973));
+            h+=dot(h,h.yzx+33.33);
+            vec2 offset=fract((h.xx+h.yz)*h.zy);
+            vec2 dr=fract(paneUV)-.5-(offset-.5)*.67;
+            float radius=length(dr);
+            float bead=(1.-smoothstep(.03,.065+.135*offset.x,radius))*(1.-smoothstep(.3,1.1,fwidth(paneUV.y)));
+            outgoingLight+=gtLight.w*bead*(vec3(.12,.16,.19)+pool*.78)*smoothstep(-.06,.10,dr.y);
+          }`:`
+          // Dried road film along the sill, washed down by rain.
+          float grit=(1.-smoothstep(.08,.46,shellP.y))*(1.-gtLight.w*.74);
+          outgoingLight=mix(outgoingLight,vec3(.066,.054,.044)+outgoingLight*.48,grit*.25);
+          `}
+          ${token}`);
+      };
+    }
+    car.traverse(o=>{if(o.isMesh) Array.isArray(o.material)?o.material.forEach(coat):coat(o.material);});
+  }
+
+  function lightFinish(car,wet,night,cool) {
+    const u=car?.userData.finish;
+    if(!u || !car.visible)return;
+    const body=car.userData.sprungBody||car;
+    body.updateWorldMatrix(true,false);
+    u.gtBody.value.copy(body.matrixWorld).invert().multiply(S.camera.matrixWorld);
+    const lamp=u.gtFixture.value;
+    lamp.set(0,0,0,0);
+    u.gtLight.value.set(cool?.46:1,cool?.72:.51,cool?1:.18,wet);
+    const brightness=Math.min(1,night*1.7+wet*.42);
+    if (brightness<.04) return;
+    let best=14*14;
+    for (const m of S.visibleLamps) {
+      if(!m.visible)continue;
+      const x=m.position.x+1.15*Math.cos(m.rotation.y);
+      const z=m.position.z-1.15*Math.sin(m.rotation.y);
+      const d2=(car.position.x-x)**2+(car.position.z-z)**2;
+      if (d2>=best) continue;
+      best=d2;
+      lamp.set(x,m.position.y+5.85,z,1).applyMatrix4(S.camera.matrixWorldInverse);
+      lamp.w=brightness*Math.min(1,(196-d2)/122);
     }
   }
 
@@ -3041,6 +3237,9 @@
     const body=new window.THREE.Group();
     body.name='Sprung body';
     root.attach(axle);
+    // The GLB's axle frame may have a centering correction. The hub offsets
+    // are rigid in that frame, so convert to car-local coordinates only once.
+    for(const wheel of data.wheels) wheel.userData.contact=wheel.position.clone().applyMatrix4(axle.matrix);
     for (const part of root.children.slice()) {
       if (part!==axle && !data.headCones?.includes(part) && part.geometry?.type!=='PlaneGeometry') body.add(part);
     }
@@ -3110,8 +3309,9 @@
     const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer;
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
-      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true });
+      S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true });
       mountSuspension(S.playerGroup);
+      mountFinish(S.playerGroup);
       S.playerGroup.rotation.order = 'YXZ';
       S.playerGroup.traverse((o) => {
         if (o.isMesh && !o.material?.transparent) o.castShadow = o.receiveShadow = true;
@@ -3655,7 +3855,7 @@
       const rKey = r.car.id + '|' + (r.color || '') + (r.ghost ? '|G' : '') + '|v' + rVer;
       if (entry.key !== rKey) {
         S.scene.remove(entry.mesh); disposeObj(entry.mesh);
-        entry.mesh = window.NFSCarModels.buildCar(r.car, r.color, { detail: 'race' });
+        entry.mesh = window.NFSCarModels.buildCar(r.car, r.color, { detail: 'race', projectedContact: true });
         if (r.ghost) {
           entry.mesh.traverse(ch => {
             if (!ch.isMesh || !ch.material) return;
@@ -3672,6 +3872,7 @@
           if(ch.isMesh && !ch.material?.transparent) ch.receiveShadow=true;
         });
         mountSuspension(entry.mesh);
+        if(!r.ghost)mountFinish(entry.mesh);
         S.scene.add(entry.mesh); entry.key = rKey;
       }
       const dSeg = relDist(r.z, p.z) / segLen;
@@ -4068,6 +4269,9 @@
     const isStageRain = !!(race.stage && race.stage.weather === 'rain');
     const rainAmt = (fx && typeof fx.rain === 'number') ? fx.rain : (isStageRain ? 0.85 : 0);
     S.lastRainAmt = rainAmt;
+    const coolLights=race.stage.id==='murree'||race.stage.id==='islamabad';
+    lightFinish(S.playerGroup,rainAmt,S.todState.nightFactor,coolLights);
+    for(const entry of S.rivalPool)lightFinish(entry.mesh,rainAmt,S.todState.nightFactor,coolLights);
     if (S.skyMesh && S.skyMesh.userData && S.skyMesh.userData.isAtmosphericSky && S.skyMesh.material && S.skyMesh.material.uniforms && S.skyMesh.material.uniforms.uRain) {
       S.skyMesh.material.uniforms.uRain.value = rainAmt;
     }
@@ -4093,47 +4297,14 @@
       }
     }
 
-    // dt-driven multi-depth angled monsoon rain streaks (close fast + far misty curtain)
     const gustX = fx && typeof fx.gust === 'number' ? fx.gust * 16 : (isStageRain ? -2.2 : 0);
-    if (rainOn && !paused) {
-      const slantX = (gustX * 0.032) - 0.16;
-      const arr = S.rainLines.geometry.attributes.position.array;
-      const drop = (52 + rainAmt * 16) * stepDt, rush = (18 + (p.speed || 0) * 0.45) * stepDt;
-      const gustDx = gustX * stepDt;
-      for (let i = 0; i < arr.length; i += 6) {
-        arr[i] += gustDx; arr[i + 3] = arr[i] + slantX;
-        arr[i + 1] -= drop; arr[i + 4] = arr[i + 1] - 1.55;
-        arr[i + 2] -= rush; arr[i + 5] = arr[i + 2] - 0.65;
-        if (arr[i + 1] < 0 || arr[i + 2] < -10) {
-          const x = (Math.random() - 0.5) * 65, y = 22 + Math.random() * 6, z = 45 + Math.random() * 35;
-          arr[i] = x; arr[i + 3] = x + slantX;
-          arr[i + 1] = y; arr[i + 4] = y - 1.55;
-          arr[i + 2] = z; arr[i + 5] = z - 0.65;
-        }
-      }
-      S.rainLines.geometry.attributes.position.needsUpdate = true;
-      S.rainLines.position.set(targetPx, 0, 0);
-      S.rainLines.material.opacity = Math.min(0.72, 0.25 + rainAmt * 0.46);
-
-      if (S.rainFarLines) {
-        const farr = S.rainFarLines.geometry.attributes.position.array;
-        const fDrop = (36 + rainAmt * 10) * stepDt, fRush = (10 + (p.speed || 0) * 0.25) * stepDt;
-        const fSlant = slantX * 1.45;
-        for (let i = 0; i < farr.length; i += 6) {
-          farr[i] += gustDx * 0.6; farr[i + 3] = farr[i] + fSlant;
-          farr[i + 1] -= fDrop; farr[i + 4] = farr[i + 1] - 2.6;
-          farr[i + 2] -= fRush; farr[i + 5] = farr[i + 2] - 0.45;
-          if (farr[i + 1] < -2 || farr[i + 2] < 4) {
-            const x = (Math.random() - 0.5) * 110, y = 28 + Math.random() * 8, z = 72 + Math.random() * 58;
-            farr[i] = x; farr[i + 3] = x + fSlant;
-            farr[i + 1] = y; farr[i + 4] = y - 2.6;
-            farr[i + 2] = z; farr[i + 5] = z - 0.45;
-          }
-        }
-        S.rainFarLines.geometry.attributes.position.needsUpdate = true;
-        S.rainFarLines.position.set(targetPx * 0.6, 0, 0);
-        S.rainFarLines.material.opacity = Math.min(0.38, 0.14 + rainAmt * 0.22);
-      }
+    if (rainOn) {
+      const velocity = Math.max(0,p.speed||0)/3.6;
+      const wind = Math.max(-8,Math.min(8,gustX));
+      advanceRain(S.rainLines,paused?0:stepDt,wind,velocity,rainAmt,S.camera.position);
+      advanceRain(S.rainFarLines,paused?0:stepDt,wind,velocity,rainAmt,S.camera.position);
+      S.rainLines.position.x=targetPx;
+      S.rainFarLines.position.x=targetPx*.6;
     }
 
     // Wet-road puddle splash rings ahead of the car during rain
@@ -4319,16 +4490,6 @@
       }
     }
 
-    // Project actual 3D exhaust tip onto 2D overlay screen coords
-    let exhaustScreen = null;
-    if (p.backfire > 0 && S.playerGroup.userData.exhaustLocal) {
-      const ex = S.playerGroup.userData.exhaustLocal;
-      S.tmpVec.set(ex[0], ex[1], ex[2]);
-      (S.playerGroup.userData.sprungBody || S.playerGroup).localToWorld(S.tmpVec);
-      S.tmpVec.project(S.camera);
-      exhaustScreen = { x: (S.tmpVec.x * 0.5 + 0.5) * w, y: (-S.tmpVec.y * 0.5 + 0.5) * h };
-    }
-
     S.canvas.style.display = 'block';
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
@@ -4374,7 +4535,7 @@
       if (uncull) for (const part of uncull) part.frustumCulled = true;
     }
     if (race.cameraShot) S.overlayCanvas.style.display='none';
-    else renderOverlay(race, camMode, paused ? 0 : now, w, h, exhaustScreen);
+    else renderOverlay(race, camMode, paused ? 0 : now, w, h);
     return true;
   }
 

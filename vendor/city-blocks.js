@@ -61,11 +61,14 @@
       for (let i=0;i<4;i++) {
         const x=i*128;
         const tile=i*7+j*3, warm=rand()<.28;
-        const margin=glassTower?5:brick ? 27 : 14+(i%3)*4;
+        const margin=glassTower ? (i===2 ? 16 : 8) : brick ? 27 : 14+(i%3)*4;
         const left=x+margin, w=128-margin*2;
         // Salt streaks, drain stains and reveal shadows.
         for(let k=0;k<22;k++) rect(x+rand()*126,y,1+rand()*2,10+rand()*70,'rgba(63,48,40,.064)');
-        rect(left-4,y+17,w+8,81,'#877e70');
+        // Recessed top and side returns with a dark drip groove under the
+        // sill. Bake once so even the most distant rows have depth cues.
+        rect(left-5,y+14,w+10,82,'#c1b8a6');
+        rect(left-4,y+17,w+8,81,'#766b5e');
         rect(left-2,y+18,w+4,78,'#383837');
         const glass=ctx.createLinearGradient(x,y+22,x,y+88);
         glass.addColorStop(0,'#293640');glass.addColorStop(.28,'#7c929f');glass.addColorStop(.64,'#34414d');glass.addColorStop(1,'#202b3a');
@@ -76,8 +79,8 @@
           mask(lights,left,y+22,w,70,lamp);
           if(rand()<.66) mask(lights,left+(rand()<.5?0:w*.5),y+22,w*.5,70,'rgba(16,14,12,.82)');
         }
-        if(tile%3===1 || glassTower) {
-          for(let k=0;k<3+tile%10;k++) {
+        if(tile%3===1 || (glassTower && tile%5!==3)) {
+          for(let k=0;k<2+tile%14;k++) {
             rect(left,y+22+k*4,w,2.7,'rgba(236,230,210,.44)');
             mask(lights,left,y+22+k*4,w,2,'rgba(0,0,0,.63)');
           }
@@ -95,7 +98,9 @@
         }
         solid(x+62,y+20,4,74,'#383e42');
         solid(left,y+42,w,3,'#353637');
-        rect(left-5,y+100,w+14,10,'rgba(30,23,14,.29)');
+        const run=ctx.createLinearGradient(0,y+102,0,y+128);
+        run.addColorStop(0,'rgba(47,38,29,.56)');run.addColorStop(1,'rgba(47,38,29,0)');
+        rect(left-5,y+100,w+14,25,run);
         rect(left-6,y+94,w+12,11,'#ada799');
         rect(left-6,y+94,w+12,4,'#f6f3e9');
         if (balcony && i!==2 || brick && j%2===1) {
@@ -178,6 +183,20 @@
     const inset=bayCount>=4 ? width/bayCount*(seed%2) : .16;
     const left=seed%4===1 ? inset : .16, right=width-(seed%4===3 ? inset : .16);
     slab(.03,width-.03,-.24,.04,depth+.15,trim);
+    // A raised stair head and half-landing lights break up long flat
+    // elevations. Their geometry shares the existing close roof batch.
+    if(floors>2 && bayCount>=3 && seed%3!==0 && !terrace) {
+      const step=width/bayCount, bay=1+(seed>>3)%(bayCount-2);
+      const x=(bay+.5)*step, half=step*.49;
+      const face=depth+.23, cap=.84+seed%4*.35;
+      slab(x-half,x+half,-h,cap,face,wall);
+      slab(x-half-.14,x+half+.14,cap,cap+.19,face+.19,trim);
+      for(let f=1;f<floors;f++) {
+        const y=-f*storey, a=x-half*.55, b=x+half*.55;
+        quad(point(a,y+.7,face+.02),point(b,y+.7,face+.02),
+          point(b,y-.58,face+.02),point(a,y-.58,face+.02),rail,.67);
+      }
+    }
     for(let f=1;f<floors;f++) {
       const floor=-f*storey;
       slab(left,right,floor-.05,floor+.14,depth,trim);
@@ -233,11 +252,14 @@
         if (Math.abs(route.turn[n])>.027 || (route.gap[n] & (ring[0]>0 ? 1 : 2))) continue;
         const {p,uv,col,roofP,roofC}=batch;
         const a=route.heading[n], s=Math.sin(a), c=Math.cos(a);
-        const seed=(n*13+Math.abs(ring[0])*19)%103;
+        // Keep the survey side in the hash. Mirrored lots should not select
+        // identical masonry, blind patterns and canopies. Preserve heights.
+        const seed=(Math.imul(n+index*37+Math.round(ring[0])*13,0x45d9f3b)>>>0)%103;
         const {edge,winding,area}=streetEdge(ring);
         // Keep recorded heights. For missing tags, avoid a tower on a shed lot.
         const dense=id==='islamabad'||id==='karachi';
-        const estimate=area<85 ? 1+seed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+seed%4 : 2+seed%3;
+        const hSeed=(n*13+Math.abs(ring[0])*19)%103;
+        const estimate=area<85 ? 1+hSeed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+hSeed%4 : 2+hSeed%3;
         const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
         const h=height||floors*3.25, y=route.elevation[n]+h;
         const color=new T.Color(wallPalettes[id][seed%6]);
@@ -256,9 +278,12 @@
           const len=v.distanceTo(w);
           if (len<.3) continue;
           const u=Math.max(.25,Math.round(len/3.2)*.25);
+          const brick=id==='lahore'||id==='peshawar';
+          const tint=((seed+i)&1) ? 1 : brick ? .81 : .87;
           const base=-h-6, v0=base*floors/(h*8);
-          vertex(v,0,0,0,1); vertex(w,0,u,0,1); vertex(v,base,0,v0,.45);
-          vertex(w,0,u,0,1); vertex(w,base,u,v0,.45); vertex(v,base,0,v0,.45);
+          const edgePhase=(i*3%4)*.25;
+          vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,.38);
+          vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,.38); vertex(v,base,edgePhase,v0,.38);
           if(i===edge && Math.abs(ring[2*i]+ring[(2*i+2)%ring.length])<158 && floors>1)
             sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id);
         }

@@ -157,6 +157,16 @@
     const src=mesh.geometry, {position,uv}=src.attributes;
     if (!position || !uv || !src.index) return;
     const pine=key==='tree_pine', palm=key==='tree_palm';
+    // The GLB stores the root at V=1. The shared corridor frond atlas
+    // runs from U=0 to U=1, across the leaf at V=.5.
+    const blades=palm && window.Districts?.palmBladeMap?.(T);
+    if(blades) {
+      mesh.material.map=blades;
+      mesh.material.color.setHex(0x85a353);
+      mesh.material.emissive.setRGB(.008,.019,.002);
+      mesh.material.alphaTest=.35;
+      mesh.material.alphaToCoverage=+T.REVISION>=187;
+    }
     const p=[],tex=[],col=[],faces=[];
     // The palm's growing point is at the top of its leaning trunk.
     const px=palm?.64:0, pz=palm?-.12:0;
@@ -170,7 +180,8 @@
         const rise=layer===0 ? 0 : palm ? 1.95*tip :
           layer===1 ? .27+tip*.55 : .42+tip*1.02;
         p.push(px+r*(dx*c-dz*s),y+rise,pz+r*(dx*s+dz*c));
-        tex.push(uv.getX(i),uv.getY(i));
+        if(blades)tex.push(tip,uv.getX(i));
+        else tex.push(uv.getX(i),uv.getY(i));
         // Sunward tips catch yellow-green light. Deep branch crotches stay cool.
         const exposure=.58+tip*.45+.16*Math.min(1,y/10);
         const light=exposure*(layer===0?1:palm?1.11:.84);

@@ -554,6 +554,203 @@
     audi100:  { nose: 'audi100', tail: 'audi100', belt: 0.525, noseY: 0.435,tailY: 0.545,cabW: 0.85, rF: 0.13, rR: -0.24, bF: 0.32, bR: -0.39, bumpers: 'body',    trim: 'chrome', wheels: 'aero',   dualExhaust: true }
   };
 
+  // A hand-painted mountain road on the tailgate and a five-panel floral
+  // frieze along the bed. Each face has its own UVs so the dedication runs
+  // left to right from behind the truck, and never wraps onto the roof.
+  function paintTruckPanels(T) {
+    const cv=document.createElement('canvas');
+    cv.width=cv.height=512;
+    const c=cv.getContext('2d');
+    const gold='#ffd570', ivory='#fff4d7', blue='#004477', teal='#007468', red='#b92235';
+    const rect=(color,...p)=>{ c.fillStyle=color; c.fillRect(...p); };
+    const oval=(color,x,y,w,h,a=0)=>{
+      c.fillStyle=color; c.beginPath(); c.ellipse(x,y,w,h,a,0,Math.PI*2); c.fill();
+    };
+    const poly=(color,...p)=>{
+      c.fillStyle=color; c.beginPath(); c.moveTo(p[0],p[1]);
+      for(let i=2;i<p.length;i+=2) c.lineTo(p[i],p[i+1]);
+      c.closePath(); c.fill();
+    };
+    function rose(x,y,r) {
+      for(let k=0;k<10;k++) {
+        const a=k*Math.PI/5, dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+        oval(ivory,x+.62*dx,y+.62*dy,r*.41,r*.21,a);
+        oval('#e6294b',x+.55*dx,y+.55*dy,r*.39,r*.15,a);
+      }
+      oval('#8c152e',x,y,r*.45,r*.45);
+      oval(gold,x,y,r*.32,r*.32);
+      oval('#341935',x,y,r*.15,r*.15);
+    }
+    function trim(y) {
+      rect(blue,0,y-14,512,28);
+      for(let x=0;x<=512;x+=32) {
+        poly(gold,x-16,y,x,y-13,x+16,y,x,y+13);
+        poly(red,x-11,y,x,y-10,x+11,y,x,y+10);
+        oval(ivory,x,y,4,4);
+        oval('#30b298',x+16,y-9,4,4);
+        oval('#30b298',x+16,y+9,4,4);
+      }
+    }
+    rect(red,0,0,512,512);
+    rect(gold,10,9,492,246);
+    rect(teal,14,13,484,238);
+    rect('#073738',54,16,404,40);
+    c.font='bold 23px Georgia, serif'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillStyle=ivory; c.fillText('PAKISTAN  ·  MASHALLAH',256,37,387);
+    for(const x of [34,478]) for(let y=32;y<248;y+=41) rose(x,y,18);
+    // Snowcaps and a sunlit river framed by the foothills.
+    rect(gold,54,56,404,192);
+    const sky=c.createLinearGradient(0,58,0,222);
+    sky.addColorStop(0,'#0369b5'); sky.addColorStop(.4,'#83e3f8');
+    sky.addColorStop(.6,'#ffe7a2'); sky.addColorStop(1,'#168682');
+    c.save(); c.beginPath(); c.rect(59,61,394,182); c.clip();
+    rect(sky,59,61,394,182);
+    oval('#ffb045',290,116,32,32); oval(ivory,290,116,24,24);
+    for(const [x,y,h] of [[111,101,71],[211,79,92],[363,94,74],[158,115,54]]) {
+      poly('#4167a3',x-h,y+h,x,y,x+h,y+h);
+      poly('#b6e3e9',x-h,y+h,x,y,x-h*.24,y+h*.56);
+      poly(ivory,x-h*.49,y+h*.49,x,y,x+h*.46,y+h*.46,x+h*.21,y+h*.32,x+h*.27,y+h*.5,x,y+h*.22,x-h*.18,y+h*.39,x-h*.18,y+h*.28);
+    }
+    poly('#126675',59,126,205,163,348,153,453,126,453,178,59,182);
+    rect('#149aae',59,174,394,69);
+    for(let i=0;i<18;i++) rect(i%2?ivory:gold,273+Math.sin(i*4)*32,175+3.8*i,22+i,1.9);
+    for(const flip of [false,true]) {
+      c.save();
+      if(flip) {c.translate(512,0);c.scale(-1,1);}
+      poly('#0e844d',59,151,226,181,149,196,251,243,59,243);
+      poly('#a4c739',59,184,149,196,251,243,224,243,126,202);
+      for(let i=0;i<5;i++) {
+        const x=85+i*25, y=207-i*5,h=flip?81-11*i:62-8*i;
+        rect('#3a2024',x-2,y-h,4,h);
+        for(let j=0;j<4;j++) poly(j%2?'#004738':'#083a30',x,y-h+j*h*.17,x-h*.21,y-h*.62+j*h*.17,x+h*.21,y-h*.62+j*h*.17);
+      }
+      rose(81,221,19);
+      c.restore();
+    }
+    c.restore();
+    trim(282);
+    for(let i=0;i<5;i++) {
+      const x=(i+.5)*102.4;
+      rect(gold,x-49,322,98,172);
+      rect(i%2?teal:blue,x-45,327,90,164);
+      poly(red,x-40,479,x-40,368,x,333,x+40,368,x+40,479);
+      oval('#082847',x,397,39,47);
+      rose(x,397,34);
+      for(const side of [-1,1]) {
+        oval(gold,x+side*18,457,21,9,-side*.65);
+        oval('#189758',x+side*18,457,18,6,-side*.65);
+      }
+      poly(gold,x-9,467,x,454,x+9,467,x,480);
+    }
+    trim(498);
+    // Chips cluster on board joints and fasteners. Keep generation independent
+    // of the race seed and use the same atlas for the whole field.
+    for(let i=0;i<1100;i++) {
+      const x=(i*197.12)%512, y=(i*i*3.617)%512;
+      rect(i%3?'#43251947':'#ffe9ba61',x,y,1+i%4,.85);
+    }
+    for(const y of [8,55,249,307,324,481]) {
+      rect('#341b27a6',0,y,512,3);
+      rect('#fff5be91',0,y+3,512,1.5);
+      for(let x=13;x<512;x+=26) {
+        oval('#2d2433',x,y+1,3,3); oval(ivory,x-.7,y,1.8,1.8);
+      }
+    }
+    const map=markShared(new T.CanvasTexture(cv));
+    if('colorSpace' in map) map.colorSpace=T.SRGBColorSpace;
+    else map.encoding=T.sRGBEncoding;
+    map.anisotropy=4;
+    return new T.MeshStandardMaterial({map,roughness:.58,metalness:.06});
+  }
+
+  // Paint, pressed trim and hardware are rigid. Bake the rack once, then
+  // clone only its scene nodes. Lights and rolling wheels remain independent.
+  let bedfordRack;
+  function truckRack(T) {
+    if(bedfordRack) return bedfordRack.clone();
+    const rack=bedfordRack=new T.Group();
+    rack.name='Bedford / painted cargo bed';
+    const material=(color,metalness=.16,roughness=.54)=>new T.MeshStandardMaterial({color,metalness,roughness});
+    const brass=material(0xe3ab4a,.49), steel=material(0xabb7af,.67,.34);
+    const wood=material(0x882733), enamel=material(0x077266), iron=material(0x372e2f,.42);
+    const paint=paintTruckPanels(T);
+    const slab=(mat,w,h,d,x,y,z)=>addBox(rack,w,h,d,x,y,z,mat);
+    function panel(x,y,z,yaw,width,height,top,bottom) {
+      const g=new T.PlaneGeometry(width,height), uv=g.attributes.uv;
+      for(let i=0;i<4;i++) uv.setY(i,1-(uv.getY(i)?top:bottom)/512);
+      const mesh=new T.Mesh(g,paint);
+      mesh.rotation.y=yaw; mesh.position.set(x,y,z);
+      rack.add(mesh);
+    }
+    // Vertical staves sit proud of the panels. Sills clear the tyre tops.
+    slab(wood,2.38,2.10,4.20,0,2.07,-1.18);
+    slab(iron,1.67,.39,4.21,0,.805,-1.18);
+    panel(0,2.235,-3.287,Math.PI,2.36,1.53,0,313);
+    for(const y of [1.032,1.447,3.043]) {
+      slab(enamel,2.5,.102,4.29,0,y,-1.18);
+      slab(brass,2.516,.033,4.306,0,y+.026,-1.18);
+    }
+    for(const side of [-1,1]) {
+      panel(side*1.196,2.24,-1.18,side*Math.PI/2,4.20,1.54,320,512);
+      for(let i=0;i<=5;i++) {
+        const z=-3.28+i*.84;
+        slab(iron,.086,2.01,.089,side*1.228,2.035,z);
+        slab(steel,.092,1.98,.065,side*1.238,2.035,z);
+        slab(enamel,.032,1.39,.038,side*1.275,2.23,z);
+        for(const y of [1.57,2.88]) slab(brass,.021,.078,.078,side*1.292,y,z).rotation.x=Math.PI/4;
+        if(i<5) {
+          slab(brass,.07,.161,.31,side*1.21,1.24,z+.42);
+          slab(iron,.084,.086,.215,side*1.22,1.24,z+.42);
+        }
+      }
+      const x=side*1.17;
+      slab(steel,.053,1.97,.061,x,2.046,-3.328);
+      for(const y of [1.645,2.545]) {
+        slab(iron,.18,.184,.054,x,y,-3.367);
+        slab(brass,.13,.11,.042,x,y,-3.408);
+        slab(steel,.067,.254,.042,x,y-.045,-3.44);
+      }
+      // Soot-dark tail lamp housings, steel hinge barrels and bumper ends.
+      slab(iron,.55,.285,.11,side*.863,1.237,-3.323);
+      slab(steel,.47,.206,.028,side*.863,1.237,-3.388);
+      slab(steel,.33,.076,.103,side*.435,1.444,-3.34);
+      slab(iron,.101,.21,.06,side*.435,1.386,-3.41);
+      slab(brass,.066,.11,.036,side*.435,1.39,-3.454);
+      slab(brass,.18,.119,.065,side*1.094,.597,-3.445);
+      // Mount the flaps and mirrors to the frame. A strapped fuel tank
+      // and two scuffed steps sit in the gap between the axles.
+      slab(iron,.378,.48,.058,side*1.026,.751,-2.395);
+      slab(steel,.389,.044,.068,side*1.026,.535,-2.395);
+      slab(iron,.23,.032,.032,side*1.15,1.77,1.584);
+      slab(steel,.043,.044,.184,side*1.138,1.474,1.138);
+      slab(iron,.35,.437,1.37,side*.998,.735,-.241);
+      for(const z of [-.68,.19]) slab(steel,.36,.45,.069,side*.998,.735,z);
+      for(const y of [.441,.634]) slab(steel,.302,.034,.619,side*1.084,y,.951);
+    }
+    // Scalloped chain fringe with reflector tabs and a stepped cab crown.
+    for(let i=-9;i<=9;i++) {
+      const h=.144+.11*Math.abs(Math.cos(i*.54));
+      slab(steel,.022,h,.027,i*.119,.49-h/2,-3.35);
+      slab(i%2?brass:enamel,.064,.064,.032,i*.119,.49-h,-3.35).rotation.z=Math.PI/4;
+    }
+    slab(wood,2.35,.68,.61,0,2.695,1.25);
+    for(let i=-5;i<=5;i++) {
+      const h=.485-.014*i*i;
+      slab(enamel,.196,h,.578,i*.21,3.025+h/2,1.25);
+      slab(brass,.206,.049,.602,i*.21,3.03+h,1.25);
+      slab(steel,.09,.09,.04,i*.21,3.036+h*.49,1.56).rotation.z=Math.PI/4;
+    }
+    panel(0,2.715,1.568,0,2.21,.565,320,512);
+    for(let i=0;i<5;i++) slab(steel,1.43,.031,.055,0,.874+i*.083,3.412);
+    batchRaceCar(rack,[]);
+    for(const child of rack.children) {
+      child.receiveShadow=true;
+      markShared(child.geometry);
+      markShared(child.material);
+    }
+    return rack.clone();
+  }
+
   function buildTrafficBox(colorHex, kind, high) {
     const THREE = window.THREE;
     const shMats = getSharedMats();
@@ -598,7 +795,7 @@
 
     const wheels = [];
     let wr = 0.48;
-    if ((isBus || isTruck) && !TRUCK_ART_MAT) {
+    if (isBus && !TRUCK_ART_MAT) {
       TRUCK_ART_MAT = markShared(new THREE.MeshStandardMaterial({ map: getTruckArtTexture(), roughness: 0.48, metalness: 0.12 }));
     }
 
@@ -659,40 +856,30 @@
         wheels.push(addWheel(g, sx * (W / 2 - 0.16), 0.48, -L * 0.28, 0.48, 0.32, 'steel', mats, false));
       }
     } else if (isTruck) {
-      // Bedford-style Pakistani truck art cargo box + sculpted cab + tall ornate taj crown!
-      g.add(makeExtrudedSideShape([[0.75, 0.46], [L / 2, 0.46], [L / 2, 1.48], [L * 0.35, 1.62], [L * 0.24, 2.28], [0.8, 2.32]], W * 0.88, 0.06, mats.accent, high));
-      // Cab windshield + side windows + chrome grille
-      addBox(g, W * 0.78, 0.62, 0.06, 0, 1.86, L * 0.29, mats.glass);
-      addBox(g, W * 0.90, 0.54, 0.66, 0, 1.88, L * 0.18, mats.glass);
-      addBox(g, W * 0.62, 0.46, 0.06, 0, 1.05, L / 2 + 0.03, mats.chrome);
-      // Decorative folk-art painted cargo body (cached material!)
-      addBox(g, W, 2.38, L * 0.64, 0, 1.86, -L * 0.18, TRUCK_ART_MAT);
-      addBox(g, W + 0.06, 0.22, L * 0.66, 0, 3.00, -L * 0.18, mats.accent);
-      // Iconic multi-tier raised painted truck crown (taj) above cab
-      addBox(g, W * 0.90, 0.58, 0.48, 0, 2.66, 1.25, mats.accent);
-      addBox(g, W * 0.66, 0.28, 0.42, 0, 3.08, 1.25, mats.body);
-      addBox(g, W * 0.76, 0.18, 0.08, 0, 2.68, -L / 2 - 0.02, mats.accent);
-      for (const sx of [-1, 1]) {
-        addBox(g, 0.34, 0.20, 0.06, sx * W * 0.36, 0.98, -L / 2 - 0.02, mats.brake);
-        addBox(g, 0.28, 0.20, 0.06, sx * W * 0.34, 0.98, L / 2 + 0.03, mats.head);
-        addBox(g, 0.16, 0.12, 0.06, sx * W * 0.40, 2.86, 1.48, mats.amber);
+      g.add(makeExtrudedSideShape([[.75,.46],[3.3,.46],[3.3,1.48],[2.31,1.62],[1.584,2.28],[.8,2.32]], W*.88,.06,mats.body,high));
+      addBox(g,1.92,.87,.058,0,1.946,2.047,mats.glass).rotation.x=-.832;
+      addBox(g,2.26,.54,.66,0,1.88,1.27,mats.glass);
+      addBox(g,1.51,.504,.08,0,1.05,3.359,mats.trim);
+      addBox(g,2.46,.17,.194,0,.59,-3.34,mats.trim);
+      addBox(g,2.44,.22,.20,0,.56,3.34,mats.chrome);
+      addBox(g,.568,.198,.056,0,1.235,-3.329,mats.plate);
+      addBox(g,.568,.178,.051,0,.56,3.451,mats.plate);
+      for(const side of [-1,1]) {
+        addBox(g,.265,.15,.048,side*.783,1.237,-3.411,mats.brake);
+        addBox(g,.136,.15,.048,side*1.007,1.237,-3.411,mats.amber);
+        addBox(g,.105,.072,.062,side*1.089,3.042,-3.361,mats.brake);
+        addBox(g,.116,.086,.059,side*1.054,3.06,1.583,mats.amber);
+        for(const [r,z,mat] of [[.179,3.366,mats.chrome],[.132,3.404,mats.head]]) {
+          const lamp=new THREE.Mesh(getCylGeo(r,r,.074,14),mat);
+          lamp.rotation.x=Math.PI/2; lamp.position.set(side*.928,1.027,z); g.add(lamp);
+        }
+        addBox(g,.104,.28,.08,side*1.231,1.86,1.584,mats.trim);
+        addBox(g,.38,.363,.047,side*1.026,.353,-2.395,mats.rubberDark);
+        wheels.push(addWheel(g,side*1.08,.48,1.914,.48,.28,'steel',mats,false));
+        wheels.push(addWheel(g,side*1.08,.48,-1.716,.48,.34,'steel',mats,false));
       }
-      addBox(g, 0.56, 0.18, 0.04, 0, 0.72, -L / 2 - 0.02, mats.plate);
-      addBox(g, 0.56, 0.18, 0.04, 0, 0.72, L / 2 + 0.055, mats.plate);
-      // Cab side mirrors, rear rubber mudflaps & decorative hanging chrome chains
-      for (const sx of [-1, 1]) {
-        addBox(g, 0.10, 0.28, 0.08, sx * (W * 0.44 + 0.14), 1.86, L * 0.24, mats.trim);
-        addBox(g, 0.38, 0.34, 0.04, sx * (W / 2 - 0.22), 0.34, -L * 0.36, mats.rubberDark);
-      }
-      for (let ci = -3; ci <= 3; ci++) {
-        addBox(g, 0.03, 0.24, 0.03, ci * (W * 0.12), 0.38, -L / 2 - 0.06, mats.chrome);
-      }
-      addBox(g, W * 1.02, 0.24, 0.2, 0, 0.58, -L / 2 - 0.04, mats.trim);
-      addBox(g, W * 0.98, 0.22, 0.2, 0, 0.56, L / 2 + 0.04, mats.chrome);
-      for (const sx of [-1, 1]) {
-        wheels.push(addWheel(g, sx * (W / 2 - 0.16), 0.48, L * 0.29, 0.48, 0.28, 'steel', mats, false));
-        wheels.push(addWheel(g, sx * (W / 2 - 0.16), 0.48, -L * 0.26, 0.48, 0.34, 'steel', mats, false));
-      }
+      batchRaceCar(g,wheels);
+      g.add(truckRack(THREE));
     } else {
       // Classic green-and-yellow Pakistani 3-wheeler auto-rickshaw!
       wr = 0.22;
@@ -796,8 +983,8 @@
     const tailY = H * (prof.tailY || (isVan ? 0.58 : isBig ? 0.58 : isHatch ? 0.55 : 0.54));
     const cabW = W * (prof.cabW || (isVan ? 0.93 : isBig ? 0.90 : 0.84));
 
-    // Soft radial-gradient contact shadow quad for race mode (showroom has its own turntable shadows)
-    if (!high) {
+    // Standalone previews have no shared road contact pass.
+    if (!high && !opts.projectedContact) {
       const sh = new THREE.Mesh(getUnitPlane(), shMats.shadow);
       sh.scale.set(W * 1.54, L * 1.28, 1);
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; g.add(sh);
@@ -1810,6 +1997,7 @@
             if (clone.roughness !== undefined) clone.roughness = carIdStr === 'corolla02' ? 0.20 : Math.min(0.28, Math.max(0.12, clone.roughness || 0.20));
             if (clone.clearcoat !== undefined) { clone.clearcoat = restored ? .65 : .90; clone.clearcoatRoughness = restored ? .24 : .12; }
           }
+          if (opts.detail==='race') clone.userData.gtFinish='paint';
           return clone;
         });
         if (touched) o.material = Array.isArray(o.material) ? painted : painted[0];
@@ -1928,6 +2116,7 @@
     const glbGlassMat = THREE.MeshPhysicalMaterial
       ? new THREE.MeshPhysicalMaterial({ color: 0x0b1724, metalness: 0.18, roughness: 0.14, clearcoat: 0.40, clearcoatRoughness: 0.12, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.48 })
       : new THREE.MeshStandardMaterial({ color: 0x0b1724, metalness: 0.22, roughness: 0.18, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    if (opts.detail==='race') glbGlassMat.userData.gtFinish='glass';
     const glassIncludeRE = /glass|window|windscreen|windshield|glaz|vitre|kaca|vidro|ventana|cabglass/i;
     const glassExcludeRE = /orange|red|clear|amber|tail|head|lamp|lampu|fog|indicator|signal|reverse|brake|emblem|orvm|mirror|rim|wheel|tire|surround|glass_02|lightbucket|lightglass|translucent_glass_gray/i;
     const chromeRE = /chrome|crom|krome/i;
@@ -2332,9 +2521,9 @@
       batchRaceCar(inner,wheels);
     }
 
-    // Districts draws the tyre and chassis footprints in the road frame.
+    // The race renderer draws tyre and chassis footprints in the road frame.
     // Parenting a shadow to the sprung chassis makes it lift when braking.
-    if (opts.detail === 'race' && shMats && !window.Districts) {
+    if (opts.detail === 'race' && shMats && !opts.projectedContact) {
       const sh = new THREE.Mesh(getUnitPlane(), shMats.shadow);
       sh.scale.set(Math.max(targetW, size.x) * 1.45, targetL * 1.24, 1);
       sh.rotation.x = -Math.PI / 2;

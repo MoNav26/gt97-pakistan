@@ -111,6 +111,17 @@
       rgb[index+2]=clamp((b.b+(a.b-b.b)*amount)*brightness)*255;
     };
   }
+  // Signed topographic position over two scales. Neighbours on the DEM
+  // grid are progressively farther apart, so normalise by the actual
+  // horizontal distance. Positive values mark sun-exposed spurs. Negative
+  // ones collect sediment and carry deeper vegetation or shadowed scree.
+  function exposure(p,v,row,radius) {
+    const x=radius*3, z=x*row;
+    const dx=p[v+x]-p[v-x], dz=p[v+z+2]-p[v-z+2];
+    const y=2*p[v+1];
+    return (y-p[v+x+1]-p[v-x+1])/dx+(y-p[v+z+1]-p[v-z+1])/dz;
+  }
+
   // A camera-relative, gently compressed distance range lets real terrain
   // several kilometres away fit inside the existing 1000 m camera far plane.
   // Scale the vertical component by exactly the same factor to retain the
@@ -132,8 +143,18 @@
       pos[v]=distance((i-half)*stride);
       pos[v+1]=y;
       pos[v+2]=distance((j-half)*stride);
-      const patch=noise(pos[v]/900,pos[v+2]/900);
-      color(rgb,v,clamp(.35+.45*patch+y*.00036),.75+.47*hash(i,j));
+    }
+    const mountains=id==='islamabad'||id==='murree'||id==='quetta'||id==='peshawar';
+    const arid=id==='quetta'||id==='peshawar';
+    for(let j=0;j<width;j++) for(let i=0;i<width;i++) {
+      const v=(i+j*width)*3;
+      const patch=noise(pos[v]/590,pos[v+2]/590);
+      const inner=mountains && i>=4 && j>=4 && i<width-4 && j<width-4;
+      const shape=inner ? exposure(pos,v,width,1)*.62+exposure(pos,v,width,4)*.38 : 0;
+      const spur=smooth(-.19,.18,shape);
+      const altitude=smooth(60,730,pos[v+1]);
+      color(rgb,v,clamp((arid ? .24 : .04)+.46*spur+.3*patch+.2*altitude),
+        (.54+.74*spur)*(.86+.28*hash(i,j)));
     }
     gridIndices(index,0,0,width,width-1,width-1);
     const geo=makeGeometry(T,pos,rgb,index);
@@ -143,7 +164,10 @@
       haze:{value:new T.Color(0x9eabb8)},
       weather:{value:0},night:{value:0},
       exaggeration:{value:settings[id][3]},
-      radius:{value:dem.radius}, detail:{value:detail}
+      radius:{value:dem.radius}, detail:{value:detail},
+      // Mip-average linear red of the local aerial or rock surface.
+      rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
+      relief:{value:mountains?1:0}
     };
     const mat=new T.ShaderMaterial({
       uniforms, vertexColors:true, side:T.DoubleSide,
@@ -151,9 +175,10 @@
         uniform vec3 sun;
         uniform float exaggeration;
         uniform float radius;
+        uniform float relief;
         varying vec3 tint;
         varying float air;
-        varying vec2 rockUV;
+        varying vec4 rockUV;
         void main() {
           vec3 p=(modelMatrix*vec4(position,1.)).xyz;
           float d=max(1.,length(p.xz));
@@ -163,12 +188,19 @@
           p.y-=smoothstep(.85,1.,remote)*140.;
           float compressed=320.+145.*(1.-exp(-d*.00035));
           p*=min(1.,compressed/d);
-          vec3 n=normalize(mat3(modelMatrix)*normal);
-          rockUV=(position.xz+position.y*vec2(.41,.74))/600.;
+          // Correct the slope normal for the display height scale before
+          // evaluating sunlight. The sky lights ridges more than gullies.
+          vec3 n=normalize(mat3(modelMatrix)*(normal*vec3(exaggeration,1.,exaggeration)));
+          vec2 axis=mat2(.8,-.6,.6,.8)*position.xz;
+          rockUV.xy=(axis+position.y*vec2(.28,.58))/890.;
+          rockUV.zw=vec2(axis.x+axis.y*.34,position.y+.21*axis.y)/vec2(340.,230.);
           float diffuse=max(0.,dot(n,sun));
-          float sky=.65+.35*max(n.y,0.);
-          tint=color*sky*(.33+diffuse*1.22);
-          air=.24+.5*sqrt(remote)+.13*(1.-lift);
+          float sky=.52+.48*max(n.y,0.);
+          tint=color*(sky*vec3(.32,.355,.41)+diffuse*vec3(1.45,1.34,1.21));
+          // A valley haze layer lies below the upper ridges. Use the true
+          // observer-relative height, independent of the far-plane fit.
+          float above=smoothstep(32.,550.,position.y+modelMatrix[3].y);
+          air=.20+.52*sqrt(remote)+.13*(1.-lift)-relief*(.045+.155*above);
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         }
       `,
@@ -179,14 +211,16 @@
         uniform sampler2D detail;
         varying vec3 tint;
         varying float air;
-        varying vec2 rockUV;
+        varying vec4 rockUV;
+        uniform float rockMean;
+        uniform float relief;
         void main() {
           vec3 aerial=mix(haze,vec3(.44,.55,.65)*(1.-night*.85),.18);
-          float scree=texture2D(detail,rockUV).r;
-          float strata=texture2D(detail,rockUV*vec2(4.1,7.9)).g;
-          scree=clamp(sqrt(scree*.7+strata*.3),.09,.98);
-          vec3 ground=tint*(.52+.77*scree)*mix(vec3(1.),vec3(.14,.17,.24),night);
-          float fog=mix(air,.96,weather);
+          float scree=texture2D(detail,rockUV.xy).r;
+          float strata=texture2D(detail,rockUV.zw).r;
+          float detailLight=clamp(1.+(mix(scree,strata,.39)-rockMean)*6.4,.56,1.47);
+          vec3 ground=tint*detailLight*mix(vec3(1.),vec3(.14,.17,.24),night);
+          float fog=mix(air,.93,weather*(1.-.32*relief));
           gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),1.);
           #include <tonemapping_fragment>
           #include <${T.ShaderChunk.colorspace_fragment?'colorspace_fragment':'encodings_fragment'}>
@@ -257,10 +291,21 @@
       }
     }
     const zoneTable=root.NFSTracks?.[id]?.zones || [];
-    const shore=Uint8Array.from(elevation,(_,i)=>{
-      const zone=zoneTable.find(z=>i/N>=z.startFrac && i/N<z.endFrac)?.id;
-      return zone==='clifton'||zone==='dodarya'||zone==='hanna-lake'?1:0;
-    });
+    // Map painted route zones to the nearest cut before building the grid.
+    // Keep urban plots, lake banks and the carriageway clear. Grade down the
+    // transition so neighbouring DEM cells never form a wall at a zone edge.
+    const shore=new Uint8Array(N), natural=new Float32Array(N);
+    const wooded=id==='islamabad'||id==='murree';
+    const desert=id==='quetta';
+    for(let i=0;i<N;i++) {
+      const z=zoneTable.find(z=>i/N>=z.startFrac && i/N<z.endFrac);
+      if(!z) continue;
+      const f=i/N, key=z.id;
+      shore[i]=key==='clifton'||key==='dodarya'||key==='hanna-lake' ? 1 : 0;
+      const edge=smooth(0,.012,Math.min(f-z.startFrac,z.endFrac-f));
+      if(desert && key!=='jinnah-road') natural[i]=.38+edge*.62;
+      if(wooded && (id==='murree'||key==='margalla'||key==='shakarparian')) natural[i]=edge;
+    }
     const pos=new Float32Array(count*3), rgb=new Uint8Array(count*3);
     const color=groundColor(T,id), amplitude=settings[id][2];
     for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
@@ -269,19 +314,48 @@
       pos[v+2]=z-centre.z;
       if(k<0) {pos[v+1]=-300;continue;}
       const d=Math.sqrt(distance[a]);
-      const wet=shore[k] && (x+east[k])*Math.cos(heading[k])-(z-north[k])*Math.sin(heading[k])>0;
+      // Route sampling uses lateral = dz*sin(heading) - deast*cos(heading).
+      // In this grid x = -east. Keep the water on the same bank around bends.
+      const wet=shore[k] && (x+east[k])*Math.cos(heading[k])+(z-north[k])*Math.sin(heading[k])>0;
       const start=wet?123:42;
       const ridge=1-Math.abs(2*noise(x/92,z/115)-1);
       const grit=noise(x/21,z/29);
-      const h=amplitude*(ridge*.78+grit*.24+noise(x/162,z/126)*.68-.39);
-      const lift=smooth(start,start+86,d);
+      const broad=noise(x/162,z/126);
+      let h=amplitude*(ridge*.78+grit*.24+broad*.68-.39);
+      let channels=0;
+      if(natural[k] && d>start && d<span*.86 && !wet) {
+        // Fractured ridges run across the slope. Their tributaries bend
+        // around outcrops and widen into lower alluvial fans. Use the
+        // original projected metre grid so a turn never moves the strata.
+        const u=.8*x+.6*z, w=.8*z-.6*x;
+        const shear=24*(grit-.5)+67*(broad-.5);
+        const course=noise((u+shear)/81,(w-shear*.4)/156);
+        const branch=noise((u-w*.51+shear)/38,w/77);
+        channels=(1-smooth(.02,.24,Math.abs(course-.51)))*.77+
+                 (1-smooth(.03,.26,Math.abs(branch-.48)))*.23;
+        h+=natural[k]*amplitude*(.52+ridge*.61+grit*.23-1.29*channels);
+      }
+      const lift=smooth(start,start+(wet ? 86 : 86-natural[k]*19),d);
       let y=elevation[k]-2.2+lift*h;
       if(d<start) y=Math.min(y,ceiling[a]-3);
       // The route defines the local substrate only. Sink the edge of the
       // patch beneath the far field where distant map relief takes over.
       y-=smooth(span*.62,span*.86,d)*(Math.max(0,h)+22);
       pos[v+1]=y-centre.y;
-      color(rgb,v,clamp(.16+grit*.33+.52*ridge),.76+.43*hash(i,j));
+      const shade=channels*natural[k];
+      color(rgb,v,clamp(.09+grit*.34+.43*ridge+.18*broad-shade*.37),
+        (.78+.40*hash(i,j))*(1-shade*.33));
+    }
+    // Local slope exposure adds occlusion to gullies and cooler vegetation
+    // to sheltered faces. The baked colours cost no per-frame shader work.
+    if(wooded||desert) for(let j=1;j<height-1;j++) for(let i=1;i<width-1;i++) {
+      const a=i+j*width, v=a*3;
+      if(distance[a]<42*42||distance[a]>span*span*.67) continue;
+      const relief=exposure(pos,v,width,1);
+      const light=.63+.65*smooth(-.56,.55,relief);
+      rgb[v]=Math.min(255,rgb[v]*light);
+      rgb[v+1]=Math.min(255,rgb[v+1]*light);
+      rgb[v+2]=Math.min(255,rgb[v+2]*(light*.76+.24));
     }
     const fullIndex=new Uint32Array(6*(width-1)*(height-1));
     gridIndices(fullIndex,0,0,width,width-1,height-1);
@@ -298,7 +372,13 @@
     const visible=new Uint32Array(6*4*radius*radius);
     geo.setIndex(new T.BufferAttribute(visible,1).setUsage(T.DynamicDrawUsage));
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:detail});
-    mat.color.multiplyScalar(root.Districts?.surfaceMap?.(id,'slope') ? 3.65 : 1.55);
+    // Neutralise the colour cast of the local rock photo before applying
+    // the city palette. Otherwise the limestone makes Murree ochre and the
+    // aerial grass turns shaded parts of the Margallas almost black.
+    if(detail.isDataTexture) mat.color.multiplyScalar(1.55);
+    else if(wooded) mat.color.setRGB(3.6,6.65,id==='murree'?8.4:10.8);
+    else if(desert) mat.color.setRGB(4.22,5.0,6.1);
+    else mat.color.multiplyScalar(3.65);
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
     mesh.frustumCulled=false;
