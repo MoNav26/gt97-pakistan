@@ -42,7 +42,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#appearancePalette [data-appearance-color="#00ffff"]').click()
    page.locator('#cabinMode').select_option('pulse')
    page.locator('#appearanceTarget').select_option('tintColor')
-   page.locator('#appearanceHex').fill('#24415b')
+   page.locator('#appearanceHex').fill('#703b9c')
    page.locator('#appearanceHex').press('Tab')
    assert page.locator('#glassTintStrength').input_value()=='45'
    page.reload(wait_until='domcontentloaded')
