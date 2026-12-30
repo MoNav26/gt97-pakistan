@@ -67,6 +67,15 @@ async function run() {
     NFSCarModels.registerExternalModel(id,scene);
     const car=NFSCarModels.buildCar(spec,'#e46622',{detail:'high'});
     const model=car.children[0];
+    const appearance=NFSCarModels.buildCar(spec,spec.colors[0],{detail:'race',livery:{tintColor:'#ff00ff',tintStrength:.55,cabinColor:'#18ffff',cabinMode:'pulse'}});
+    assert.ok(appearance.userData.tintable,id+' no safe tint path');
+    assert.ok(appearance.userData.cabinGlow?.isPointLight,id+' no cabin light');
+    NFSCarModels.updateAppearance(appearance,0,1);
+    const baseIntensity=appearance.userData.cabinGlow.intensity;
+    NFSCarModels.updateAppearance(appearance,Math.PI/5,1);
+    assert.ok(appearance.userData.cabinGlow.intensity>baseIntensity,id+' pulse did not react');
+    NFSCarModels.updateAppearance(appearance,0,1,true);
+    assert.ok(Math.abs(appearance.userData.cabinGlow.intensity-.36)<1e-4,id+' reduced motion not steady');
     const isolated=['accord','cultus2000','pajero','w123','sunny','corolla'].includes(id);
     const livery=isolated?{rimColor:'#ffaa00',rimFinish:'polished',bodyFinish:'matte'}:undefined;
     const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race',livery});

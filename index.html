@@ -5353,6 +5353,18 @@ body.touch-scheme-buttons .tsteer-btns { display: flex !important; }
 .paint-controls input[type=color]{height:34px;padding:2px}
 .paint-controls button{grid-column:1/-1;min-height:25px;color:#f4cc91}
 .paint-controls :disabled{opacity:.45;cursor:not-allowed}
+.appearance-selector{border-top:1px solid #7382a13d;padding:4px 0 1px;display:grid;gap:3px}
+.appearance-target{display:flex;align-items:center;gap:5px;font-size:10px;color:#e7d6b6}
+.appearance-target select,.appearance-numbers input{background:#101b2c;color:#fff;border:1px solid #71819d78;border-radius:3px;font:inherit;padding:3px;min-width:0}
+.appearance-target select{flex:1;padding:3px 5px}
+.appearance-tools{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(66px,.65fr);align-items:center;gap:6px}
+.appearance-wheel{width:72px;height:72px;max-width:100%;aspect-ratio:1;border-radius:50%;position:relative;cursor:crosshair;touch-action:none;background:radial-gradient(circle,#fff,transparent 72%),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 0 1px #9cabc4}
+.appearance-wheel i{position:absolute;width:9px;height:9px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 2px 1px #000}
+.appearance-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.appearance-palette button{height:14px;min-width:0;border:1px solid #adbac36b;padding:0;cursor:pointer;border-radius:1px}.appearance-palette button[aria-pressed=true]{outline:2px solid #ffd26f;outline-offset:1px}
+.appearance-numbers{display:grid;grid-template-columns:1fr 1fr;gap:3px}.appearance-numbers label{min-width:0;font-size:9px;display:flex;flex-direction:column;color:#deebfa}.appearance-numbers input{width:100%;font-size:11px;height:22px;padding:2px;box-sizing:border-box}.appearance-hex{grid-column:auto}
+#garage .preview-paint-bay .paint-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.paint-controls label{white-space:normal!important}.paint-controls button{grid-column:auto;min-width:0}.paint-controls input[type=range]{padding:0;accent-color:#f6b743}
+@media(max-width:420px){.appearance-tools{grid-template-columns:64px minmax(0,1fr) 83px;gap:4px}.appearance-wheel{width:60px;height:60px}.appearance-palette button{height:12px}}
+
 .paint-availability{font-size:9px;line-height:1.3;color:#b6c7d8;padding:2px}
 .upg-pips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; width:100%; height:4px; margin:2px 0; }
 .upg-pips i { background:#546277; border-radius:1px; opacity:.6; }
@@ -6765,10 +6777,10 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #garage .preview-paint-bay .paint-custom{margin:0;padding:3px 6px;border-color:#596b8650}
 #garage .preview-paint-bay .paint-custom summary{padding:3px 0}
 #garage .preview-paint-bay .paint-controls{grid-template-columns:minmax(0,.75fr) minmax(0,1.2fr) minmax(0,.85fr);gap:4px 6px;margin:3px 0;align-items:end}
-#garage .preview-paint-bay .paint-controls label{min-width:0;gap:2px;white-space:nowrap}
-#garage .preview-paint-bay .paint-controls button{grid-column:auto;min-height:34px}
+#garage .preview-paint-bay .paint-controls label{min-width:0;gap:1px;white-space:nowrap}
+#garage .preview-paint-bay .paint-controls button{grid-column:auto;min-height:27px}
 #garage .preview-paint-bay .paint-controls input,
-#garage .preview-paint-bay .paint-controls select{min-height:34px;height:34px;min-width:0}
+#garage .preview-paint-bay .paint-controls select{min-height:27px;height:27px;min-width:0}
 #garage .preview-paint-bay .paint-availability{font-size:9px;margin:0}
 #garage .garage-story{flex:0 0 auto;background:#0b1625b0;border:1px solid #63758d44;border-radius:4px;padding:5px;color:#efd29c;font-size:10px}
 #garage .garage-story summary{cursor:pointer;font-weight:700;padding:2px}
@@ -6829,7 +6841,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #garage[data-garage-tab="tuning"] .garage-listpane{display:none!important}
  #garage .preview-paint-bay{padding:4px 5px}
  #garage .preview-paint-bay .paint-availability{font-size:8px;line-height:1.15}
- #garage .preview-paint-bay .paint-controls input,#garage .preview-paint-bay .paint-controls select,#garage .preview-paint-bay .paint-controls button{height:30px;min-height:30px;font-size:10px}
+ #garage .preview-paint-bay .paint-controls input,#garage .preview-paint-bay .paint-controls select,#garage .preview-paint-bay .paint-controls button{height:25px;min-height:25px;font-size:10px}
 }
 </style>
 
@@ -7469,7 +7481,15 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             </div>
 
             <details id="paintCustom" class="paint-custom" open>
-              <summary>Custom paint &amp; wheels</summary>
+              <summary>Appearance · paint, tint &amp; neon</summary>
+              <div class="appearance-selector" aria-label="Shared color selector">
+                <label class="appearance-target">Edit color <select id="appearanceTarget"><option value="color">Body</option><option value="rimColor">Wheels</option><option value="tintColor">Glass</option><option value="underColor">Underbody neon</option><option value="cabinColor">Cabin neon</option></select></label>
+                <div class="appearance-tools">
+                  <div id="appearanceWheel" class="appearance-wheel" title="Choose hue and saturation" role="img" aria-label="Hue and saturation wheel"><i id="appearanceWheelMark"></i></div>
+                  <div id="appearancePalette" class="appearance-palette" role="group" aria-label="Classic color patches"></div>
+                  <div class="appearance-numbers"><label>H° <input id="appearanceH" type="number" min="0" max="359" step="1"></label><label>S% <input id="appearanceS" type="number" min="0" max="100" step="1"></label><label>B% <input id="appearanceB" type="number" min="0" max="100" step="1"></label><label class="appearance-hex">HEX <input id="appearanceHex" type="text" maxlength="7" spellcheck="false" aria-label="Hexadecimal color"></label></div>
+                </div>
+              </div>
               <div class="paint-controls">
                 <label for="bodyColorPicker">Body color <input id="bodyColorPicker" type="color" value="#b5bcc7"></label>
                 <label for="bodyFinishPicker">Body finish <select id="bodyFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="pearl">Pearlescent</option></select></label>
@@ -7477,6 +7497,14 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <label for="rimColorPicker">Wheel color <input id="rimColorPicker" type="color" value="#b5bcc7"></label>
                 <label for="rimFinishPicker">Wheel finish <select id="rimFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="polished">Polished metal</option></select></label>
                 <button id="rimPaintReset" type="button">Reset wheels</button>
+                <label for="glassTintColor">Glass tint <input id="glassTintColor" type="color" value="#24415b"></label>
+                <label for="glassTintStrength">Tint strength <input id="glassTintStrength" type="range" min="0" max="75" step="5" value="0"></label>
+                <button id="glassReset" type="button">Factory glass</button>
+                <label for="underColor">Underbody <input id="underColor" type="color" value="#29bfff"></label>
+                <label for="underMode">Underglow <select id="underMode"><option value="off">Off</option><option value="steady">Steady</option><option value="pulse">Pulse</option><option value="music">Music</option></select></label>
+                <label for="cabinColor">Cabin / footwell <input id="cabinColor" type="color" value="#36c7ff"></label>
+                <label for="cabinMode">Cabin glow <select id="cabinMode"><option value="off">Off</option><option value="steady">Steady</option><option value="pulse">Pulse</option><option value="music">Music</option></select></label>
+                <button id="neonReset" type="button">Lights off</button>
               </div>
               <p id="paintAvailability" class="paint-availability"></p>
             </details>
@@ -11242,7 +11270,7 @@ window.NFS_TIPS = [
     meridian:['13 The Grand Meridian',120], ridge:['14 Crest of the Ridge',120],
     market:['15 Tearing Through the Marketplace',155], rubab:['16 Rubab at Redline',165]
   };
-  let deck, deckGain, deckPaused=false, held=false, station, history=[], cursor=0;
+  let deck, deckGain, deckAnalyser, deckSpectrum, deckBeatBase=.36, deckPaused=false, held=false, station, history=[], cursor=0;
   const queues={menu:['horizon','suite'],karachi:['salt'],islamabad:['dusk','meridian'],
     murree:['ridge'],peshawar:['market','rubab']};
   function tune(id){
@@ -11276,7 +11304,8 @@ window.NFS_TIPS = [
       deck.onended=()=>transport('next');
       deckGain=ctx.createGain();
       ctx.createMediaElementSource(deck).connect(deckGain);
-      deckGain.connect(master);
+      deckAnalyser=ctx.createAnalyser();deckAnalyser.fftSize=256;deckAnalyser.smoothingTimeConstant=.72;
+      deckSpectrum=new Uint8Array(deckAnalyser.frequencyBinCount);deckGain.connect(deckAnalyser);deckAnalyser.connect(master);
       document.addEventListener('visibilitychange',()=>{
         if (!radio?.recording) return;
         if (document.hidden) deck.pause();
@@ -11406,6 +11435,11 @@ window.NFS_TIPS = [
     }),
 
     /* 4-channel tracker metadata (inspired by Amiga-style Music Box tracker) */
+    getNeonBeat: safe(function(){
+      if(!settings.music||held||!radio||radio.stopped)return .45;
+      if(radio.recording&&deckAnalyser&&deck&&!deck.paused){deckAnalyser.getByteFrequencyData(deckSpectrum);let bass=0;for(let i=1;i<7;i++)bass+=deckSpectrum[i];const energy=bass/(6*255);deckBeatBase+=(energy-deckBeatBase)*.029;return Math.max(.18,Math.min(1,.44+(energy-deckBeatBase)*2.7));}
+      return (radio.step||0)%4===0?.88:.43;
+    }),
     getTrackerState: safe(function () {
       if (!radio || radio.stopped) {
         return { active: false, track: null, bpm: 0, step: 0, channels: ['CH1 LEAD', 'CH2 CHORD', 'CH3 BASS', 'CH4 NOISE'] };
@@ -14045,8 +14079,8 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=82.1"></script>
 <script src="./vendor/three-shaders.js?v=82.1"></script>
 <script src="./vendor/three-postfx.js?v=82.1"></script>
-<script src="./vendor/car-models.js?v=81.2"></script>
-<script src="./vendor/three-showroom.js?v=82.0"></script>
+<script src="./vendor/car-models.js?v=82.3"></script>
+<script src="./vendor/three-showroom.js?v=82.3"></script>
 <script src="./vendor/tracks/karachi.js?v=81.6"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
 <script src="./vendor/tracks/islamabad.js?v=76"></script>
@@ -14072,7 +14106,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=82.2"></script>
+<script src="./vendor/three-race.js?v=82.3"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -14292,11 +14326,48 @@ window.NFS_CAR_PHOTOS = {};
     return {
       preset:Number.isInteger(l.preset)?clamp(l.preset,0,5):clamp(save.color|0,0,5),
       color:validHex(l.color),bodyFinish:bodyFinishes.includes(l.bodyFinish)?l.bodyFinish:'factory',
-      rimColor:validHex(l.rimColor),rimFinish:rimFinishes.includes(l.rimFinish)?l.rimFinish:'factory'
+      rimColor:validHex(l.rimColor),rimFinish:rimFinishes.includes(l.rimFinish)?l.rimFinish:'factory',
+      tintColor:validHex(l.tintColor)||'#24415b',tintStrength:clamp(Number(l.tintStrength)||0,0,.75),
+      underColor:validHex(l.underColor)||'#29bfff',underMode:['off','steady','pulse','music'].includes(l.underMode)?l.underMode:'off',
+      cabinColor:validHex(l.cabinColor)||'#36c7ff',cabinMode:['off','steady','pulse','music'].includes(l.cabinMode)?l.cabinMode:'off'
     };
   }
   function paintColor(car,livery=getLivery(car.id)){
     return livery.color || car.colors[livery.preset] || car.colors[0];
+  }
+  const classicColors=['#000000','#808080','#c0c0c0','#ffffff','#800000','#ff0000','#808000','#ffff00','#008000','#00ff00','#008080','#00ffff','#000080','#0000ff','#800080','#ff00ff','#d96e25','#ffcc66','#8c4827','#cdb99a','#24415b','#29bfff','#36c7ff','#ff489b'];
+  let appearancePaletteReady=false;
+  function hexHSV(hex){
+    const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+    const h=!d?0:60*(mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4);
+    return [Math.round(h)%360,Math.round(mx?d/mx*100:0),Math.round(mx*100)];
+  }
+  function hsvHex(h,s,v){
+    h=((h%360)+360)%360;s=clamp(s,0,100)/100;v=clamp(v,0,100)/100;
+    const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0');};
+    return '#'+f(5)+f(3)+f(1);
+  }
+  function appearanceColor(){
+    const l=getLivery(CARS[selectedCarIdx].id),target=$('appearanceTarget').value;
+    return target==='color'?paintColor(CARS[selectedCarIdx],l):l[target]||'#b5bcc7';
+  }
+  function syncAppearancePicker(){
+    if(!$('appearanceTarget'))return;
+    const color=appearanceColor(),[h,s,b]=hexHSV(color);
+    $('appearanceH').value=h;$('appearanceS').value=s;$('appearanceB').value=b;$('appearanceHex').value=color;
+    const a=h*Math.PI/180,r=s*.46; $('appearanceWheelMark').style.left=(50+Math.cos(a)*r)+'%';$('appearanceWheelMark').style.top=(50+Math.sin(a)*r)+'%';
+    if(!appearancePaletteReady){$('appearancePalette').innerHTML=classicColors.map(c=>`<button type="button" data-appearance-color="${c}" aria-label="Color ${c}" style="background:${c}"></button>`).join('');appearancePaletteReady=true;}
+    for(const b of $('appearancePalette').children)b.setAttribute('aria-pressed',String(b.dataset.appearanceColor===color));
+  }
+  function chooseAppearance(hex){
+    hex=validHex(hex);if(!hex)return;
+    const key=$('appearanceTarget').value,c=CARS[selectedCarIdx];
+    if(key==='color'&&window.NFSCarModels?.isPaintable?.(c.id)===false||key==='rimColor'&&window.NFSCarModels?.isWheelPaintable?.(c.id)===false)return;
+    const l=getLivery(c.id), patch={[key]:hex};
+    if(key==='tintColor'&&!l.tintStrength)patch.tintStrength=.45;
+    if(key==='underColor'&&l.underMode==='off')patch.underMode='steady';
+    if(key==='cabinColor'&&l.cabinMode==='off')patch.cabinMode='steady';
+    setLivery(patch);
   }
   function setLivery(patch){
     const car=CARS[selectedCarIdx];if(!car)return;
@@ -17226,7 +17297,11 @@ window.NFS_CAR_PHOTOS = {};
     $('rimFinishPicker').value=livery.rimFinish;
     $('rimFinishPicker').disabled=!wheelOK;
     $('rimPaintReset').disabled=!wheelOK;
-    $('paintAvailability').textContent=paintOk&&wheelOK?'Custom colors and finishes saved per car.':
+    $('glassTintColor').value=livery.tintColor;$('glassTintStrength').value=Math.round(livery.tintStrength*100);
+    $('underColor').value=livery.underColor;$('underMode').value=livery.underMode;
+    $('cabinColor').value=livery.cabinColor;$('cabinMode').value=livery.cabinMode;
+    syncAppearancePicker();
+    $('paintAvailability').textContent=paintOk&&wheelOK?'Appearance saved per car. Tint is limited to window surfaces; music mode responds to the soundtrack.':
       !paintOk&&!wheelOK?'Factory-livery model: body and rims share baked textures.':
       !paintOk?'Factory body livery locked; independent rim finish available.':
       'Body paint available. Rim material is not independently editable on this model.';
@@ -18737,6 +18812,22 @@ window.NFS_CAR_PHOTOS = {};
     }
     $('bodyPaintReset').addEventListener('click',()=>setLivery({color:null,bodyFinish:'factory'}));
     $('rimPaintReset').addEventListener('click',()=>setLivery({rimColor:null,rimFinish:'factory'}));
+    for(const [id,key] of [['glassTintColor','tintColor'],['underColor','underColor'],['cabinColor','cabinColor']]){
+      $(id).addEventListener('change',e=>{$('appearanceTarget').value=key;chooseAppearance(e.target.value);});
+    }
+    $('glassTintStrength').addEventListener('change',e=>setLivery({tintStrength:clamp(+e.target.value/100,0,.75)}));
+    for(const id of ['underMode','cabinMode'])$(id).addEventListener('change',e=>setLivery({[id]:e.target.value}));
+    $('glassReset').addEventListener('click',()=>setLivery({tintStrength:0,tintColor:'#24415b'}));
+    $('neonReset').addEventListener('click',()=>setLivery({underMode:'off',cabinMode:'off'}));
+    $('appearanceTarget').addEventListener('change',syncAppearancePicker);
+    $('appearancePalette').addEventListener('click',e=>{const b=e.target.closest('[data-appearance-color]');if(b)chooseAppearance(b.dataset.appearanceColor);});
+    $('appearanceWheel').addEventListener('pointerdown',e=>{
+      const box=e.currentTarget.getBoundingClientRect(),x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
+      const h=(Math.atan2(y,x)*180/Math.PI+360)%360, sat=clamp(Math.hypot(x,y)/(box.width*.46)*100,0,100);
+      chooseAppearance(hsvHex(h,sat,Math.max(15,+$('appearanceB').value)));
+    });
+    for(const id of ['appearanceH','appearanceS','appearanceB'])$(id).addEventListener('change',()=>chooseAppearance(hsvHex(+$('appearanceH').value,+$('appearanceS').value,+$('appearanceB').value)));
+    $('appearanceHex').addEventListener('change',e=>{if(validHex(e.target.value))chooseAppearance(e.target.value);else syncAppearancePicker();});
     if ($('garageUpgrades')) $('garageUpgrades').addEventListener('click', e => {
       const b = e.target.closest('[data-upg]'); if (!b || b.disabled) return;
       const k=b.dataset.upg, def=UPGRADE_DEFS.find(d=>d[0]===k), c=CARS[selectedCarIdx];

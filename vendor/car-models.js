@@ -1868,7 +1868,7 @@
   // The Cultus has a single white texture over its whole shell, including
   // the windows. Mask the cabin on the actual surface in car coordinates.
   // Keep the original ink lines, badges and trim underneath the finish.
-  function finishCultus(mesh,inner) {
+  function finishCultus(mesh,inner,livery) {
     const THREE=window.THREE, box=new THREE.Box3().setFromObject(inner,true);
     const size=box.getSize(new THREE.Vector3());
     const local=new THREE.Matrix4().makeScale(1/size.x,1/size.y,1/size.z)
@@ -1876,13 +1876,17 @@
       .multiply(mesh.matrixWorld);
     const mat=mesh.material;
     if(mat.normalMap)mat.normalScale.multiplyScalar(.28);
+    const tint=new THREE.Color(0x18283e);
+    if(livery?.tintColor&&livery.tintStrength>0)tint.lerp(new THREE.Color(livery.tintColor),Math.min(.55,livery.tintStrength*.55));
+    tint.multiplyScalar(.22);
     mat.customProgramCacheKey=()=>'cultus-cabin';
     mat.onBeforeCompile=shader=>{
       shader.uniforms.cabinSpace={value:local};
+      shader.uniforms.cabinTint={value:tint};
       shader.vertexShader='uniform mat4 cabinSpace; varying vec3 cabinPos;\n'+
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\ncabinPos = (cabinSpace * vec4(position,1.)).xyz;');
-      shader.fragmentShader='varying vec3 cabinPos;\n'+
+      shader.fragmentShader='varying vec3 cabinPos; uniform vec3 cabinTint;\n'+
         shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
           float y=cabinPos.y, z=cabinPos.z, side=abs(cabinPos.x-.5);
@@ -1890,7 +1894,7 @@
           sidePane = min(sidePane,min(abs(z-.423)-.016,abs(z-.236+.13*(y-.65))-.015));
           float windscreen = min(.438-.20*(y-.65)-side,max(z-.53,.14-z));
           float glass = min(min(y-.651,.957-y),max(sidePane,windscreen));
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.012,.022,.038),smoothstep(-.004,.004,glass));
+          diffuseColor.rgb = mix(diffuseColor.rgb,cabinTint,smoothstep(-.004,.004,glass));
           if (y<.35 && (z<.07 || z>.92)) diffuseColor.rgb *= .18;
         `);
     };
@@ -2356,6 +2360,7 @@
     const glbGlassMat = THREE.MeshPhysicalMaterial
       ? new THREE.MeshPhysicalMaterial({ color: 0x0b1724, metalness: 0.18, roughness: 0.14, clearcoat: 0.40, clearcoatRoughness: 0.12, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.48 })
       : new THREE.MeshStandardMaterial({ color: 0x0b1724, metalness: 0.22, roughness: 0.18, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    glbGlassMat.userData.gtGlass=true;
     if (opts.detail==='race') glbGlassMat.userData.gtFinish='glass';
     const glassIncludeRE = /glass|window|windscreen|windshield|glaz|vitre|kaca|vidro|ventana|cabglass/i;
     const glassExcludeRE = /orange|red|clear|amber|tail|head|lamp|lampu|fog|indicator|signal|reverse|brake|emblem|orvm|mirror|rim|wheel|tire|surround|glass_02|lightbucket|lightglass|translucent_glass_gray/i;
@@ -2371,7 +2376,7 @@
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const matLbl = mats.map(m => m && m.name || '').join(' ');
       if (carIdStr==='cultus2000' && bodyPanel(carIdStr,o,o.material)) {
-        finishCultus(o,inner);
+        finishCultus(o,inner,opts.livery);
         return;
       }
       if ((carIdStr==='hilux' && /^material_9_16/.test(o.name)) ||
@@ -2402,6 +2407,7 @@
           (carIdStr==='baleno99' && /light/i.test(o.name)) ||
           (carIdStr==='w210' && /Kit/i.test(o.name) && /Glass/i.test(matLbl))) return;
       const isNamedGlass = isCivic01Win ||
+        ((opts.livery?.tintStrength>0||opts.livery?.cabinMode&&opts.livery.cabinMode!=='off') && ((carIdStr==='bolan'&&matLbl==='Material_326')||(carIdStr==='potohar'&&matLbl==='Mat.4'))) ||
         (carIdStr==='starlet' && matLbl==='Material.002') ||
         (carIdStr==='hilux' && matLbl==='material_6_16') || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
       const isExistingTrans = mats.some(m => m && m.transparent && m.opacity < 0.92) && !glassExcludeRE.test(matLbl);
@@ -2815,21 +2821,116 @@
     const unique = [...new Set(ids.filter(Boolean).map(String))];
     return Promise.all(unique.map(id => loadExternalModel(id)));
   }
+  const neonModes=['off','steady','pulse','music'];
+  let glowTexture;
+  function softNeonMap(T){
+    if(glowTexture)return glowTexture;
+    const cv=document.createElement('canvas');cv.width=cv.height=128;
+    const ctx=cv.getContext('2d'),g=ctx.createRadialGradient(64,64,5,64,64,64);
+    g.addColorStop(0,'rgba(255,255,255,.84)');g.addColorStop(.33,'rgba(255,255,255,.7)');g.addColorStop(.68,'rgba(255,255,255,.24)');g.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+    glowTexture=markShared(new T.CanvasTexture(cv));return glowTexture;
+  }
+  // Two scanned cars share glazing and other surfaces in a single atlas.
+  // Restrict tint to the upper cabin and, on the Accord, the non-paint
+  // dark-blue window pixels. The head/tail lenses and painted shells stay intact.
+  function atlasTint(root,car,livery,opts){
+    if(!['civic95','accord'].includes(car.id))return false;
+    const T=window.THREE, d=root.userData, dims=car.dims||[4.1,1.7,1.4];
+    root.updateMatrixWorld(true);
+    const size=new T.Vector3(d.width||dims[1],d.hgt||dims[2],d.len||dims[0]);
+    const box=opts?.detail==='race'?new T.Box3(new T.Vector3(-size.x/2,0,-size.z/2),new T.Vector3(size.x/2,size.y,size.z/2)):new T.Box3().setFromObject(root,true);
+    box.getSize(size);let count=0;
+    const cabin=livery.cabinMode&&livery.cabinMode!=='off', strength=Math.max(0,Math.min(.75,+livery.tintStrength||0));
+    const color=new T.Color(strength?livery.tintColor||'#24415b':livery.cabinColor||'#36c7ff');
+    const coord=new T.Matrix4().makeScale(1/size.x,1/size.y,1/size.z).multiply(new T.Matrix4().makeTranslation(-box.min.x,-box.min.y,-box.min.z));
+    root.traverse(o=>{
+      if(!o.isMesh||Array.isArray(o.material)||!o.material)return;
+      const original=o.material, accord=car.id==='accord';
+      const oldKey=original.customProgramCacheKey?.();
+      if(accord?oldKey!=='atlas-accord':original.name!=='GlassLights')return;
+      const space=coord.clone().multiply(o.matrixWorld),m=original.clone();delete m.userData._nfsShared;
+      const compile=original.onBeforeCompile;m.customProgramCacheKey=()=>String(oldKey)+'-cabin-tint-'+car.id;
+      m.onBeforeCompile=shader=>{
+        compile.call(original,shader);shader.uniforms.gtTintSpace={value:space};shader.uniforms.gtTintColor={value:color};shader.uniforms.gtTintStrength={value:strength|| (cabin?.18:0)};
+        shader.vertexShader='uniform mat4 gtTintSpace; varying vec3 gtTintPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngtTintPos=(gtTintSpace*vec4(position,1.)).xyz;');
+        shader.fragmentShader='varying vec3 gtTintPos; uniform vec3 gtTintColor; uniform float gtTintStrength;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          float y=gtTintPos.y,z=gtTintPos.z;
+          float windowMask=smoothstep(.54,.62,y)*(1.-smoothstep(.93,.99,y))*smoothstep(.015,.065,z)*(1.-smoothstep(.91,.985,z));
+          ${accord?'windowMask*= (1.-coverage)*(1.-smoothstep(.18,.55,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*smoothstep(-.025,.035,diffuseColor.b-diffuseColor.r);':''}
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.54+gtTintColor*.10,windowMask*gtTintStrength*.85);`);
+      };
+      o.material=m;count++;
+    });
+    return count>0;
+  }
+  function appearance(root,car,livery,opts){
+    if(!root||!livery)return root;
+    const T=window.THREE, d=root.userData, under=neonModes.includes(livery.underMode)?livery.underMode:'off', cabin=neonModes.includes(livery.cabinMode)?livery.cabinMode:'off';
+    const tint=typeof livery.tintColor==='string'&&/^#[0-9a-f]{6}$/i.test(livery.tintColor)?livery.tintColor:null;
+    const amount=Math.max(0,Math.min(.75,+livery.tintStrength||0));
+    if(amount||cabin!=='off'){
+      const atlas=atlasTint(root,car,livery,opts);
+      const materials=new Map(), shared=SHARED_MATS||{};d.neonGlass=[];
+      root.traverse(o=>{
+        if(!o.isMesh||!o.material)return;
+        const mats=Array.isArray(o.material)?o.material:[o.material];
+        const next=mats.map(m=>{
+          if(!m||!(m.userData?.gtGlass||m===shared.glass||m===shared.glassDark))return m;
+          if(materials.has(m))return materials.get(m);
+          const a=m.clone();delete a.userData._nfsShared;a.userData.gtGlass=true;
+          if(tint&&amount){const t=new T.Color(tint);t.multiplyScalar(.16);a.color.lerp(t,amount*.72);a.opacity=Math.min(.88,a.opacity+amount*.11);}
+          if(cabin!=='off'&&a.emissive){a.emissive.set(livery.cabinColor||'#36c7ff');a.emissiveIntensity=.07;d.neonGlass.push(a);}
+          materials.set(m,a);return a;
+        });
+        o.material=Array.isArray(o.material)?next:next[0];
+      });
+      d.tintable=materials.size>0||car.id==='cultus2000'||atlas;
+    }
+    if(under!=='off'||cabin!=='off'){
+      const dim=car.dims||[4.1,1.7,1.4],width=d.width||dim[1],len=d.len||dim[0],height=d.hgt||dim[2];
+      root.updateMatrixWorld(true);d.appearanceBounds=opts?.detail==='race'?new T.Box3(new T.Vector3(-width/2,0,-len/2),new T.Vector3(width/2,height,len/2)):new T.Box3().setFromObject(root,true);
+      const center=d.appearanceBounds.getCenter(new T.Vector3());
+      if(under!=='off'){
+        const mat=new T.MeshBasicMaterial({color:livery.underColor||'#29bfff',map:softNeonMap(T),transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.55,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,toneMapped:false});
+        const mesh=new T.Mesh(getUnitPlane(),mat);mesh.name='Underbody neon spill';mesh.rotation.x=-Math.PI/2;mesh.position.set(center.x,Math.max(.055,d.appearanceBounds.min.y+.055),center.z);mesh.scale.set(width*1.70,len*1.06,1);mesh.renderOrder=3;mesh.castShadow=mesh.receiveShadow=false;root.add(mesh);d.underGlow=mesh;d.underMode=under;
+      }
+      if(cabin!=='off'){
+        // A small cabin light, not an external headlight. Window emittance
+        // stays subtle for scanned models without a full modeled interior.
+        const lamp=new T.PointLight(livery.cabinColor||'#36c7ff',.27,1.15,2);
+        lamp.position.set(center.x,d.appearanceBounds.min.y+height*.56,center.z+.08);lamp.castShadow=false;root.add(lamp);d.cabinGlow=lamp;d.cabinMode=cabin;
+      }
+    }
+    return root;
+  }
+  function updateAppearance(root,time,night=0,still=false){
+    const d=root?.userData;if(!d?.underGlow&&!d?.cabinGlow)return false;
+    const steady=still||window.NFSPlatform?.reducedMotion;
+    const beat=(!steady&&(d.underMode==='music'||d.cabinMode==='music'))?window.NFSAudio?.getNeonBeat?.():null;
+    const envelope=mode=>steady||mode==='steady'?1:mode==='music'?(Number.isFinite(beat)?.42+.58*beat:.66):.67+.33*Math.sin(time*2.5);
+    const lighting=.52+.48*Math.max(0,Math.min(1,night));
+    if(d.underGlow)d.underGlow.material.opacity=(.31+.34*lighting)*envelope(d.underMode);
+    if(d.cabinGlow){const k=envelope(d.cabinMode);d.cabinGlow.intensity=.36*k*lighting;for(const m of d.neonGlass||[])m.emissiveIntensity=.055*k*lighting;}
+    return !steady&&[d.underMode,d.cabinMode].some(m=>m==='pulse'||m==='music');
+  }
+  function appearanceKey(l){return [l.bodyFinish,l.rimColor,l.rimFinish,l.tintColor,l.tintStrength,l.underColor,l.underMode,l.cabinColor,l.cabinMode].join('/');}
   function buildCarWithExternal(car, colorHex, opts) {
     const id = car && car.id ? String(car.id) : '';
     if (id && EXTERNAL_MODELS.has(id)) {
       touchCacheKey(id);
-      return normalizeExternalCar(EXTERNAL_MODELS.get(id), car, colorHex, opts);
+      return appearance(normalizeExternalCar(EXTERNAL_MODELS.get(id), car, colorHex, opts),car,opts?.livery,opts);
     }
     if (id && GLB_MANIFEST.has(id) && !TRIED_LOADS.has(id)) {
       loadExternalModel(id);
     }
     // Keep cars visible and collidable even when the browser cannot read a GLB.
-    return buildCar(car, colorHex, opts);
+    return appearance(buildCar(car, colorHex, opts),car,opts?.livery,opts);
   }
 
   window.NFSCarModels = {
     buildCar: buildCarWithExternal,
+    appearanceKey, updateAppearance,
     buildTrafficBox,
     registerExternalModel,
     loadExternalModel,

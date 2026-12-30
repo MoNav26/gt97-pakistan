@@ -645,7 +645,7 @@
 
     const mVer = (cm && cm.getModelVersion) ? cm.getModelVersion(car.id) : 0;
     const l=opts.livery||{};
-    const key = (car.id || '') + '|' + (colorHex || '') + '|v' + mVer+'|'+[l.bodyFinish,l.rimColor,l.rimFinish].join('/');
+    const key = (car.id || '') + '|' + (colorHex || '') + '|v' + mVer+'|'+(cm?.appearanceKey?.(l)||[l.bodyFinish,l.rimColor,l.rimFinish].join('/'));
     if (key !== STATE.carKey) {
       if (STATE.carGroup) {
         STATE.scene.remove(STATE.carGroup);
@@ -656,7 +656,7 @@
         : new THREE.Group();
       // Normalize every source model to the same turntable origin using precise
       // vertex bounds so rotated wheels (e.g. Potohar/Corolla SE) never float.
-      const bounds = new THREE.Box3().setFromObject(STATE.carGroup, true);
+      const bounds = STATE.carGroup.userData.appearanceBounds?.clone()||new THREE.Box3().setFromObject(STATE.carGroup, true);
       const size = new THREE.Vector3(); const center = new THREE.Vector3();
       if (!bounds.isEmpty()) {
         bounds.getSize(size); bounds.getCenter(center);
@@ -723,10 +723,11 @@
     STATE.camera.lookAt(0, aim, 0);
     STATE.camera.updateProjectionMatrix();
 
+    const neonAnimated=cm?.updateAppearance?.(STATE.carGroup,opts.t||0,road?1-(opts.daylight||0):.70,!!opts.still);
     const still = STATE.canvas.style.display === 'block' && STATE.lastDrawKey === key &&
       STATE.drawW === w && STATE.drawH === h && Math.abs(STATE.drawYaw-yaw)<.00015 &&
       Math.abs(STATE.drawTilt-STATE.tilt)<.00015 && Math.abs(STATE.drawDistance-STATE.camDist)<.0005;
-    if (still && (!road || opts.still)) return true;
+    if (still && !neonAnimated && (!road || opts.still)) return true;
     STATE.drawW=w; STATE.drawH=h; STATE.drawYaw=yaw; STATE.drawTilt=STATE.tilt;
     STATE.drawDistance=STATE.camDist; STATE.lastDrawKey=key;
     STATE.canvas.style.display = 'block';

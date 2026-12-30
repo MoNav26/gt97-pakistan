@@ -35,6 +35,16 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='mehran'));NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
    assert page.locator('#bodyColorPicker').input_value()=='#1255cc'
    assert page.locator('#rimFinishPicker').input_value()=='polished'
+   page.locator('#appearanceTarget').select_option('underColor')
+   page.locator('#appearancePalette [data-appearance-color="#ff00ff"]').click()
+   page.locator('#underMode').select_option('music')
+   page.locator('#appearanceTarget').select_option('cabinColor')
+   page.locator('#appearancePalette [data-appearance-color="#00ffff"]').click()
+   page.locator('#cabinMode').select_option('pulse')
+   page.locator('#appearanceTarget').select_option('tintColor')
+   page.locator('#appearanceHex').fill('#24415b')
+   page.locator('#appearanceHex').press('Tab')
+   assert page.locator('#glassTintStrength').input_value()=='45'
    page.reload(wait_until='domcontentloaded')
    page.locator('#splashStart').click()
    page.evaluate("NFS_GAME.startRace('quick',NFS_GAME.cars.findIndex(c=>c.id==='civic96'),0,{seed:970321})")
@@ -42,6 +52,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#ostKey').wait_for(state='visible',timeout=120000)
    state=page.evaluate("({color:NFS_GAME.race.player.color,livery:NFS_GAME.race.player.livery,screen:NFS_GAME.screen})")
    assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte',state
+   assert state['livery']['underMode']=='music' and state['livery']['underColor']=='#ff00ff' and state['livery']['cabinMode']=='pulse' and state['livery']['cabinColor']=='#00ffff' and state['livery']['tintStrength']==.45,state
    page.wait_for_timeout(600)
    assert not errors,errors
    print('All supported materials + per-car save/reload + race livery passed.',flush=True)

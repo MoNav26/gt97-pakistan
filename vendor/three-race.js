@@ -3514,7 +3514,7 @@
 
     const pVer = (window.NFSCarModels && window.NFSCarModels.getModelVersion) ? window.NFSCarModels.getModelVersion(p.car.id) : 0;
     const l=p.livery||{};
-    const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer+'|'+[l.bodyFinish,l.rimColor,l.rimFinish].join('/');
+    const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer+'|'+(window.NFSCarModels.appearanceKey?.(l)||[l.bodyFinish,l.rimColor,l.rimFinish].join('/'));
     if (pKey !== S.playerKey) {
       if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
       S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true, livery:p.livery });
@@ -4697,6 +4697,7 @@
           wheel.rotation.x=v.z*ROAD_SEG_LEN/segLen/(entry.mesh.userData.wheelR||.33);
       });
     }
+    window.NFSCarModels.updateAppearance?.(S.playerGroup,race.time,S.todState?.nightFactor||0,reduced||paused);
     updateTyreEffects(race, stepDt, segLen, basePct, rainAmt, braking, reduced);
 
     if (S.landmarkPool.length) {
