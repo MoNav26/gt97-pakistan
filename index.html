@@ -14060,7 +14060,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/districts.js?v=82.1"></script>
 <script src="./vendor/people-models.js?v=82.1"></script>
 <script src="./vendor/street-life.js?v=81.6"></script>
-<script src="./vendor/env-models.js?v=82.1"></script>
+<script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
 <script src="./vendor/route-geometry.js?v=81"></script>
@@ -14072,7 +14072,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=82.1"></script>
+<script src="./vendor/three-race.js?v=82.2"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -14637,7 +14637,7 @@ window.NFS_CAR_PHOTOS = {};
         murree: ['van', 'minibus', 'bus', 'cart', 'van']
       };
       const kinds = (cityMix[stage.id] || (stage.traffic.length ? stage.traffic : ['rickshaw', 'van'])).slice();
-      const count = stage.id === 'lahore' || stage.id === 'karachi' ? 20 : 17;
+      const count = ({karachi:32,lahore:34,islamabad:27,peshawar:31,quetta:24,murree:24})[stage.id] || 26;
       const trafficCols = {
         rickshaw: ['#e8b72c', '#2d6b4b', '#c73838'],
         bus: ['#2c6a52', '#a5283a', '#d6b14a'],
@@ -14665,8 +14665,44 @@ window.NFS_CAR_PHOTOS = {};
           color: cols[(rng() * cols.length) | 0],
           carLike: { id: 'traffic-' + kind + '-' + i + '-' + stage.id },
           width: trafficWidth[kind] || 0.9,
-          nearMissed: false
+          nearMissed: false,
+          // One fixed roadside stop / grade slowdown per vehicle per lap.
+          // Route-based rather than triggered for the player or the leader.
+          slowAt: ({karachi:['bus','van','truck'],lahore:['cart','van','minibus'],islamabad:['van','minibus','bus'],peshawar:['minibus','cart','truck'],quetta:['truck','van'],murree:['minibus','bus','van']}[stage.id]||[]).includes(kind) && i%3!==2
+            ? track.length*((({karachi:.50,lahore:.28,islamabad:.32,peshawar:.25,quetta:.67,murree:.30}[stage.id]||.35)+((i%7)-3)*.022+((i%2)*.38))% .90+.035) : -1,
+          slowSpeed: kind==='cart'?7:kind==='truck'||stage.id==='murree'?22:16
         });
+      }
+    }
+
+    // Curated, deterministic minor obstacles and surface patches. A single
+    // outside lane is affected; the centre and opposite line remain open.
+    // These exist before the grid starts and are shared by all drivers.
+    track.context=[];
+    if(save.settings.traffic){
+      const layouts={
+        karachi:[[.075,'sand'],[.16,'sand'],[.29,'spray'],[.47,'loading'],[.68,'works'],[.89,'loading']],
+        lahore:[[.10,'loading'],[.26,'market'],[.38,'loading'],[.55,'works'],[.70,'market'],[.86,'leaves']],
+        islamabad:[[.12,'works'],[.27,'loading'],[.39,'works'],[.53,'leaves'],[.69,'works'],[.90,'leaves']],
+        peshawar:[[.10,'market'],[.29,'loading'],[.43,'market'],[.59,'works'],[.73,'gravel'],[.88,'gravel']],
+        quetta:[[.10,'gravel'],[.26,'gravel'],[.46,'loading'],[.64,'dust'],[.78,'gravel'],[.90,'dust']],
+        murree:[[.10,'leaves'],[.23,'rock'],[.33,'leaves'],[.51,'loading'],[.70,'rock'],[.86,'leaves']]
+      };
+      const types={sand:['SAND PATCH',.24,11,.84],spray:['COASTAL SPRAY',.26,13,.74],leaves:['WET LEAVES',.22,9,.72],gravel:['LOOSE GRAVEL',.24,12,.76],dust:['DUSTY PATCH',.27,14,.79],works:['ROADWORKS',.17,2.8,1],loading:['LOADING BAY',.17,2.5,1],market:['MARKET ENCROACHMENT',.17,2.5,1],rock:['ROCKFALL',.19,2.1,1]};
+      const ctxRng=Art.mulberry(raceSeed ^ 0x731cab9d), m=track.metresPerSegment;
+      for(const [frac,kind] of layouts[stage.id]||[]){
+        const [label,r,metres,grip]=types[kind], hard=grip===1;
+        const desired=Math.floor((frac+(ctxRng()-.5)*.015)*track.N);
+        let idx=-1;
+        for(let d=0;d<90;d++){
+          const n=desired+(d%2?-(d+1)/2:d/2);
+          if(n<55||n>=track.N-55)continue;
+          const a=track.segments[n];
+          if(Math.abs(a.curve)>(hard?1.25:2.7)||a.junctionGap||a.junction)continue;
+          idx=n;break;
+        }
+        if(idx<0)continue;
+        track.context.push({kind,label,hard,r,grip,z:idx*SEG_LEN,x:(ctxRng()<.5?-1:1)*(.59+ctxRng()*.08),halfLen:metres/2/m*SEG_LEN,speed:0});
       }
     }
 
@@ -14690,6 +14726,7 @@ window.NFS_CAR_PHOTOS = {};
       const z = safeStartZ + ((i + 0.15 + pRng() * 0.7) / pCount) * usableLen;
       const x = clamp((pRng() * 2 - 1) * 0.82, -0.85, 0.85);
       const r = clamp((0.55 + pRng() * 0.65) * (pProf.size || 1.0), 0.5, 1.4);
+      if((track.context||[]).some(h=>Math.abs(h.z-z)<h.halfLen+SEG_LEN*10))continue;
       track.potholes.push({ z, x, r, muddy: !!(pProf.muddy || stage.weather === 'rain') });
     }
     return track;
@@ -14917,7 +14954,7 @@ window.NFS_CAR_PHOTOS = {};
     window.GTReplay?.release();
     const raceSeed = mpOpts?.seed ?? Math.floor(Math.random()*4294967296);
     const track = buildTrack(stage, raceSeed);
-    if (mode === 'time') { track.traffic = []; track.potholes = []; }
+    if (mode === 'time') { track.traffic = []; track.potholes = []; track.context=[]; }
     const laps = (mpOpts && mpOpts.laps) ? clamp(+mpOpts.laps || 2, 1, 5) : (mode === 'champ' ? 2 : mode === 'knockout' ? 5 : mode === 'checkpoint' ? 3 : clamp(+save.settings.laps || 2, 1, 5));
     const difficulty = save.settings.difficulty;
     const aiScale = difficulty === 'rookie' ? 0.75 : difficulty === 'elite' ? 1.03 : 0.91;
@@ -15221,17 +15258,10 @@ window.NFS_CAR_PHOTOS = {};
         } else if (sid === 'murree') {
           if (Math.random() < 0.55) {
             ev.active = 'landslide'; ev.dur = 6.0;
-            ev.label = 'LANDSLIDE ROCKS AHEAD!';
+            ev.label = 'MOUNTAIN FOG BANK · LOW VISIBILITY';
             ev.cls = 'rain';
-            // Spawn 2-3 dodgeable rocks ahead of player
-            const baseZ = race.player.z;
-            for (let k = 0; k < 3; k++) {
-              const rz = (baseZ + 2200 + k * 750 + Math.random() * 300) % race.track.length;
-              const rx = LANES[(Math.random() * 3) | 0] + (Math.random() - 0.5) * 0.25;
-              race.hazards.push({ z: rz, x: clamp(rx, -0.85, 0.85), kind: 'rock', r: 0.22, ttl: 12 });
-            }
-            if (race.hazards.length > 8) race.hazards.splice(0, race.hazards.length - 8);
-            try { window.NFSAudioExt?.event?.('rockfall', 0.9); } catch (e) {}
+            // Physical rockfall sites are generated before the race, never
+            // placed in front of the leader during the event.
           } else {
             ev.active = 'squall'; ev.dur = 6.0;
             ev.label = 'MOUNTAIN RAIN SQUALL · WET ROAD';
@@ -15433,6 +15463,7 @@ window.NFS_CAR_PHOTOS = {};
       for (const r of race.rivals) if (r.braking || r.wreckTimer>0) consider(r,'RIVAL BRAKING',.24,1.35,1.55);
       for (const h of race.hazards) consider(h,'ROCKFALL',(h.r||.22)+.14,1,2.3);
       for (const ph of race.potholes) consider(ph,'POTHOLE',.12+ph.r*.06,.55,1.35);
+      for(const h of track.context||[])consider(h,h.label,h.r+.14,h.halfLen/SEG_LEN,2.65);
     }
     if (threat) {
       a.alert = threat.seconds < .85 ? 'Immediate hazard' : 'In your lane';
@@ -15696,7 +15727,12 @@ window.NFS_CAR_PHOTOS = {};
     // Weather & surface multipliers
     const wet = race.fx.rain > 0.25 ? race.fx.rain : 0;
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
-    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1));
+    const patchGrip=contextGrip(p,race.track);
+    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1)*patchGrip);
+    if(patchGrip<1 && p.speed>30){
+      p.speed=Math.max(25,p.speed-(1-patchGrip)*15*dt);
+      p.skid=Math.max(p.skid||0,(1-patchGrip)*.6);
+    }
     const brakeGrip = surfaceGrip * (1 - wet*.09);
     updateDrift(p,hand,throttle,brake,surfaceGrip,driftSlip,dt);
 
@@ -16136,7 +16172,7 @@ window.NFS_CAR_PHOTOS = {};
           (intent && Math.abs(o.targetX-path.x)<width+.04 && Math.abs(dx)<.77);
         const crossing = offset*shift>0 && Math.abs(offset)<Math.abs(shift);
         if (!merging && !crossing) continue;
-        if (crossing && Math.abs(gap-closing*eta*Math.abs(offset/shift))<length+1.5) path.cost+=165;
+        if (crossing && Math.abs(offset)>width && Math.abs(gap-closing*eta*Math.abs(offset/shift))<length+1.5) path.cost+=165;
         if (!merging) continue;
         if (gap>0) {
           path.limit=Math.min(path.limit,safe);
@@ -16167,11 +16203,27 @@ window.NFS_CAR_PHOTOS = {};
       obstacle(t,.19+.12*(t.width || .8)+(t.weaveAmp||0)*.45,
         t.kind==='bus'?6.8:t.kind==='truck'?6:4.4,false);
     }
+    // Visible obstacles are treated as stationary vehicles; surface patches
+    // cost less than a collision but encourage a clean alternate line.
+    for(const h of track.context||[]){
+      if(h.hard){obstacle(h,h.r+.14,h.halfLen/SEG_LEN*m+2.35,false);continue;}
+      const gap=relZ(h.z,r.z)*scale;
+      if(gap< -8 || gap>Math.max(29,speed*2.1))continue;
+      for(const path of options)if(Math.abs(h.x-path.x)<h.r+.16){
+        path.cost+=(1-h.grip)*35*(style==='aggressive'?.54:1);
+        path.limit=Math.min(path.limit,limit*(.83+.17*h.grip));
+      }
+    }
+    for(const h of race.hazards||[])obstacle(h,(h.r||.22)+.14,3.6,false);
     let best = options[4];
     for (const path of options) if (path.limit-path.cost>best.limit-best.cost+.1) best=path;
     if (Math.abs(best.x-r.targetX)>.26) r.laneLock=.66;
     r.targetX = best.x;
     r.pace = Math.min(immediate,best.limit);
+    // The old kinematic lane rate reached zero at a complete stop. With
+    // stationary roadside hazards an AI can otherwise never pull away.
+    // Creep only into a genuinely clear, chosen exit, not through queues.
+    if(r.pace<9&&best.limit>35&&best.cost<112&&Math.abs(best.x-r.x)>.20)r.pace=9;
     if(blocked && r.lastQueue!==blocked && race.time>2) {
       r.lastQueue=blocked;
       const odds=race.difficulty==='elite'?.26:race.difficulty==='rookie'?.48:.36;
@@ -16224,12 +16276,23 @@ window.NFS_CAR_PHOTOS = {};
     r.bodyYaw = damp(r.bodyYaw||0,steer*.14+clamp(s.drift||0,-1,1)*.42,9,dt);
   }
 
+  // Shared, continuously applied grip for player and rival tyres.
+  function contextGrip(v,track){
+    let grip=1;
+    for(const h of track.context||[]){
+      if(!h.hard && Math.abs(relZ(h.z,v.z))<=h.halfLen+80 && Math.abs(h.x-v.x)<h.r+.10)grip=Math.min(grip,h.grip);
+    }
+    return grip;
+  }
+
   function updateRivals(dt) {
     const track = race.track;
     const pTop = (race.player.eff || race.player.car).topSpeed;
     const pavement = roadGrip(race.fx.rain,race.fx.dust);
     for (const r of race.rivals) {
-      const surface = pavement * (r.filmGrip || 1);
+      const patch=contextGrip(r,track);
+      const surface = pavement * (r.filmGrip || 1)*patch;
+      if(patch<1&&r.speed>30)r.speed=Math.max(25,r.speed-(1-patch)*15*dt);
       if (r.ghost) continue;
       r.collisionCd = Math.max(0, (r.collisionCd || 0) - dt);
       if (r.remote) { followPeer(r,dt); continue; }
@@ -16331,7 +16394,15 @@ window.NFS_CAR_PHOTOS = {};
             break;
           }
         }
+        for(const h of track.context||[]){
+          if(!h.hard||Math.abs(relZ(h.z,r.z))>h.halfLen+185||Math.abs(h.x-r.x)>h.r+.13)continue;
+          const side=h.x>0?-1:1;
+          r.speed=Math.max(18,r.speed*.77);r.x=clamp(h.x+side*(h.r+.17),-.88,.88);
+          r.targetX=clamp(r.x+side*.1,-.82,.82);r.collisionCd=.7;r.laneLock=.8;
+          registerRivalHit(r);break;
+        }
         for (const t of track.traffic) {
+          if(r.collisionCd>0)break;
           const dz = relZ(t.z, r.z);
           const lat = 0.14 + 0.12 * (t.width || 0.8);
           const hitLen = t.kind === 'bus' ? 420 : t.kind === 'truck' ? 370 : t.kind === 'motorbike' ? 160 : t.kind === 'rickshaw' ? 190 : 250;
@@ -16380,24 +16451,43 @@ window.NFS_CAR_PHOTOS = {};
     for (const t of cars) {
       if (t.cruise == null) t.cruise = t.speed;
       let cruise = t.cruise;
+      const stop=t.slowAt>=0?relZ(t.slowAt,t.z)*scale:Infinity;
+      // Signal by drifting gradually toward the outside of the road before
+      // a stop or slow uphill section. Traffic behind sees true lateral position.
+      const stopping=stop>-14&&stop<65;
+      const shoulder=t.baseLane<-.2?-1:t.baseLane>.2?1:0;
+      const offset=stopping?shoulder*.14*clamp((65-stop)/42,0,1):0;
+      t.stopOffset=damp(t.stopOffset||0,offset,1.8,dt);
+      // Civilian traffic also edges around static obstructions. If a safe
+      // merge is unavailable, yield rather than passing through a barrier.
+      let avoid=0;
+      for(const h of race.track.context||[]){
+        if(!h.hard||Math.abs(h.x-t.baseLane)>h.r+.23)continue;
+        const ahead=relZ(h.z,t.z)*scale;
+        if(ahead< -12 || ahead>62)continue;
+        const clear=!cars.some(o=>o!==t&&Math.abs(o.x)<.33&&Math.abs(relZ(o.z,t.z)*scale)<Math.max(13,t.speed*.32));
+        if(clear||Math.abs(t.avoidOffset||0)>.35){avoid=-t.baseLane;cruise=Math.min(cruise,Math.max(18,t.cruise*.72));}
+        else cruise=Math.min(cruise,Math.max(0,(ahead-4)*2.8));
+      }
+      t.avoidOffset=damp(t.avoidOffset||0,avoid,2.1,dt);
+      if(stopping)cruise=Math.min(cruise,t.slowSpeed+(t.cruise-t.slowSpeed)*clamp((Math.max(stop-8,-stop-3))/50,0,1));
       const radius = t.kind==='bus' ? 5.6 : t.kind==='truck' ? 4.7 : 2.3;
       for (const o of cars) {
-        if (o===t || Math.abs(o.baseLane-t.baseLane)>.34) continue;
+        if (o===t || Math.abs(o.x-t.x)>.34) continue;
         const ahead = relZ(o.z,t.z)*scale;
         if (ahead<=0 || ahead>48) continue;
         const buffer = radius+(o.kind==='bus'?5.6:o.kind==='truck'?4.7:2.3)+2+o.speed*.22;
         cruise=Math.min(cruise,Math.max(0,o.speed+(ahead-buffer)*2.4));
       }
       t.nextSpeed = t.speed+clamp(cruise-t.speed,-38*dt,6*dt);
+      t.braking=t.nextSpeed<t.speed-.04;
     }
     for (const t of cars) {
       t.speed=t.nextSpeed;
       t.z += t.speed / 3.6 / scale * dt;
       if (t.z >= race.track.length) { t.z -= race.track.length; t.nearMissed = false; }
-      if (t.weaveAmp > 0) {
-        t.weavePhase += dt * (t.kind === 'motorbike' ? 1.8 : 0.85);
-        t.x = clamp(t.baseLane + Math.sin(t.weavePhase) * t.weaveAmp, -0.84, 0.84);
-      }
+      if (t.weaveAmp > 0) t.weavePhase += dt * (t.kind === 'motorbike' ? 1.8 : 0.85);
+      t.x=clamp(t.baseLane+(t.stopOffset||0)+(t.avoidOffset||0)+(t.weaveAmp>0?Math.sin(t.weavePhase)*t.weaveAmp:0),-.84,.84);
     }
   }
 
@@ -16553,6 +16643,10 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
 
+    for(const h of race.track.context||[]){
+      if(!h.hard||Math.abs(relZ(h.z,p.z))>h.halfLen+185||Math.abs(h.x-p.x)>h.r+.13)continue;
+      hitTraffic(h.x,relZ(h.z,p.z),.77,h.label+'!',.58,'rear');return;
+    }
     const checkHazards = window.NFSThreeRace?.supportsHazards;
     if (checkHazards && race.hazards.length) {
       for (let i = race.hazards.length - 1; i >= 0; i--) {

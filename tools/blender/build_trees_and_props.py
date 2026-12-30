@@ -41,7 +41,7 @@ def make_bark_material(name, dark_col, light_col, ring_freq=18.0, horiz=False):
     # Procedural bark texture baked to a small seamless 256x256 image for tiny GLB size
     w, h = 256, 256
     img = bpy.data.images.new(name + "_tex", width=w, height=h, alpha=False)
-    rng = random.Random(hash(name) & 0xFFFF)
+    rng = random.Random(sum((i + 1) * ord(c) for i, c in enumerate(name)))
     noise = [rng.random() for _ in range(w * h)]
     pixels = [0.0] * (w * h * 4)
     for y in range(h):
@@ -141,48 +141,55 @@ def paint_palm_frond_tex(name="palm_frond"):
 
 
 def paint_leaf_cluster_tex(name, col_dark, col_mid, col_tip, flowers=None, count=110, seed=7):
-    w, h = 256, 256
+    # Fine individual leaves, directional midribs and dappled light. A twig
+    # group has irregular openings instead of a solid oval cutout.
+    w = h = 512
     img = bpy.data.images.new(name, width=w, height=h, alpha=True)
     px = [0.0] * (w * h * 4)
     rng = random.Random(seed)
 
-    def put_ellipse(cx, cy, rx, ry, ang, col):
+    def put_leaf(cx, cy, rx, ry, ang, col, phase, petal=False):
         ca, sa = math.cos(ang), math.sin(ang)
         rmax = int(max(rx, ry)) + 2
         for dy in range(-rmax, rmax + 1):
+            yy = int(cy + dy)
+            if not 0 <= yy < h: continue
             for dx in range(-rmax, rmax + 1):
-                u = dx * ca + dy * sa
-                v = -dx * sa + dy * ca
-                if (u * u) / (rx * rx + 1e-4) + (v * v) / (ry * ry + 1e-4) <= 1.0:
-                    xx, yy = int(cx + dx), int(cy + dy)
-                    if 0 <= xx < w and 0 <= yy < h:
-                        i = (yy * w + xx) * 4
-                        px[i], px[i + 1], px[i + 2], px[i + 3] = col[0], col[1], col[2], 1.0
+                xx = int(cx + dx)
+                if not 0 <= xx < w: continue
+                u = (dx * ca + dy * sa) / rx
+                v = (-dx * sa + dy * ca) / ry
+                edge = abs(v) / (0.02 + (max(0, 1-u*u) ** .62))
+                serration = 1.0 + .035 * math.sin(u*31 + phase)
+                if abs(u) >= 1 or edge > serration: continue
+                i = (yy*w + xx)*4
+                # Subtle vein, curled leaf shadow, variegation and dry tips.
+                vein = 0 if petal else .14 * math.exp(-abs(v)*17) + .037*math.exp(-abs(math.sin((u-v*.54)*19))*8)
+                shade = .86 + .20*(v*.5+.5) + .09*math.sin(u*5+phase) + .038*math.sin(xx*2.31+yy*3.27)
+                fade = min(1.0, max(.18,(serration-edge)*10), max(.18,(1-abs(u))*14))
+                if fade < px[i+3] and fade < .65: continue
+                for ch in range(3): px[i+ch] = min(1,max(0,col[ch]*shade + vein*(.47,.61,.26)[ch]))
+                px[i+3] = max(fade, px[i+3])
 
-    # Organic leafy twig cluster leaving lacy sky holes around the silhouette
-    for k in range(count):
-        r = math.sqrt(rng.random()) * 0.42
-        a = rng.random() * math.tau
-        cx = w * (0.5 + math.cos(a) * r)
-        cy = h * (0.5 + math.sin(a) * r * 0.92)
-        rx = 10 + rng.random() * 14
-        ry = 5 + rng.random() * 7
-        ang = a + (rng.random() - 0.5) * 1.4
-        shade = 0.0 if r < 0.16 else (1.0 if r > 0.30 else 0.5)
-        jit = (rng.random() - 0.5) * 0.07
-        c = [
-            col_dark[m] + (col_tip[m] - col_dark[m]) * shade + (col_mid[m] - col_dark[m]) * 0.25 + jit
-            for m in range(3)
-        ]
-        c = [max(0.0, min(1.0, v)) for v in c]
-        put_ellipse(cx, cy, rx, ry, ang, c)
-
+    # Multiple offset lobes with smaller leaves near the twig tips. Leaves are
+    # intentionally not aligned on the same oval or uniformly filled.
+    lobes = [(rng.uniform(-.22,.22),rng.uniform(-.2,.2)) for _ in range(7)]
+    for k in range(int(count*2.95)):
+        ox,oy=lobes[k%len(lobes)]
+        a = rng.random()*math.tau; r=math.sqrt(rng.random())*.235
+        x=ox+math.cos(a)*r; y=oy+math.sin(a)*r
+        if x*x+y*y>.198: continue
+        cx=w*(.5+x); cy=h*(.5+y)
+        rx=13+rng.random()*15; ry=6+rng.random()*7
+        ang=a+(rng.random()-.5)*1.8
+        t=min(1, math.hypot(x,y)/.43)
+        light=rng.uniform(-.16,.18)
+        c=[max(.015,min(1,col_dark[j]*(1-t)+col_tip[j]*t+(col_mid[j]-col_dark[j])*.25+light*col_mid[j])) for j in range(3)]
+        put_leaf(cx,cy,rx,ry,ang,c,rng.random()*6.28)
     if flowers:
-        for _ in range(flowers["n"]):
-            r = math.sqrt(rng.random()) * 0.38
-            a = rng.random() * math.tau
-            put_ellipse(w * (0.5 + math.cos(a) * r), h * (0.5 + math.sin(a) * r * 0.9), 5.5, 4.5, rng.random() * math.tau, flowers["col"])
-
+        for _ in range(flowers['n']):
+            a=rng.random()*math.tau; r=math.sqrt(rng.random())*.33
+            put_leaf(w*(.5+math.cos(a)*r),h*(.5+math.sin(a)*r),9,8,rng.random()*math.tau,flowers['col'],0,True)
     img.pixels.foreach_set(px)
     img.pack()
     return img
@@ -405,7 +412,7 @@ def build_broadleaf(filename, seed, height, spread, trunk_dark, trunk_light, lea
     make_curved_tube("Trunk", trunk_pts, [0.42, 0.29, 0.23, 0.16], 7, bark)
 
     tips = [trunk_pts[-1] + Vector((0, 0, height * 0.18))]
-    bcount = 5
+    bcount = 6
     for b in range(bcount):
         az = (b / bcount) * math.tau + (rng.random() - 0.5) * 0.45
         start = trunk_pts[2 if b % 2 == 0 else 3]
@@ -414,6 +421,12 @@ def build_broadleaf(filename, seed, height, spread, trunk_dark, trunk_light, lea
         end = start + Vector((math.cos(az) * blen, math.sin(az) * blen, height * (0.28 + rng.random() * 0.12)))
         make_curved_tube(f"Branch_{b}", [start, mid, end], [0.16, 0.11, 0.06], 5, bark)
         tips.append(end)
+        # Secondary twig fork under the leafy clusters, adding a natural gap
+        # and visible branching at the edge of the shade tree.
+        turn=az+rng.uniform(-.65,.65)
+        twig=end+Vector((math.cos(turn)*blen*.23,math.sin(turn)*blen*.23,height*.09))
+        make_curved_tube(f"Twig_{b}",[mid,end,twig],[.065,.038,.012],5,bark)
+        tips.append(twig)
 
     if twin:
         t2 = [
@@ -426,15 +439,15 @@ def build_broadleaf(filename, seed, height, spread, trunk_dark, trunk_light, lea
 
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    for ci in range(cards):
+    for ci in range(int(cards*1.48)):
         tip = tips[ci % len(tips)]
         off = Vector(((rng.random() - 0.5) * 2.2, (rng.random() - 0.5) * 2.2, (rng.random() - 0.35) * 1.6))
         center = tip + off
         rot = Euler((rng.random() * 0.9 - 0.45, rng.random() * 0.9 - 0.45, rng.random() * math.tau), "XYZ").to_matrix()
         right = rot @ Vector((1, 0, 0))
         up = rot @ Vector((0, 0, 1))
-        sz = (2.15 + rng.random() * 1.45) * (spread / 3.4)
-        add_card(bm, uv, center, right, up, sz, sz * 0.92, bend=0.22)
+        sz = (1.60 + rng.random() * 1.42) * (spread / 3.4)
+        add_card(bm, uv, center, right, up, sz, sz * rng.uniform(.67,.94), bend=rng.uniform(.14,.32))
     mesh = bpy.data.meshes.new("Canopy")
     bm.to_mesh(mesh)
     bm.free()
@@ -455,20 +468,21 @@ def build_pine():
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     rng = random.Random(303)
-    tiers = 8
+    tiers = 9
     for tier in range(tiers):
         t = tier / (tiers - 1)
-        z = 2.4 + t * 9.3
+        z = 2.4 + t * 9.3 + rng.uniform(-.24,.23)
         boughs = max(4, int(7 - t * 3))
         blen = (1.0 - t * 0.68) * 3.8 + 0.65
-        bw = blen * 0.92
+        bw = blen * 0.78
         for i in range(boughs):
-            az = (i / boughs) * math.tau + tier * 0.72 + (rng.random() - 0.5) * 0.25
+            az = (i / boughs) * math.tau + tier * 1.21 + rng.uniform(-.27,.27)
             dir_h = Vector((math.cos(az), math.sin(az), 0.0))
             side = Vector((-math.sin(az), math.cos(az), 0.0))
-            up_dir = (dir_h * 0.92 + Vector((0, 0, -0.34 + t * 0.28))).normalized()
-            center = Vector((0, 0, z)) + up_dir * (blen * 0.48)
-            add_card(bm, uv, center, side, up_dir, bw, blen, bend=-0.22)
+            length=blen*rng.uniform(.69,1.13)
+            up_dir = (dir_h * 0.92 + Vector((0, 0, -0.42 + t * 0.34+rng.uniform(-.12,.10)))).normalized()
+            center = Vector((0, 0, z+rng.uniform(-.20,.20))) + up_dir * (length * 0.48)
+            add_card(bm, uv, center, side, up_dir, bw*rng.uniform(.73,1.03), length, bend=rng.uniform(-.32,-.12))
     mesh = bpy.data.meshes.new("PineBoughs")
     bm.to_mesh(mesh)
     bm.free()

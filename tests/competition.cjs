@@ -55,6 +55,7 @@ function lap(city,carId='civic96',difficulty='racer'){
   for(const r of rivals){
     assert.ok(r.finished&&Number.isFinite(r.finishTime),r.name+' failed to finish');
     assert.ok(Math.abs(r.x)<=.9);
+    assert.ok(r.finishTime<Math.min(...times)*1.40, r.name+' trapped for too long by traffic or static hazard');
   }
   const time=Math.min(...times);
   assert.ok(time>player.time*.96 && time<player.time*1.15,city+' pace outside the class benchmark');

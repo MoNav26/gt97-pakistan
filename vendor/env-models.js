@@ -170,7 +170,7 @@
     const p=[],tex=[],col=[],faces=[];
     // The palm's growing point is at the top of its leaning trunk.
     const px=palm?.64:0, pz=palm?-.12:0;
-    for(let layer=0;layer<(pine?3:palm?2:1);layer++) {
+    for(let layer=0;layer<(pine?2:palm?2:1);layer++) {
       const offset=p.length/3, angle=layer*(pine?2.136:1.58);
       const c=Math.cos(angle), s=Math.sin(angle);
       const r=layer===0?1:layer===1?.81:.61;
@@ -183,7 +183,7 @@
         if(blades)tex.push(tip,uv.getX(i));
         else tex.push(uv.getX(i),uv.getY(i));
         // Sunward tips catch yellow-green light. Deep branch crotches stay cool.
-        const exposure=.55+tip*.36+.10*Math.min(1,y/10);
+        const exposure=.62+tip*.28+.10*Math.min(1,y/10);
         const light=exposure*(layer===0?1:palm?1.11:.84);
         col.push(light*(.95+.13*tip),light,light*(1.04-.12*tip));
       }
@@ -244,7 +244,8 @@
         }
         // Alpha-cutout foliage cards need DoubleSide + crisp MASK alphaTest in Three.js r149
         if (m.alphaTest > 0 || isFoliage && m.map && /frond|foliage|bough/i.test(m.name || '')) {
-          m.alphaTest = isFoliage ? .23 : .42;
+          m.alphaTest = isFoliage ? .31 : .42;
+          if(isFoliage) m.alphaToCoverage=+THREE.REVISION>=187;
           m.transparent = false;
           m.depthWrite = true;
           m.side = THREE.DoubleSide;
@@ -289,7 +290,7 @@
       if (LOADING.has(key)) return LOADING.get(key);
       const p = new Promise(resolve => {
         loader.load(
-          BASE + file + '?v=44',
+          BASE + file + (key.startsWith('tree_') || key==='bush_cluster' ? '?v=82.2' : '?v=44'),
           gltf => {
             try {
               const norm = normalizeScene(gltf.scene, key);
@@ -353,7 +354,10 @@
       const inner = primary.children[0] || primary;
       inner.rotation.y = yaw;
       if (!fEntry.cluster) {
-        primary.scale.setScalar(fEntry.scale * jitter);
+        const base=fEntry.scale*jitter;
+        // Stable per-tree aspect ratios, not just resized identical crowns.
+        const width=.88+((s*19)%101)*.0022, depth=.90+((s*31)%97)*.0021;
+        primary.scale.set(base*width,base*(.91+((s*11)%89)*.0025),base*depth);
         primary.userData._isFoliageGLB = true;
         return primary;
       }

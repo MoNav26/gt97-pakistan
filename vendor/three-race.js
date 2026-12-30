@@ -103,6 +103,7 @@
     nightEmissiveMats: new Set(),
     landmarkPool: [],
     potholePool: [],
+    contextPool: [],
     potholeGeo: null,
     potholeRimGeo: null,
     potholeDryMat: null,
@@ -1034,6 +1035,8 @@
     S.visibleLamps.length = 0;
 
     if (keepLandmarks) return;
+    for(const e of S.contextPool){S.scene.remove(e.obj);disposeObj(e.obj);}
+    S.contextPool=[];
     S.smashedSet.clear();
     for (const fp of S.flyingProps) { if (fp.obj && fp.obj.parent) fp.obj.parent.remove(fp.obj); }
     S.flyingProps.length = 0;
@@ -1047,6 +1050,53 @@
       if (lm.obj) { S.scene.remove(lm.obj); disposeObj(lm.obj); }
     }
     S.landmarkPool = [];
+  }
+
+  // Small, unmistakable road hazards. Patch meshes follow the road ribbon
+  // vertically and laterally; their footprint uses the physics dimensions.
+  function buildContextHazard(h) {
+    const T=window.THREE, w=h.r*ROAD_HALF_W;
+    if(!h.hard){
+      const canvas=document.createElement('canvas');canvas.width=160;canvas.height=256;
+      const c=canvas.getContext('2d'), palette={sand:['#b79b69','#d7be8a'],spray:['#546779','#9ab3bc'],leaves:['#62543b','#9b823d'],gravel:['#84796c','#baaea0'],dust:['#947e5a','#c8ad85']}[h.kind];
+      const rand=i=>{const v=Math.sin(i*91.337+h.z*.013)*43758.5453;return v-Math.floor(v);};
+      const g=c.createRadialGradient(80,128,8,80,128,122);g.addColorStop(0,palette[0]+'b3');g.addColorStop(.57,palette[0]+'73');g.addColorStop(1,palette[0]+'00');c.fillStyle=g;c.fillRect(0,0,160,256);
+      for(let i=1;i<=950;i++){
+        const x=12+rand(i*5)*136,y=9+rand(i*5+1)*238;
+        if(((x-80)/78)**2+((y-128)/127)**2>1.02)continue;
+        const leaf=h.kind==='leaves', n=leaf?1.3+rand(i*5+2)*3.8:.4+rand(i*5+2)*2.3;
+        c.save();c.translate(x,y);c.rotate(rand(i*5+3)*Math.PI);c.fillStyle=palette[i%2];c.globalAlpha=.25+rand(i*5+4)*.57;
+        c.beginPath();c.ellipse(0,0,n,leaf?n*.41:n*.73,0,0,Math.PI*2);c.fill();c.restore();
+      }
+      const texture=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;else texture.encoding=T.sRGBEncoding;texture._nfsOwned=true;
+      const sections=6, geo=new T.BufferGeometry(), pos=new T.Float32BufferAttribute(new Float32Array((sections+1)*2*3),3), uv=[],idx=[];
+      for(let j=0;j<=sections;j++){uv.push(0,j/sections,1,j/sections);if(j<sections){let k=j*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}}
+      geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+      const mat=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:.78,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3});
+      const obj=new T.Mesh(geo,mat);obj.frustumCulled=false;obj.renderOrder=3;return {obj,texture,sections};
+    }
+    const obj=new T.Group(), box=(x,y,z,sx,sy,sz,color)=>{const b=new T.Mesh(new T.BoxGeometry(sx,sy,sz),new T.MeshLambertMaterial({color}));b.position.set(x,y,z);obj.add(b);return b;};
+    const cone=(x,z)=>{box(x,.055,z,.43,.11,.43,0x29292b);const orange=new T.Mesh(new T.ConeGeometry(.22,.64,12),new T.MeshLambertMaterial({color:0xff861a,emissive:0x743308,emissiveIntensity:.20}));orange.position.set(x,.39,z);obj.add(orange);const band=new T.Mesh(new T.CylinderGeometry(.095,.148,.11,12),new T.MeshLambertMaterial({color:0xfff1d3,emissive:0x504125,emissiveIntensity:.25}));band.position.set(x,.40,z);obj.add(band);};
+    if(h.kind==='rock'){
+      for(let i=0;i<3;i++){
+        const rad=w*(i===0?.60:.32), b=new T.Mesh(new T.IcosahedronGeometry(rad,0),new T.MeshLambertMaterial({color:[0x66594b,0x746657,0x514c43][i],flatShading:true}));
+        b.scale.set(1,.62,.83);b.position.set(i===0?-.17*w:i===1?.56*w:-.66*w,rad*.43,i*.32-.4);b.rotation.set(.17*i,1.2*i,.23*i);obj.add(b);
+      }
+    }else if(h.kind==='works'){
+      box(0,.48,0,w*1.9,.70,.38,0xf1c451);
+      for(let i=0;i<5;i++){const stripe=box((i-2)*w*.33,.49,-.201,w*.18,.48,.025,0x9c3430);stripe.rotation.z=.41;box((i-2)*w*.35,.13,.14,w*.21,.14,.65,0x51504c);}
+    }else{
+      // Loading and bazaar obstructions: stacked crates on a small handcart.
+      box(0,.29,0,w*1.7,.26,1.32,0x614b34);
+      for(let i=0;i<3;i++){
+        const crate=box((i-1)*w*.49,.68+(i%2)*.16,.06,w*.47,.49+(i%2)*.30,.93,h.kind==='market'?0xb38952:0x8c6943);
+        for(let j=0;j<2;j++)box(crate.position.x,.53+j*.23,-.42,w*.43,.038,.035,0x60492f);
+      }
+      for(const x of [-w*.74,w*.74]){const wheel=new T.Mesh(new T.CylinderGeometry(.30,.30,.11,12),new T.MeshLambertMaterial({color:0x292b29}));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.28,.38);obj.add(wheel);}
+    }
+    cone(-w*.8,-1.45);cone(w*.8,-1.45);
+    obj.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=true;}});
+    return {obj};
   }
 
   function buildPropMesh(kind, seed) {
@@ -1372,7 +1422,7 @@
     S.renderer = null; S.scene = null; S.camera = null; S.canvas = null; S.overlayCanvas = null; S.overlayCtx = null;
     S.postFx = null;
     S.envTex = null; S.stageKey = ''; S.playerKey = ''; S.playerGroup = null; S.gantryGroup = null;
-    S.rivalPool = []; S.trafficMap.clear(); S.hazardPool = []; S.potholePool = []; S.chevronPool = [];
+    S.rivalPool = []; S.trafficMap.clear(); S.hazardPool = []; S.potholePool = []; S.contextPool = []; S.chevronPool = [];
     S.rivalPips = [];
     S.wsPropMap.clear(); S.wsLampMap.clear();
     S.visibleProps.length = 0; S.visibleLamps.length = 0; S.nightEmissiveMats.clear();
@@ -4152,6 +4202,35 @@
       }
       if(data.brakeMats) for(const m of data.brakeMats) m.emissiveIntensity=t.braking ? 2.5 : .46;
     }
+
+    // Shared route-attached hazards. Build only the six per circuit; along
+    // bends, project every patch strip onto the actual road grade.
+    const context=race.track.context||[];
+    if(S.contextOwner!==context){
+      for(const e of S.contextPool){S.scene.remove(e.obj);disposeObj(e.obj);}
+      S.contextPool=[];S.contextOwner=context;
+    }
+    for(let i=0;i<context.length;i++){
+      const h=context[i];let e=S.contextPool[i];
+      if(!e){e=buildContextHazard(h);e.obj.visible=false;S.contextPool[i]=e;S.scene.add(e.obj);}
+      const f=LOOK_BEHIND+relDist(h.z,p.z)/segLen+basePct, half=h.halfLen/segLen;
+      if(f-half<1||f+half>=TOTAL_SEGS-1){e.obj.visible=false;continue;}
+      e.obj.visible=true;
+      if(h.hard){const j=Math.floor(f),t=f-j;place(e.obj,j,-h.x*ROAD_HALF_W,.07,t);e.obj.rotation.order='YXZ';e.obj.rotation.y=yaws[j]+(yaws[j+1]-yaws[j])*t;e.obj.rotation.x=pitches[j]+(pitches[j+1]-pitches[j])*t;}
+      else{
+        const a=e.obj.geometry.attributes.position;
+        for(let k=0;k<=e.sections;k++){
+          const u=f-half+2*half*k/e.sections,j=Math.floor(u),t=u-j;
+          const lerp=arr=>arr[j]+(arr[j+1]-arr[j])*t, yaw=lerp(yaws);
+          for(let side=0;side<2;side++){
+            const off=(-h.x+(side?1:-1)*h.r)*ROAD_HALF_W;
+            a.setXYZ(k*2+side,lerp(xs)+Math.cos(yaw)*off,lerp(ys)+.066,lerp(zs)-Math.sin(yaw)*off);
+          }
+        }
+        a.needsUpdate=true;
+      }
+    }
+    for(let i=context.length;i<S.contextPool.length;i++)S.contextPool[i].obj.visible=false;
 
     // Landslide hazards (pooled shared rock geometry/material, zero per-frame allocations)
     const hazards = race.hazards;

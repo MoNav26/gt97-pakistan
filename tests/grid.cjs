@@ -14,7 +14,7 @@ function grid(race){
 for(const [i,s] of game.stages.entries()){
   game.startRace('quick',car,i);
   const race=game.race;
-  assert.equal(race.track.traffic.length,['lahore','karachi'].includes(s.id)?20:17);
+  assert.equal(race.track.traffic.length,({karachi:32,lahore:34,islamabad:27,peshawar:31,quetta:24,murree:24})[s.id]);
   assert.equal(race.player.nitro,0);
   grid(race);
 }
