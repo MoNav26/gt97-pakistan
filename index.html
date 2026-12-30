@@ -6644,6 +6644,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
   #loadCity{font-size:clamp(22px,5vw,42px)}
 }
 </style>
+  <link rel="stylesheet" href="./assets/attract/presentation.css">
 </head>
 <body>
 <style>
@@ -6801,6 +6802,14 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     <!-- SPLASH                                                     -->
     <!-- ========================================================== -->
     <section id="splash" class="screen splash show" aria-label="Grand Trunk '97 — GT Pakistan title screen">
+        <div class="attract-gallery" aria-hidden="true">
+          <div class="attract-shot attract-karachi" style="--shot-delay:0s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 01 / 06</span><strong>Karachi</strong><em>Clifton Seafront · Coastal · sunset</em></div></div>
+          <div class="attract-shot attract-lahore" style="--shot-delay:8s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 02 / 06</span><strong>Lahore</strong><em>Old City · Historic · urban</em></div></div>
+          <div class="attract-shot attract-islamabad" style="--shot-delay:16s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 03 / 06</span><strong>Islamabad</strong><em>Margalla Avenues · Boulevards · dusk</em></div></div>
+          <div class="attract-shot attract-peshawar" style="--shot-delay:24s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 04 / 06</span><strong>Peshawar</strong><em>Bazaars · Old town · night</em></div></div>
+          <div class="attract-shot attract-quetta" style="--shot-delay:32s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 05 / 06</span><strong>Quetta</strong><em>Hill Pass · Mountain · dry</em></div></div>
+          <div class="attract-shot attract-murree" style="--shot-delay:40s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 06 / 06</span><strong>Murree</strong><em>Mountain Run · Highlands · rain</em></div></div>
+        </div>
       <div class="splash-frame">
         <header class="splash-mast">
           <span class="eyebrow">Grand Trunk · Street Racing '97</span>
@@ -7009,6 +7018,10 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </div>
 
+            <div class="menu-circuit-strip" aria-label="Six Pakistani circuits">
+              <div class="circuit-label"><span>THE GRAND TRUNK TOUR</span><span>01 — 06</span></div>
+              <div class="menu-circuit-grid"><div class="menu-circuit attract-karachi"><span>01</span><b>Karachi</b></div><div class="menu-circuit attract-lahore"><span>02</span><b>Lahore</b></div><div class="menu-circuit attract-islamabad"><span>03</span><b>Islamabad</b></div><div class="menu-circuit attract-peshawar"><span>04</span><b>Peshawar</b></div><div class="menu-circuit attract-quetta"><span>05</span><b>Quetta</b></div><div class="menu-circuit attract-murree"><span>06</span><b>Murree</b></div></div>
+            </div>
             <blockquote class="spot-tip">
               <span class="tip-kicker">Pit radio</span>
               <p id="menuTip">“Chai first, then the quarter mile. Nobody races on an empty cup.”</p>
@@ -17298,12 +17311,15 @@ window.NFS_CAR_PHOTOS = {};
     const ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
     const hostEl = cv.parentElement;
+    const still=save.settings.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const t=still ? 0 : now/1000;
+    const zoom=W>=500 && H>=140 ? 1.16 : 1.0;
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: 2.38 + (now / 1000) * 0.18, t: now / 1000, zoom: 1.0, studio: 'garage'
+      yaw: 2.38 + t * 0.18, t, zoom, studio: 'garage'
     })) {
       return;
     }
-    Art.drawPreviewCar(ctx, c, color, now / 1000 + 1.4, { zoom: 1.06 });
+    Art.drawPreviewCar(ctx, c, color, t + 1.4, { zoom: 1.06 });
   }
   function refreshMenu() {
     const c = CARS[selectedCarIdx];

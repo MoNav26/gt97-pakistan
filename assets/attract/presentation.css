@@ -1,0 +1,127 @@
+
+/* Attract-mode artwork: actual offline GT '97 circuit captures.
+   Only composited opacity/transform animations; no racing renderer at startup. */
+.attract-karachi{--circuit-art:url("karachi.webp")}
+.attract-lahore{--circuit-art:url("lahore.webp")}
+.attract-islamabad{--circuit-art:url("islamabad.webp")}
+.attract-peshawar{--circuit-art:url("peshawar.webp")}
+.attract-quetta{--circuit-art:url("quetta.webp")}
+.attract-murree{--circuit-art:url("murree.webp")}
+#splash{background:#070c17;isolation:isolate}
+#splash::before{
+  inset:0;z-index:1;background:linear-gradient(90deg,#050913 0%,#070b16ed 27%,#080c18b0 43%,#05081225 69%,#060b161c 100%),
+    linear-gradient(180deg,#050913b9 0%,transparent 22%,transparent 68%,#030711d9 100%);opacity:1
+}
+#splash::after{inset:0;transform:none;height:auto;z-index:1;background:
+  linear-gradient(115deg,transparent 60%,#ffc26512 70%,transparent 79%),
+  repeating-linear-gradient(0deg,#0000 0 4px,#070a1110 4px 5px)}
+.attract-gallery{position:absolute;inset:0 0 0 19%;overflow:hidden;pointer-events:none;background:#111d2d url("karachi.webp") center/cover no-repeat}
+.attract-shot{position:absolute;inset:0;opacity:0;animation:gt-attract-cut 48s linear infinite;animation-delay:var(--shot-delay)}
+.attract-shot:first-child{opacity:1}
+.attract-photo{position:absolute;inset:-2%;background:var(--circuit-art) center/cover no-repeat;animation:gt-attract-pan 8s ease-out infinite;animation-delay:var(--shot-delay)}
+.attract-caption{position:absolute;z-index:2;right:clamp(24px,5vw,90px);bottom:clamp(72px,10vh,124px);text-align:right;display:grid;gap:3px;text-shadow:0 2px 12px #000}
+.attract-caption span{font:bold 10px var(--ui);letter-spacing:.24em;color:#ffce81}
+.attract-caption strong{font:italic 800 clamp(34px,5vw,84px)/.9 var(--display);letter-spacing:.02em;text-transform:uppercase;color:#fff}
+.attract-caption em{font:600 clamp(10px,1vw,14px) var(--ui);text-transform:uppercase;letter-spacing:.16em;font-style:normal;color:#e3eaf1}
+@keyframes gt-attract-cut{0%{opacity:0}1.8%,15.2%{opacity:1}17.8%,100%{opacity:0}}
+@keyframes gt-attract-pan{from{transform:scale(1.025)}to{transform:scale(1.095)}}
+#splash .splash-frame{max-width:none;padding-left:clamp(18px,5vw,90px);padding-right:clamp(18px,5vw,90px)}
+#splash .splash-mast,#splash .splash-foot{border-color:#e5b06457}
+#splash .splash-mast-right{color:#f6ebd4;text-shadow:0 1px 4px #000}
+#splash .splash-mast .eyebrow{color:#ffe3ae!important}
+#splash .logo-line,#splash .logo-pakistan{filter:drop-shadow(0 6px 12px #0009)}
+#splash .logo-tag{font-weight:700}
+#splash .splash-strap{font-weight:650;color:#edf1f6;letter-spacing:.17em}
+#splash .btn-hero{animation:none;transition:filter .18s,transform .18s;box-shadow:inset 0 1px 0 #fff9,0 14px 40px #0009}
+#splash .btn-hero:hover,#splash .btn-hero:focus-visible{filter:brightness(1.12);transform:translateY(-2px)}
+#splash .splash-hint{color:#d2dfec!important;text-shadow:0 1px 6px #000}
+#splash .truck-strip{height:7px;max-width:360px;opacity:.9;margin-top:clamp(12px,2vh,25px)}
+#splash .splash-foot{color:#c9d9e9}
+@media (min-width:900px) and (min-height:510px) {
+ #splash .splash-frame{align-items:flex-start;text-align:left}
+ #splash .splash-mast,#splash .splash-foot{align-self:stretch}
+ #splash .logo-lockup{width:min(43vw,660px);margin:clamp(12px,2vh,32px) 0 0}
+ #splash .logo-line{justify-content:flex-start;gap:.045em}
+ #splash .logo-nfs{font-size:clamp(92px,min(13.8vw,24vh),224px);margin-left:-.15em}
+ #splash .logo-ii{font-size:clamp(54px,min(7vw,12vh),130px)}
+ #splash .logo-band{width:min(35vw,485px);margin:.1em 0 0}
+ #splash .logo-pakistan{font-size:clamp(44px,min(6.5vw,11vh),103px);margin-left:-.06em}
+ #splash .splash-strap{max-width:38vw;line-height:1.6}
+ #splash .splash-cta{align-items:flex-start}
+ #splash .btn-hero{min-width:min(340px,34vw)}
+ #splash .truck-strip{align-self:flex-start;width:30vw}
+ #splash .splash-hint{text-align:left}
+}
+@media (max-width:899px),(max-height:509px){
+ .attract-gallery{inset:0}
+ #splash::before{background:linear-gradient(180deg,#050913dc 0%,#07101c87 22%,#060a138a 57%,#050810e6 100%)}
+ .attract-caption{bottom:54px;right:18px;opacity:.85}
+ .attract-caption strong{font-size:22px}
+ .attract-caption span,.attract-caption em{font-size:8px}
+}
+@media(max-width:620px){
+ .attract-gallery{inset:0;background-position:55% center}
+ .attract-photo{background-position:55% center}
+ .attract-caption{display:none}
+ #splash .splash-frame{padding-left:14px;padding-right:14px}
+ #splash::before{background:linear-gradient(180deg,#050913c9 0%,#070b16ab 28%,#060913af 65%,#050810e6 100%)}
+}
+@media(max-height:480px){
+ #splash .splash-frame{padding:8px 14px}
+ .attract-caption{display:none}
+ #splash .truck-strip{display:none}
+}
+/* Premium menu: keep the live car bay, add visual grounding and actual city previews. */
+#mainMenu{background:
+  linear-gradient(90deg,#070b16f4 0%,#070b16da 53%,#080d19cc 100%),
+  linear-gradient(180deg,#121a2e12,#080d18ef),url("karachi.webp") center/cover no-repeat}
+#mainMenu .menu-top{border-color:#d7b46a66;padding-right:58px}
+#mainMenu .menu-heading .eyebrow{color:#ffce80!important}
+#mainMenu .menu-heading h2{letter-spacing:.015em;text-shadow:0 5px 22px #0008}
+#mainMenu .nav-list{gap:4px;border:0}
+#mainMenu .nav-item{
+  background:linear-gradient(105deg,#24344dba,#111b2cc4 46%,#101a2b8a);border:1px solid #53627848;
+  border-left:2px solid #b08a56a6;border-radius:3px;box-shadow:inset 0 1px #fff1,0 3px 7px #0003;
+  transform:none
+}
+#mainMenu .nav-item:hover,#mainMenu .nav-item:focus-visible{
+  background:linear-gradient(100deg,#b66126a6,#352e3dcf 55%,#111a2a);border-color:#ffbe6577;
+  color:#fff;transform:none}
+#mainMenu .nav-num{color:#efc180}
+#mainMenu .nav-sub{color:#b7c4d4}
+#mainMenu .nav-arrow{opacity:.9;color:#ffc76c}
+#mainMenu .spotlight{background:linear-gradient(145deg,#16263dd9,#080f1bea 70%);border:1px solid #7189a447;box-shadow:0 8px 35px #0008,inset 0 1px #f1cea426}
+#mainMenu .spot-head .eyebrow{color:#ffce80!important}
+#mainMenu .spot-stage{background:linear-gradient(180deg,#20334988,#0a1424c9 52%,#07111de0);border:1px solid #6d8fa341;border-radius:4px;overflow:hidden}
+#mainMenu .spot-stage:after{content:"GT ’97  /  LIVE SHOWROOM";position:absolute;bottom:7px;left:9px;color:#c6d8e2;font:700 9px var(--ui);letter-spacing:.19em;pointer-events:none;z-index:4;text-shadow:0 2px 5px #000}
+#mainMenu .spot-tip{background:#132338b0}
+.menu-circuit-strip{display:none}
+@media(min-width:1050px) and (min-height:650px) and (pointer:fine){
+ #mainMenu .menu-layout{grid-template-columns:minmax(0, .93fr) minmax(0, 1.07fr)}
+ #mainMenu .menu-heading{padding-bottom:10px}
+ #mainMenu .nav-item{min-height:44px}
+ #mainMenu .nav-label{font-size:clamp(22px,2.2vw,34px)}
+ #mainMenu .spotlight{padding:15px;gap:4px}
+ #mainMenu .spot-stage{min-height:140px}
+ #mainMenu .spot-tip{margin-top:7px;padding:8px 10px}
+ #mainMenu .spot-foot{margin-top:5px;padding-top:6px}
+ .menu-circuit-strip{display:block;margin-top:5px}
+ .circuit-label{display:flex;justify-content:space-between;align-items:center;color:#f9ca83;font:700 9px var(--ui);letter-spacing:.18em;margin-bottom:5px}
+ .menu-circuit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .menu-circuit{position:relative;min-width:0;aspect-ratio:3.4;overflow:hidden;display:flex;align-items:end;justify-content:space-between;padding:5px 7px;border:1px solid #8f9baa55;
+  background:linear-gradient(0deg,#020711e8,transparent 86%),var(--circuit-art) center 53%/cover no-repeat}
+ .menu-circuit b,.menu-circuit span{font:600 clamp(9px,.8vw,13px) var(--ui);text-transform:uppercase;color:#fff;text-shadow:0 2px 4px #000}
+ .menu-circuit span{color:#ffd094;font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .attract-shot,.attract-photo{animation:none!important}
+ .attract-shot{opacity:0}
+ .attract-shot:first-child{opacity:1}
+}
+html.reduced-motion .attract-shot,html.reduced-motion .attract-photo{animation:none!important}
+html.reduced-motion .attract-shot{opacity:0}
+html.reduced-motion .attract-shot:first-child{opacity:1}
+
+/* Keep the vintage texture discreet over moving artwork. */
+body:has(#splash.show,#mainMenu.show)::before{opacity:.18}
+body:has(#splash.show,#mainMenu.show)::after{opacity:.10;animation:none}
