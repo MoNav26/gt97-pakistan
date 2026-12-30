@@ -1041,6 +1041,8 @@
       if(+THREE.REVISION<152 && THREE.ColorManagement?.legacyMode)m.color.convertSRGBToLinear();
       m.metalness=.32;m.roughness=.24;
       applyBodyFinish(m,livery?.bodyFinish);
+      // Keep the scanned shading detail on glass and trim. Reduce only
+      // the high-frequency normal relief under the paint mask.
       maskFinish(m,o.material,o.matrixWorld.clone(),0);
       o.material=m;
     });
@@ -1082,6 +1084,10 @@
         `).replace('#include <metalnessmap_fragment>',`
           #include <metalnessmap_fragment>
           metalnessFactor=mix(stockMR.x*metalnessFactor/max(.001,metalness),metalness,coverage);
+        `).replace('#include <normal_fragment_maps>',side?'#include <normal_fragment_maps>':`
+          vec3 panelNormal=normal;
+          #include <normal_fragment_maps>
+          normal=normalize(mix(normal,panelNormal,.76*coverage));
         `).replace('#include <lights_physical_fragment>',`
           #include <lights_physical_fragment>
           #ifdef USE_CLEARCOAT
@@ -1869,6 +1875,7 @@
       .multiply(new THREE.Matrix4().makeTranslation(-box.min.x,-box.min.y,-box.min.z))
       .multiply(mesh.matrixWorld);
     const mat=mesh.material;
+    if(mat.normalMap)mat.normalScale.multiplyScalar(.28);
     mat.customProgramCacheKey=()=>'cultus-cabin';
     mat.onBeforeCompile=shader=>{
       shader.uniforms.cabinSpace={value:local};
@@ -1889,6 +1896,23 @@
     };
   }
 
+  // Imported double-sided lenses sometimes contain a second copy of
+  // the same triangle. Only collapse exact position/UV matches on these
+  // known lens meshes. Keep separate interior shells and decal layers.
+  function cleanLens(g){
+    if(!g.index || g.groups.length)return;
+    const {position:p,uv}=g.attributes,keys=[],seen=new Set(),indices=[];
+    for(let i=0;i<p.count;i++)keys.push([p.getX(i),p.getY(i),p.getZ(i),uv?.getX(i),uv?.getY(i)].join(','));
+    const src=g.index.array;
+    for(let i=0;i<src.length;i+=3){
+      const a=src[i],b=src[i+1],c=src[i+2];
+      const key=[keys[a],keys[b],keys[c]].sort().join('|');
+      if(seen.has(key))continue;
+      seen.add(key);indices.push(a,b,c);
+    }
+    if(indices.length<src.length)g.setIndex(indices);
+  }
+
   function registerExternalModel(carId, obj3d) {
     if (!carId || !obj3d) return;
     const k = String(carId);
@@ -1896,6 +1920,8 @@
     obj3d.traverse((o) => {
       if (o.geometry) {
         if (o.isMesh && repairPaint.has(k) && bodyPanel(k,o,o.material)) panelNormals(o.geometry);
+        if(k==='civic01' && o.name==='Object_2' && o.material?.name==='clearglass'
+          && o.material.side===window.THREE.DoubleSide)cleanLens(o.geometry);
         markShared(o.geometry);
       }
       if (o.material) {
@@ -2194,6 +2220,7 @@
               color: paint.clone(),
               map: clone.map || null,
               normalMap: clone.normalMap || null,
+              normalScale: clone.normalScale?.clone() || new THREE.Vector2(1,1),
               roughnessMap: clone.roughnessMap || null,
               metalness: Math.max(0.32, Math.min(0.68, clone.metalness || 0.35)),
               roughness: Math.min(0.28, Math.max(0.12, clone.roughness || 0.20)),
