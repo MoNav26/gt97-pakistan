@@ -5338,7 +5338,10 @@ body.touch-scheme-buttons .tsteer-btns { display: flex !important; }
 }
 .upg-btn:disabled { opacity: 0.55; cursor: default; }
 .upg-top { display: flex; justify-content: space-between; width: 100%; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.upg-pips { color: #ffb74a; letter-spacing: 1px; }
+.upg-pips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; width:100%; height:4px; margin:2px 0; }
+.upg-pips i { background:#546277; border-radius:1px; opacity:.6; }
+.upg-pips i.on { background:linear-gradient(90deg,#d37d32,#ffc76c); opacity:1; }
+.upg-cost { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 .upg-cost { font-size: 9px; color: rgba(226, 216, 194, 0.72); }
 
 /* Zero-scroll desktop Options layout (1-col scrollable on mobile <=900px) */
@@ -13753,6 +13756,38 @@ window.NFS_CAR_PHOTOS = {};
     ['handbrake', 'Drift'], ['nitro', 'NOS'], ['camera', 'Camera'],
     ['horn', 'Horn'], ['restart', 'Restart'], ['mute', 'Mute']
   ];
+  // Seven incremental tiers within the previous fully upgraded performance envelope.
+  // Each increment is smaller than the last. Stage 2/4/7 preserves purchased
+  // old tiers 1/2/3 without charging twice or taking away performance.
+  const UPGRADE_MAX=7;
+  const UPGRADE_KEYS=['engine','handling','braking','nitro'];
+  const UPGRADE_GAIN=[0,.56,1.06,1.55,2.02,2.42,2.75,3];
+  const UPGRADE_COST=[.45,.60,.85,1.05,1.20,1.35,1.50];
+  const UPGRADE_DEFS=[
+    ['engine','Engine',45000,['Service tune','Intake','Exhaust','Fuel and ignition','Cam/boost tune','Cooling and gearing','Full engine build']],
+    ['handling','Tires',35000,['Alignment','Performance tyres','Wheel balance','Dampers','Spring tuning','Bushings and bars','Track tyres']],
+    ['braking','Brakes',30000,['Fluid','Street pads','Better rotors','Brake lines','Sport pads','Cooling ducts','Matched sport brakes']],
+    ['nitro','NOS kit',40000,['Small bottle','Pressure control','Better solenoid','Flow kit','Bottle capacity','Progressive control','Full staged kit']]
+  ];
+  const normalizeUpgrade=lv=>clamp(Number.isFinite(+lv)?Math.floor(+lv):0,0,UPGRADE_MAX);
+  function migrateUpgrades(source,version){
+    const result={};
+    if(!source || typeof source!=='object' || Array.isArray(source))return result;
+    for(const car of CARS){
+      const u=source[car.id];
+      if(!u || typeof u!=='object' || Array.isArray(u))continue;
+      result[car.id]={};
+      for(const k of UPGRADE_KEYS){
+        const lv=normalizeUpgrade(u[k]);
+        result[car.id][k]=version>=2?lv:[0,2,4,7][Math.min(3,lv)];
+      }
+    }
+    return result;
+  }
+  function upgradePrice(base,level){
+    const lv=normalizeUpgrade(level);
+    return lv===UPGRADE_MAX ? 0 : Math.round(base*UPGRADE_COST[lv]/500)*500;
+  }
   const defaultSave = () => ({
     settings: {
       difficulty: 'racer', laps: 2, traffic: true, mirror: true, music: true, sfx: true,
@@ -13763,7 +13798,7 @@ window.NFS_CAR_PHOTOS = {};
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     carId: 'mehran', color: 2,
     cash: 350000,
-    upgrades: {},
+    upgrades: {}, upgradeLevelVersion: 2,
     ghosts: {},
     medals: {},
     career: { races: 0, wins: 0, nearMisses: 0 },
@@ -13787,7 +13822,8 @@ window.NFS_CAR_PHOTOS = {};
       save.champ = Object.assign(defaultSave().champ, parsed.champ || {});
       save.career = Object.assign(defaultSave().career, parsed.career || {});
       save.best = parsed.best || {};
-      save.upgrades = parsed.upgrades || {};
+      save.upgrades = migrateUpgrades(parsed.upgrades,parsed.upgradeLevelVersion);
+      save.upgradeLevelVersion=2;
       save.ghosts = parsed.ghosts || {};
       save.medals = parsed.medals || {};
       if (typeof save.cash !== 'number' || !isFinite(save.cash)) save.cash = 350000;
@@ -13797,18 +13833,22 @@ window.NFS_CAR_PHOTOS = {};
 
   function getCarUpgrades(carId) {
     const u = save.upgrades[carId] || {};
-    return { engine: u.engine | 0, handling: u.handling | 0, braking: u.braking | 0, nitro: u.nitro | 0 };
+    return Object.fromEntries(UPGRADE_KEYS.map(k=>[k,normalizeUpgrade(u[k])]));
   }
   function getEffectiveCar(car, u = getCarUpgrades(car.id)) {
+    const engine=UPGRADE_GAIN[normalizeUpgrade(u.engine)];
+    const handling=UPGRADE_GAIN[normalizeUpgrade(u.handling)];
+    const braking=UPGRADE_GAIN[normalizeUpgrade(u.braking)];
+    const nitro=UPGRADE_GAIN[normalizeUpgrade(u.nitro)];
     return {
-      topSpeed: Math.round(car.topSpeed * (1 + u.engine * 0.055)),
-      accel: Math.max(4.5, +(car.accel * (1 - u.engine * 0.065)).toFixed(2)),
-      handling: Math.min(99, Math.round(car.handling + u.handling * 5)),
-      braking: Math.min(99, Math.round(car.braking + u.braking * 6)),
-      hp: Math.round(car.hp * (1 + u.engine * 0.12)),
-      nitroCap: 100 + u.nitro * 25,
-      nitroRate: 1 + u.nitro * .30,
-      nitroPower: 1 + u.nitro * 0.12
+      topSpeed: Math.round(car.topSpeed * (1 + engine * 0.055)),
+      accel: Math.max(4.5, +(car.accel * (1 - engine * 0.065)).toFixed(2)),
+      handling: Math.min(99, Math.round(car.handling + handling * 5)),
+      braking: Math.min(99, Math.round(car.braking + braking * 6)),
+      hp: Math.round(car.hp * (1 + engine * 0.12)),
+      nitroCap: Math.round(100 + nitro * 25),
+      nitroRate: 1 + nitro * .30,
+      nitroPower: 1 + nitro * 0.12
     };
   }
   function applyUxSettings() {
@@ -14194,9 +14234,9 @@ window.NFS_CAR_PHOTOS = {};
   }
   function tuneRival(car,levels,difficulty,index) {
     const upgrades={};
-    for(const [j,key] of ['engine','handling','braking','nitro'].entries()) {
-      const level=clamp(levels[key]|0,0,3);
-      const gap=difficulty==='elite' ? 0 : difficulty==='rookie' ? 1+((index+j)%2) : ((index+j)%3?1:0);
+    for(const [j,key] of UPGRADE_KEYS.entries()) {
+      const level=normalizeUpgrade(levels[key]);
+      const gap=difficulty==='elite' ? 0 : difficulty==='rookie' ? 2+((index+j)%2) : ((index+j)%3?1:0);
       upgrades[key]=Math.max(0,level-gap);
     }
     const eff=getEffectiveCar(car,upgrades);
@@ -16309,21 +16349,15 @@ window.NFS_CAR_PHOTOS = {};
     const upgEl = $('garageUpgrades');
     if (upgEl) {
       const u = getCarUpgrades(c.id);
-      const defs = [
-        ['engine', 'Engine', 45000],
-        ['handling', 'Tires', 35000],
-        ['braking', 'Brakes', 30000],
-        ['nitro', 'NOS kit', 40000]
-      ];
-      upgEl.innerHTML = defs.map(([k, lbl, baseCost]) => {
-        const lv = u[k] || 0;
-        const maxed = lv >= 3;
-        const cost = baseCost * (lv + 1);
-        const canBuy = !maxed && (save.cash || 0) >= cost;
-        const pips = '●'.repeat(lv) + '○'.repeat(3 - lv);
-        return `<button class="upg-btn" type="button" data-upg="${k}" data-cost="${cost}" ${maxed || !canBuy ? 'disabled' : ''}>
-          <span class="upg-top"><span>${lbl}</span><span class="upg-pips">${pips}</span></span>
-          <span class="upg-cost">${maxed ? 'MAXED' : fmtPrice(cost)}</span>
+      upgEl.innerHTML = UPGRADE_DEFS.map(([k,lbl,baseCost,steps]) => {
+        const lv=u[k], maxed=lv===UPGRADE_MAX;
+        const cost=upgradePrice(baseCost,lv), canBuy=!maxed && (save.cash||0)>=cost;
+        const next=maxed?'Fully tuned':steps[lv];
+        const pips=Array.from({length:UPGRADE_MAX},(_,i)=>i<lv?'<i class="on"></i>':'<i></i>').join('');
+        return `<button class="upg-btn" type="button" data-upg="${k}" data-cost="${cost}" aria-label="${lbl} level ${lv} of ${UPGRADE_MAX}, ${next}${maxed?'':', '+fmtPrice(cost)}" title="${next}" ${maxed || !canBuy ? 'disabled' : ''}>
+          <span class="upg-top"><span>${lbl}</span><span>LV ${lv}/${UPGRADE_MAX}</span></span>
+          <span class="upg-pips" aria-hidden="true">${pips}</span>
+          <span class="upg-cost">${maxed ? 'MAXED' : next+' · '+fmtPrice(cost)}</span>
         </button>`;
       }).join('');
     }
@@ -17763,13 +17797,13 @@ window.NFS_CAR_PHOTOS = {};
     });
     if ($('garageUpgrades')) $('garageUpgrades').addEventListener('click', e => {
       const b = e.target.closest('[data-upg]'); if (!b || b.disabled) return;
-      const k = b.dataset.upg, cost = +b.dataset.cost || 0;
-      const c = CARS[selectedCarIdx];
-      if (!c || (save.cash || 0) < cost) return;
-      save.upgrades[c.id] = save.upgrades[c.id] || { engine: 0, handling: 0, braking: 0, nitro: 0 };
-      if ((save.upgrades[c.id][k] || 0) >= 3) return;
-      save.cash -= cost;
-      save.upgrades[c.id][k] = (save.upgrades[c.id][k] || 0) + 1;
+      const k=b.dataset.upg, def=UPGRADE_DEFS.find(d=>d[0]===k), c=CARS[selectedCarIdx];
+      if(!c || !def)return;
+      const lv=getCarUpgrades(c.id)[k], cost=upgradePrice(def[2],lv);
+      if(lv>=UPGRADE_MAX || !cost || (save.cash||0)<cost)return;
+      save.upgrades[c.id]=getCarUpgrades(c.id);
+      save.cash-=cost;
+      save.upgrades[c.id][k]=lv+1;
       persist();
       updateGarageDetail();
       refreshMenu();
