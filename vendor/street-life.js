@@ -201,8 +201,10 @@
       bikeFork: instanced(THREE, new THREE.CylinderGeometry(0.022, 0.02, 0.68, 5), metalMat, BIKE_CAP),
 
       // --- Scattering city pigeons / crows ---
-      birdBody: instanced(THREE, new THREE.SphereGeometry(0.085, 6, 5), birdMat, BIRD_CAP),
-      birdWing: instanced(THREE, new THREE.BoxGeometry(0.22, 0.016, 0.11), birdMat, BIRD_CAP * 2)
+      birdBody: instanced(THREE, new THREE.SphereGeometry(0.085, 8, 6), birdMat, BIRD_CAP),
+      birdHead: instanced(THREE, new THREE.SphereGeometry(0.048, 7, 5), birdMat, BIRD_CAP),
+      birdTail: instanced(THREE, new THREE.SphereGeometry(0.085, 6, 5), birdMat, BIRD_CAP),
+      birdWing: instanced(THREE, new THREE.SphereGeometry(0.11, 8, 5), birdMat, BIRD_CAP * 2)
     };
 
     const keys = Object.keys(M);
@@ -267,7 +269,7 @@
     M.bikeBody.count = M.bikeSeat.count = M.bikeBar.count = M.bikeFork.count = bs;
     M.bikeWheel.count = bs * 2;
 
-    M.birdBody.count = brs;
+    M.birdBody.count = M.birdHead.count = M.birdTail.count = brs;
     M.birdWing.count = brs * 2;
   }
 
@@ -906,7 +908,7 @@
     const f = b.flight;
     const hop = f < 0.04 ? Math.max(0, Math.sin(sec * 3.8 + b.phase)) * 0.035 : 0;
     const driftZ = f * b.scatterFwd + (f < 0.04 ? Math.sin(sec * 0.6 + b.phase) * 0.35 : 0);
-    const driftX = b.side * (f * b.scatterOut);
+    const driftX = f * b.scatterOut;
     const curZ = wrap(b.homeZ + driftZ, s.length);
     const curX = clamp(Math.abs(b.homeX) + (f < 0.04 ? 0 : driftX), CLAMP_MIN, f < 0.04 ? WALK_MAX : 2.35) * b.side;
     const p = project(curZ, curX);
@@ -919,10 +921,14 @@
 
     pose(s, M.birdBody, slot, p.x, y, p.z, yaw, 0.85, 0.78, 1.38, pitch, 0);
     colour(s, M.birdBody, slot, b.color);
+    posePivot(s,M.birdHead,slot,p.x,y,p.z,0,.042,.093,yaw,1,1,1,pitch,0);
+    colour(s,M.birdHead,slot,b.color);
+    posePivot(s,M.birdTail,slot,p.x,y,p.z,0,-.012,-.108,yaw,.56,.13,1.12,pitch,0);
+    colour(s,M.birdTail,slot,b.color);
 
     for (let wi = 0; wi < 2; wi++) {
       const lr = wi === 0 ? -1 : 1;
-      posePivot(s, M.birdWing, slot * 2 + wi, p.x, y + 0.02, p.z, lr * 0.11, 0, 0, yaw, 1, 1, 1, pitch, lr * flap);
+      posePivot(s, M.birdWing, slot * 2 + wi, p.x, y + 0.02, p.z, lr * 0.13, 0, 0, yaw, 1.15, .10, .56, pitch, lr * flap);
       colour(s, M.birdWing, slot * 2 + wi, b.color);
     }
     return true;

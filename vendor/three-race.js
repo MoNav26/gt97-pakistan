@@ -2303,8 +2303,13 @@
         box(0xe4b969,.49*i,.84,-1.875,.072,.077,.018);
         for(let j=0;j<2;j++) oval(j===1?cream:0x999d78,.351*i,.843+j*.15,-1.11,.244,.22,.549);
       }
-      const hide=0x806858;
+      const hide=0x887365, shade=0x6a584e;
       oval(hide,0,.831,1.14,.243,.302,.604);
+      oval(hide,0,.855,.79,.252,.295,.28);
+      oval(shade,0,.852,1.54,.22,.28,.23);
+      oval(0xa29180,0,.690,1.16,.208,.17,.46);
+      rod(shade,.043,0,.963,.55,0,.60,.37);
+      oval(shade,0,.56,.37,.048,.104,.065);
       rod(hide,.155,0,.878,1.483,0,1.324,1.685);
       oval(hide,0,1.318,1.799,.14,.154,.232);
       oval(0xc1ac93,0,1.203,1.993,.104,.096,.142);
@@ -2319,13 +2324,18 @@
       finish();
       for(const s of [-1,1]) {
         for(const front of [-1,1]) {
-          rod(hide,.067,0,0,0,0,-.315,.043*front);
-          rod(hide,.036,0,-.315,.043*front,0,-.674,0);
-          oval(dark,0,-.694,.016,.056,.056,.075);
-          const leg=finish();
-          leg.position.set(s*.15,.75,1.114+front*.366);
-          leg.userData.phase=s*front;
-          legs.push(leg);
+          // Separate upper and lower leg pieces permit knee flex and hoof lift.
+          oval(hide,0,-.10,0,.095,.19,.091);
+          rod(hide,.058,0,-.06,0,0,-.37,0);
+          oval(shade,0,-.365,0,.055,.055,.055);
+          const upper=finish();
+          rod(hide,.038,0,0,0,0,-.355,0);
+          oval(dark,0,-.36,.017,.055,.042,.071);
+          const lower=finish();
+          const x=s*.16,z=1.114+front*.366;
+          upper.position.set(x,.715,z);lower.position.set(x,.345,z);
+          const phase=(front===1?(s===-1?0:.5):(s===-1?.25:.75));
+          legs.push({upper,lower,x,z,front,phase});
         }
       }
     }
@@ -4054,8 +4064,22 @@
       const travel=(t.speed || 0)*stepDt/3.6;
       if(data.wheels) for(const wheel of data.wheels) wheel.rotation.x+=travel/(data.wheelR || .32);
       if(data.legs?.length) {
-        data.stride=((data.stride||0)+travel*2.35)%(2*Math.PI);
-        for(const leg of data.legs) leg.rotation.x=.38*Math.sin(data.stride)*leg.userData.phase;
+        // Distance-driven four-beat gait; stance and lifted swing phases.
+        data.stride=((data.stride||0)+travel/.98)%1;
+        for(const leg of data.legs){
+          const f=(data.stride+leg.phase)%1, stance=.60;
+          const t=f<stance?f/stance:(f-stance)/(1-stance);
+          const step=f<stance?.28-.56*t:-.28+.56*t;
+          const lift=f<stance?0:Math.sin(Math.PI*t)*.105;
+          const down=.715-.055-lift, A=.37,B=.36;
+          const distance=Math.min(A+B-.001,Math.hypot(down,step));
+          const angle=Math.atan2(step,down),bend=leg.front===1?-1:1;
+          const upper=angle+bend*Math.acos(Math.max(-1,Math.min(1,(A*A+distance*distance-B*B)/(2*A*distance))));
+          const kneeY=.715-A*Math.cos(upper),kneeZ=leg.z+A*Math.sin(upper);
+          const lower=Math.atan2(leg.z+step-kneeZ,kneeY-(.055+lift));
+          leg.upper.rotation.x=-upper;
+          leg.lower.position.set(leg.x,kneeY,kneeZ);leg.lower.rotation.x=-lower;
+        }
       }
       if(t.kind==='motorbike') {
         const turn=track.segments[(baseIdx+pi-LOOK_BEHIND+track.N)%track.N].curve;

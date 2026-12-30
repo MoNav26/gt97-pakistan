@@ -478,7 +478,7 @@
       subtitle: 'Hand-Painted Arches · Folk Art',
       startFrac: 0.22,
       endFrac: 0.44,
-      props: ['truckart', 'billboard', 'bazaarStall', 'carpetRack', 'camel', 'timberBalcony', 'parkedCar', 'overheadBanner', 'streetClutter'],
+      props: ['truckart', 'billboard', 'bazaarStall', 'carpetRack', 'dhaba', 'timberBalcony', 'parkedCar', 'overheadBanner', 'streetClutter'],
       billboards: [
         ['KHYBER BAZAAR', 'TRUCK ART STRIP'],
         ['CHAPPLI KABAB', 'PESHAWAR SPECIAL'],
@@ -486,7 +486,7 @@
       ],
       sideBias: {
         left: ['truckart', 'bazaarStall', 'parkedCar', 'billboard', 'timberBalcony', 'overheadBanner', 'carpetRack'],
-        right: ['truckart', 'camel', 'bazaarStall', 'billboard', 'streetClutter', 'parkedCar', 'carpetRack']
+        right: ['truckart', 'pennants', 'bazaarStall', 'billboard', 'streetClutter', 'parkedCar', 'carpetRack']
       },
       accent: '#e11d74',
       lampStyle: 'lantern'
@@ -535,14 +535,14 @@
       subtitle: 'Ochre Ramparts · Gateway Vista',
       startFrac: 0.82,
       endFrac: 1.0,
-      props: ['wall', 'acacia', 'flag', 'truckart', 'camel', 'billboard', 'foliageCluster', 'parkedCar', 'streetClutter', 'overheadBanner'],
+      props: ['wall', 'acacia', 'flag', 'truckart', 'pennants', 'billboard', 'foliageCluster', 'parkedCar', 'streetClutter', 'overheadBanner'],
       billboards: [
         ['BALA HISAR', 'FORT OF PESHAWAR'],
         ['PESHAWAR', 'GATEWAY TO KHYBER']
       ],
       sideBias: {
         left: ['wall', 'foliageCluster', 'acacia', 'flag', 'truckart', 'streetClutter', 'overheadBanner'],
-        right: ['wall', 'acacia', 'camel', 'flag', 'foliageCluster', 'parkedCar', 'billboard']
+        right: ['wall', 'acacia', 'dhaba', 'flag', 'foliageCluster', 'parkedCar', 'billboard']
       },
       accent: '#b45309',
       lampStyle: 'highway'

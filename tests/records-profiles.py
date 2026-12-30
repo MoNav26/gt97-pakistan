@@ -36,6 +36,9 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.wait_for_timeout(1700)
    assert gallery.get_attribute('data-current')==fixed
    page.locator('#splashStart').click()
+   page.locator('#menuDriver').fill('First Driver')
+   page.locator('#menuDriver').press('Enter')
+   assert page.locator('#menuDriver').input_value()=='First Driver'
    page.evaluate("""()=>{NFS_GAME.save.cash=654321;NFS_GAME.save.runHistory=[{when:1700000000000,track:'karachi',mode:'quick',car:'civic96',driver:'QA',difficulty:'racer',total:123,bestLap:61,laps:2,completed:2,position:1,field:8,status:'Finished'},{when:1700000001000,track:'murree',mode:'time',car:'mehran',driver:'QA',difficulty:'racer',total:73,bestLap:73,laps:1,completed:1,position:1,field:1,status:'Finished'}]}""")
    page.locator('#btnRecords').click()
    assert page.locator('#recordsScreen').is_visible()
@@ -51,19 +54,25 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
     page.locator('#profileExport').click()
    dl=d.value
    payload=json.loads(Path(dl.path()).read_text())
+   assert payload['driver']=='First Driver'
    assert payload['save']['cash']==654321 and len(payload['save']['runHistory'])==2
    page.locator('#profileName').fill('Second Player')
    page.locator('#profileCreate').click()
    page.wait_for_function("()=>localStorage.getItem('nfs2pk_save_v1_active')?.startsWith('p-') && window.NFS_GAME?.save?.cash===350000")
    second=page.evaluate("localStorage.getItem('nfs2pk_save_v1_active')")
-   page.locator('#splashStart').click();page.locator('#btnRecords').click()
+   page.locator('#splashStart').click()
+   assert page.locator('#menuDriver').input_value()=='Second Player'
+   page.locator('#menuDriver').fill('Second Driver');page.locator('#menuDriver').press('Enter')
+   page.locator('#btnRecords').click()
    assert page.locator('.record-row').count()==0
    page.locator('#recordTabProfiles').click()
    page.evaluate("NFS_GAME.save.cash=444444")
    page.locator('#profileSelect').select_option('0')
    page.locator('#profileSwitch').click()
    page.wait_for_function("()=>localStorage.getItem('nfs2pk_save_v1_active')==='default' && window.NFS_GAME?.save?.cash===654321")
-   page.locator('#splashStart').click();page.locator('#btnRecords').click()
+   page.locator('#splashStart').click()
+   assert page.locator('#menuDriver').input_value()=='First Driver'
+   page.locator('#btnRecords').click()
    assert page.locator('.record-row').count()==2
    page.locator('#recordTabProfiles').click()
    page.on('dialog',lambda d:d.accept())

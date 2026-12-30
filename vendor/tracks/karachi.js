@@ -642,7 +642,7 @@
       subtitle: 'Arabian Sea Promenade · Sunset Surf',
       startFrac: 0.0,
       endFrac: 0.2,
-      props: ['palmCluster', 'palm', 'coastalWall', 'beachHut', 'dhaba', 'camel', 'parkedCar', 'overheadBanner', 'flag'],
+      props: ['palmCluster', 'palm', 'coastalWall', 'beachHut', 'dhaba', 'streetCart', 'parkedCar', 'overheadBanner', 'flag'],
       billboards: [
         ['CLIFTON', 'SEA VIEW PROMENADE'],
         ['ARABIAN SEA', 'SUNSET DRIVE'],
@@ -650,7 +650,7 @@
       ],
       sideBias: {
         left: ['palmCluster', 'dhaba', 'parkedCar', 'beachHut', 'overheadBanner', 'flag', 'palm'],
-        right: ['coastalWall', 'palm', 'camel', 'beachHut', 'coastalWall', 'palmCluster']
+        right: ['coastalWall', 'palm', 'streetCart', 'beachHut', 'coastalWall', 'palmCluster']
       },
       accent: '#ff8a4c',
       lampStyle: 'coastalSodium'

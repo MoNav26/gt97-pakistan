@@ -6642,7 +6642,8 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
   #mainMenu .nav-item {height:clamp(42px,8.5vh,52px) !important}
 }
 .driver-field{display:grid;gap:3px;letter-spacing:2px;text-transform:uppercase;color:#87deff;font:700 11px var(--ui)}
-#driverTag{font:600 16px var(--ui);width:min(38vw,210px);min-width:0;background:#061123;color:#fff;border:1px solid #307698;border-radius:6px;padding:6px 9px;user-select:text}
+#menuDriver{font:700 clamp(10px,1.2vw,14px) var(--ui);width:clamp(84px,17vw,182px);min-width:0;background:#09182b;color:#eff5ff;border:1px solid #a78d61aa;border-radius:4px;padding:4px 7px;user-select:text;text-align:right;letter-spacing:.06em;text-transform:none;cursor:text}
+#menuDriver:hover,#menuDriver:focus{border-color:#ffbe56;outline:1px solid #ffbe5666}
 #raceLoading:not([hidden]){position:fixed;inset:0;z-index:100000;isolation:isolate;overflow:hidden;
   display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;
   background:radial-gradient(ellipse at center,#0b3264 0%,#03112a 44%,#01050e 78%);color:white;font-family:var(--ui)}
@@ -7004,7 +7005,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <span class="brand-pk">Pakistan <b lang="ur" dir="rtl">پاکستان</b></span>
           </div>
           <div class="menu-top-right">
-            <span id="menuDriver" class="eyebrow">Driver</span>
+            <input type="text" id="menuDriver" class="eyebrow" maxlength="18" autocomplete="nickname" aria-label="Player name (editable)" placeholder="Driver" title="Click or tap to change your player name" />
             <span class="route">Main menu</span>
           </div>
         </header>
@@ -7493,7 +7494,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <div id="stageGoal"></div>
             <ul id="stageFeatures" class="feature-list">
               <li>Sea breeze straight with a blind kink at the Mazar</li>
-              <li>Late-evening traffic: rickshaws, buses, the odd camel</li>
+              <li>Late-evening traffic: rickshaws, buses and vendor carts</li>
               <li>One long left sweeps you home under the sodium lamps</li>
             </ul>
 
@@ -7517,9 +7518,6 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span class="eyebrow">System · garage computer</span>
               <h2 class="screen-title">Options</h2>
             </div>
-            <label class="driver-field" for="driverTag">Gamertag
-              <input type="text" id="driverTag" maxlength="18" autocomplete="nickname" placeholder="Driver" />
-            </label>
           </header>
 
           <div class="options-grid">
@@ -7690,8 +7688,8 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
         <div class="mp-grid">
           <div class="mp-card panel">
             <div class="mp-field">
-              <label for="mpName">Gamertag</label>
-              <input id="mpName" class="mp-input" type="text" maxlength="18" placeholder="Your name" />
+              <label for="mpName">Player name · edit in main menu</label>
+              <input id="mpName" class="mp-input" type="text" maxlength="18" placeholder="Your name" readonly />
             </div>
 
             <div class="mp-field">
@@ -7844,7 +7842,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <div class="record-profile">
               <label>Saved profile<select id="profileSelect"></select></label>
               <button id="profileSwitch" class="btn" type="button">Switch</button>
-              <label>New profile name<input id="profileName" maxlength="24" placeholder="Player name"></label>
+              <label>New profile name<input type="text" id="profileName" maxlength="24" placeholder="Player name"></label>
               <button id="profileCreate" class="btn" type="button">New profile</button>
               <button id="profileExport" class="btn" type="button">Export current</button>
               <button id="profileImport" class="btn" type="button">Import as new</button>
@@ -9375,7 +9373,7 @@ window.NFS_STAGES = [
       accent: '#e08b2a', glow: '#ffbf5e', fog: '#c99a55'
     },
     landmarks: ['balahisar', 'fort'],
-    props: ['truckart', 'stall', 'wire', 'flag', 'shrine', 'camel', 'lamp', 'dhaba'],
+    props: ['truckart', 'stall', 'wire', 'flag', 'shrine', 'stall', 'lamp', 'dhaba'],
     traffic: ['rickshaw', 'truck', 'cart', 'minibus'],
     blurb: 'Dust hangs gold over the Khyber Bazaar and the fort watches the street like it has seen worse drivers. A rickshaw will pull out in front of you; locals call that a moving chicane.',
     features: ['Qissa Khwani tight S-bends', 'Chowk Yadgar 90° corners', 'Bala Hisar Fort climb'],
@@ -13889,10 +13887,10 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/three-postfx.js?v=77"></script>
 <script src="./vendor/car-models.js?v=81.2"></script>
 <script src="./vendor/three-showroom.js?v=76"></script>
-<script src="./vendor/tracks/karachi.js?v=77"></script>
+<script src="./vendor/tracks/karachi.js?v=81.6"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
 <script src="./vendor/tracks/islamabad.js?v=76"></script>
-<script src="./vendor/tracks/peshawar.js?v=76"></script>
+<script src="./vendor/tracks/peshawar.js?v=81.6"></script>
 <script src="./vendor/tracks/quetta.js?v=77"></script>
 <script src="./vendor/tracks/murree.js?v=76"></script>
 <script src="./vendor/nfs-platform.js?v=76"></script>
@@ -13901,7 +13899,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/multiplayer.js?v=76"></script>
 <script src="./vendor/districts.js?v=81"></script>
 <script src="./vendor/people-models.js?v=77"></script>
-<script src="./vendor/street-life.js?v=77"></script>
+<script src="./vendor/street-life.js?v=81.6"></script>
 <script src="./vendor/env-models.js?v=78"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
@@ -13914,7 +13912,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=81.4"></script>
+<script src="./vendor/three-race.js?v=81.6"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -14489,7 +14487,7 @@ window.NFS_CAR_PHOTOS = {};
         cart: ['#8a5a2c', '#c7a764'],
         motorbike: ['#c9302c', '#1e2736', '#2b6b9c', '#d8a234']
       };
-      const trafficSpeed = { cart: 15, truck: 26, bus: 30, minibus: 36, rickshaw: 34, van: 42, motorbike: 54 };
+      const trafficSpeed = { cart: 7, truck: 26, bus: 30, minibus: 36, rickshaw: 34, van: 42, motorbike: 54 };
       const trafficWidth = { motorbike: 0.42, rickshaw: 0.56, cart: 0.72, van: 0.9, minibus: 1.02, truck: 1.24, bus: 1.28 };
       for (let i = 0; i < count; i++) {
         if (i % kinds.length === 0) shuffle(kinds, rng);
@@ -14503,7 +14501,7 @@ window.NFS_CAR_PHOTOS = {};
           baseLane: lane,
           weavePhase: rng() * TAU,
           weaveAmp: kind === 'motorbike' ? 0.24 : kind === 'rickshaw' ? 0.12 : 0,
-          speed: (trafficSpeed[kind] || 32) + rng() * 14,
+          speed: (trafficSpeed[kind] || 32) + rng() * (kind==='cart'?4:14),
           color: cols[(rng() * cols.length) | 0],
           carLike: { id: 'traffic-' + kind + '-' + i + '-' + stage.id },
           width: trafficWidth[kind] || 0.9,
@@ -17667,7 +17665,6 @@ window.NFS_CAR_PHOTOS = {};
     return String(name).replaceAll('&','&amp;').replaceAll('<','&lt;');
   }
   function syncOptionsUI() {
-    $('driverTag').value = driverTag();
     const s = save.settings;
     document.querySelectorAll('[data-opt="difficulty"]').forEach(b => b.classList.toggle('on', b.dataset.value === s.difficulty));
     document.querySelectorAll('[data-opt="laps"]').forEach(b => b.classList.toggle('on', +b.dataset.value === +s.laps));
@@ -17932,7 +17929,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   function refreshMenu() {
     const c = CARS[selectedCarIdx];
-    $('menuDriver').textContent = driverTag();
+    if(document.activeElement!==$('menuDriver'))$('menuDriver').value = driverTag();
     $('menuCarName').textContent = c.name;
     $('menuCarClass').textContent = c.klass;
     const bestCount = Object.keys(save.best).length;
@@ -18719,13 +18716,14 @@ window.NFS_CAR_PHOTOS = {};
         startRace('multiplayer', selectedCarIdx, opts.stageIdx, opts);
       }
     });
-    for (const id of ['driverTag','mpName']) {
-      $(id).addEventListener('change', e => {
-        const tag = mp.saveName(e.target.value);
-        $('driverTag').value = $('mpName').value = $('menuDriver').textContent = tag;
-        if (race?.player) race.player.name = tag;
-      });
-    }
+    $('menuDriver')?.addEventListener('change', e=>{
+      const tag=mp.saveName(e.target.value);
+      $('menuDriver').value=$('mpName').value=tag;
+      const active=profiles.find(p=>p.id===activeProfile);
+      if(active){active.tag=tag;try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));}catch(_){}}
+      if(race?.player)race.player.name=tag;
+    });
+    $('menuDriver')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}});
     $('mpPickCar')?.addEventListener('click', () => { sfx('click'); goGarage('multiplayer', 'multiplayer'); });
     $('mpCreateBtn')?.addEventListener('click', () => {
       sfx('click');
