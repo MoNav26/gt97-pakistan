@@ -6904,6 +6904,45 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #mainMenu .spot-stage{flex:1;min-height:120px;margin:0}
  #mainMenu .spot-head,#mainMenu .spot-info,#mainMenu .spot-tip,#mainMenu .spot-foot,#mainMenu .menu-circuit-strip{display:none!important}
 }
+@media(min-width:900px) and (min-height:520px){
+ #mainMenu .menu-shell{flex:1 1 auto;min-height:100%;height:100%;box-sizing:border-box}
+ #mainMenu .menu-layout{display:flex!important;flex-direction:column;flex:1 1 auto!important;gap:9px;min-height:0}
+ #mainMenu .menu-nav{flex:0 0 auto;min-height:0}
+ #mainMenu .nav-list{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:clamp(57px,10vh,104px);gap:5px!important}
+ #mainMenu .nav-item{height:auto!important;min-height:0!important}
+ #mainMenu .spotlight{display:flex!important;flex:1 1 0;min-height:150px;padding:3px;gap:0}
+ #mainMenu .spot-stage{flex:1 1 0;min-height:140px;margin:0;max-height:none!important}
+ #mainMenu .menu-heading,#mainMenu .spot-head,#mainMenu .spot-info,#mainMenu .spot-tip,#mainMenu .spot-foot,#mainMenu .menu-circuit-strip{display:none!important}
+}
+@media(max-width:519px) and (min-height:650px){
+ #mainMenu .menu-shell{height:100%;min-height:100%;flex:1 1 auto;box-sizing:border-box}
+ #mainMenu .menu-layout{display:flex!important;flex-direction:column;flex:1 1 auto!important;gap:7px;min-height:0}
+ #mainMenu .menu-nav{flex:0 0 auto;min-height:0}
+ #mainMenu .nav-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:clamp(42px,7vh,63px)}
+ #mainMenu .nav-item{height:auto!important;min-height:0!important}
+ #mainMenu .spotlight{display:flex!important;flex:1 1 0;min-height:140px;padding:3px;gap:0}
+ #mainMenu .spot-stage{flex:1 1 0;min-height:130px;margin:0;max-height:none!important}
+ #mainMenu .spot-head,#mainMenu .spot-info,#mainMenu .spot-tip,#mainMenu .spot-foot,#mainMenu .menu-circuit-strip{display:none!important}
+ #mainMenu .drive-caption{bottom:8px;left:8px}
+ #mainMenu .nav-list .nav-item:last-child{grid-column:1/-1}
+}
+#mainMenu .drive-layer-a{background-image:url('./assets/attract/karachi.webp');opacity:1}
+/* Text remains legible rather than clipping at the right edge. List items
+   grow to a second line (including long Mercedes/Mitsubishi model names). */
+#mainMenu .nav-plate{flex:1;min-width:0;max-width:100%;overflow:visible}
+#mainMenu .nav-label,#mainMenu .nav-sub{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:normal;line-height:1.13!important}
+#mainMenu .nav-label{padding-right:3px}
+#garage .garage-list .gc-body{flex:1 1 auto;min-width:0;overflow:visible}
+#garage .garage-list .gc-name,#garage .garage-list .gc-sub{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:break-word;line-height:1.22!important}
+#garage .garage-list{grid-auto-rows:minmax(38px,auto)!important}
+#garage .garage-card{height:auto!important;padding-block:4px!important}
+#stageScreen .sc-name,#stageScreen .sc-stamp,#stageScreen .sc-meta{white-space:normal!important;text-overflow:clip!important;overflow-wrap:break-word;overflow:visible!important;line-height:1.15}
+#options .opt-group label,#options .toggle-row span,#options .opt-btn{white-space:normal!important;overflow-wrap:break-word;line-height:1.2}
+@media(max-width:519px){#mainMenu .nav-label{font-size:clamp(12px,3.65vw,19px)!important}#garage .garage-list .gc-name{font-size:10px!important}}
+
+.pad-focus{outline:2px solid #ffd078!important;outline-offset:2px;box-shadow:0 0 0 4px #f4b7404d!important}
+#padStatus{color:#bee9f9!important;margin:3px 0;display:block;grid-column:1/-1}
+#optPadLayout{background:#101b2c;color:#fff;border:1px solid #7e91ae;padding:5px;border-radius:4px;max-width:100%;font:inherit}
 @media(prefers-reduced-motion:reduce){.drive-city{animation:none;transition:none}}
 html.reduced-motion .drive-city{animation:none;transition:none}
 </style>
@@ -7245,14 +7284,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 </span>
                 <span class="nav-arrow" aria-hidden="true">▸</span>
               </button>
-              <button id="btnCredits" class="nav-item" type="button">
-                <span class="nav-num">10</span>
-                <span class="nav-plate">
-                  <span class="nav-label">Credits</span>
-                  <span class="nav-sub">The crew behind the wheel</span>
-                </span>
-                <span class="nav-arrow" aria-hidden="true">▸</span>
-              </button>
+
             </div>
             <p class="menu-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate · <kbd>Enter</kbd> Select · <kbd>Esc</kbd> Back · <kbd>M</kbd> Mute</p>
           </nav>
@@ -7816,7 +7848,12 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
 
             <section class="opt-group opt-group-controls" data-options-section="controls">
               <h3>Controls</h3>
-              <p class="opt-note">Touch, keyboard, or gamepad.</p>
+              <p class="opt-note">Touch, keyboard, or wired / wireless gamepad.</p>
+              <p id="padStatus" class="opt-note" role="status">Plug in a USB pad and press a button.</p>
+              <div class="toggle-row"><label for="optPadLayout">Controller layout</label><select id="optPadLayout"><option value="auto">Auto detect</option><option value="standard">Xbox / PlayStation standard</option><option value="usb12">Generic USB 12-button</option><option value="usb8">Generic USB 8-button</option></select></div>
+              <div class="toggle-row"><span>Controller rumble</span><button id="optPadRumble" class="toggle on" type="button" role="switch" aria-checked="true"><span class="toggle-knob"></span></button></div>
+              <div class="range-row"><label for="optPadDeadzone">Stick deadzone</label><input id="optPadDeadzone" type="range" min="5" max="40" step="1" value="15"><span id="padDeadzoneLabel" class="range-val">15%</span></div>
+              <p id="padMapHint" class="opt-note">RT/LT gas/brake · LB NOS · B drift · Y camera · Start pause · D-pad menus · A confirm · B back.</p>
               <div class="opt-row" role="group" aria-label="Touch steering scheme">
                 <button type="button" class="opt-btn on" data-opt="scheme" data-value="wheel" value="wheel">Wheel</button>
                 <button type="button" class="opt-btn" data-opt="scheme" data-value="buttons" value="buttons">Buttons</button>
@@ -7854,6 +7891,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
 
           <footer class="options-foot">
             <p class="menu-hint"><kbd>←</kbd><kbd>→</kbd> Adjust · <kbd>Esc</kbd> Back</p>
+            <button id="btnCredits" class="btn btn-ghost" type="button">Credits</button>
             <button id="optionsBack" class="btn btn-primary" type="button">Back</button>
           </footer>
         </div>
@@ -8150,7 +8188,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     </div>
 
     <div id="eventAlert" class="event-alert" aria-live="polite"></div>
-    <div id="hudPadHint" class="hud-pad-hint">Gamepad Ready · RT Gas · LT Brake · LB Nitro</div>
+    <div id="hudPadHint" class="hud-pad-hint">Gamepad ready · RT gas · LT brake · LB NOS · B drift</div>
 
     <div id="countdown" class="countdown" aria-live="assertive"></div>
 
@@ -14087,7 +14125,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/tracks/peshawar.js?v=81.6"></script>
 <script src="./vendor/tracks/quetta.js?v=77"></script>
 <script src="./vendor/tracks/murree.js?v=82.1"></script>
-<script src="./vendor/nfs-platform.js?v=76"></script>
+<script src="./vendor/nfs-platform.js?v=82.4"></script>
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
@@ -15247,12 +15285,71 @@ window.NFS_CAR_PHOTOS = {};
     try { window.NFSAudioExt?.event?.('horn', .9); } catch (e) {}
   }
 
+  let padStatusAt=0, padFocus=null;
+  function refreshPadUI(){
+    if(!$('padStatus'))return;
+    const platform=window.NFSPlatform, info=platform?.padInfo?.()||{connected:false},layout=platform?.get?.('padLayout')||'auto';
+    const actual=info.layout||layout;
+    const summary=info.connected?`${info.id} · ${info.buttons} buttons, ${info.axes} axes`:'Plug in a USB gamepad and press any button to activate.';
+    if($('padStatus').textContent!==summary)$('padStatus').textContent=summary;
+    $('optPadLayout').value=layout;
+    const vibe=platform?.get?.('vibration')!==false;$('optPadRumble').classList.toggle('on',vibe);$('optPadRumble').setAttribute('aria-checked',String(vibe));
+    const dz=Math.round((platform?.get?.('deadzone')||.15)*100);$('optPadDeadzone').value=dz;$('padDeadzoneLabel').textContent=dz+'%';
+    const help=actual==='usb8'?'Buttons 1/2 gas/brake · 3 drift · 4 NOS · 5 camera · 6 pause · stick menus · 1 confirm · 2 back.':actual==='usb12'?'Triggers or buttons 2/1 gas/brake · 3 drift · 5 NOS · 4 camera · 10 pause · stick menus · 2 confirm · 3 back.':'RT/LT gas/brake · LB NOS · B drift · Y camera · Start pause · D-pad menus · A confirm · B back.';
+    if($('padMapHint').textContent!==help)$('padMapHint').textContent=help;
+  }
+  function clearPadFocus(){if(padFocus){padFocus.classList.remove('pad-focus');padFocus=null;}}
+  function padFocusable(el){return !!el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';}
+  function padSelect(el){if(!padFocusable(el))return;clearPadFocus();padFocus=el;el.classList.add('pad-focus');el.focus({preventScroll:true});el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});}
+  function controllerMenu(now){
+    if(currentScreen==='race')return;
+    const actions=window.NFSPlatform?.getMenuButtons?.();
+    if(currentScreen==='options'&&now-padStatusAt>600){padStatusAt=now;refreshPadUI();}
+    if(!actions||!Object.values(actions).some(Boolean)||window.GTReplay?.active)return;
+    if(currentScreen==='splash'){if(actions.confirm)startFromSplash();return;}
+    const root=$(currentScreen);if(!root)return;
+    if(actions.back){
+      clearPadFocus();
+      if(currentScreen==='pause'){togglePause();return;}
+      const back={garage:'garageBack',stageScreen:'stageBack',options:'optionsBack',credits:'creditsBack',recordsScreen:'recordsBack',multiplayerScreen:'mpBackBtn',results:'resultsQuit'}[currentScreen];
+      if(back){$(back)?.click();return;}
+      if(currentScreen==='champScreen'){showScreen('mainMenu');refreshMenu();}return;
+    }
+    const candidates=[...root.querySelectorAll('button:not([disabled]),select:not([disabled]),input[type=range]:not([disabled]),summary,a[href]')].filter(padFocusable);
+    if(!candidates.length)return;
+    const focused=root.contains(document.activeElement)&&padFocusable(document.activeElement)?document.activeElement:null;
+    if(actions.confirm){
+      const item=focused||candidates.find(e=>e.matches('.nav-item,.btn-primary'))||candidates[0];
+      if(item.matches('select,input[type=range]')){padSelect(item);return;}
+      clearPadFocus();item.click();return;
+    }
+    const dx=Number(!!actions.right)-Number(!!actions.left),dy=Number(!!actions.down)-Number(!!actions.up);
+    if(!dx&&!dy)return;
+    if(focused&&dx&&focused.matches('input[type=range],select')){
+      if(focused.matches('select'))focused.selectedIndex=clamp(focused.selectedIndex+dx,0,focused.options.length-1);
+      else{const step=Number(focused.step)||1;focused.value=clamp(Number(focused.value)+dx*step,Number(focused.min)||0,Number(focused.max)||100);focused.dispatchEvent(new Event('input',{bubbles:true}));}
+      focused.dispatchEvent(new Event('change',{bubbles:true}));return;
+    }
+    if(!focused){padSelect(candidates.find(e=>e.matches('.nav-item,.btn-primary'))||candidates[0]);return;}
+    const src=focused.getBoundingClientRect(),sx=(src.left+src.right)/2,sy=(src.top+src.bottom)/2;
+    let best=null,cost=Infinity;
+    for(const e of candidates){if(e===focused)continue;const r=e.getBoundingClientRect(),x=(r.left+r.right)/2-sx,y=(r.top+r.bottom)/2-sy;
+      const forward=x*dx+y*dy, sideways=Math.abs(dx?y:x);
+      if(forward<5)continue;
+      const score=forward+sideways*2.45+Math.abs(sideways/forward)*32;
+      if(score<cost){best=e;cost=score;}
+    }
+    if(best)padSelect(best);
+  }
   function pollPlatformInput() {
     let axes = null;
     try {
       if (window.NFSPlatform && window.NFSPlatform.getAxes) axes = window.NFSPlatform.getAxes();
       const padHint = $('hudPadHint');
-      if (padHint) padHint.classList.toggle('show', !!(axes && axes.connected && currentScreen === 'race'));
+      if (padHint) {
+        padHint.classList.toggle('show', !!(axes && axes.connected && currentScreen === 'race'));
+        if(axes?.connected){const l=window.NFSPlatform?.padInfo?.().layout;const label=l==='usb8'?'USB pad · 1 gas · 2 brake · 3 drift · 4 NOS':l==='usb12'?'USB pad · triggers · 3 drift · 5 NOS':'Gamepad ready · RT gas · LT brake · LB NOS · B drift';if(padHint.textContent!==label)padHint.textContent=label;}
+      }
       if (window.NFSPlatform && window.NFSPlatform.getButtons) {
         const btns = window.NFSPlatform.getButtons();
         if (btns) {
@@ -15260,6 +15357,7 @@ window.NFS_CAR_PHOTOS = {};
           if (btns.camera && currentScreen === 'race') cycleCamera();
           if (btns.restart && currentScreen === 'race') restartRace();
           if (btns.horn) soundHorn();
+          if(currentScreen==='race'&&window.NFSAudio){if(btns.musicNext)window.NFSAudio.transport('next');if(btns.musicPrev)window.NFSAudio.transport('prev');if(btns.musicToggle)window.NFSAudio.transport('toggle');}
         }
       }
     } catch (e) {}
@@ -18259,7 +18357,7 @@ window.NFS_CAR_PHOTOS = {};
     const stage = document.querySelector('#mainMenu .spot-stage');
     if (!stage) return;
     const svg = stage.querySelector('.spot-car');
-    if (svg) svg.style.display = 'none';
+    if (svg) svg.style.display = 'block';
     const cv = document.createElement('canvas');
     cv.id = 'menuPreview';
     cv.setAttribute('aria-hidden', 'true');
@@ -18327,10 +18425,12 @@ window.NFS_CAR_PHOTOS = {};
     }
     const ctx=cv.getContext('2d'),W=cv._cssW||cv.clientWidth,H=cv._cssH||cv.clientHeight;
     ctx.clearRect(0,0,W,H);
-    const zoom=W/H>1.5?1.48:1.08;
-    if(window.NFSThreeShowroom?.render(host=== $('splashDrive')?host.querySelector('.drive-screen'):host,c,color,
-      {yaw:Math.PI*.5-.09,t,zoom,tilt:-.026,studio:'road',daylight:d.day,still:!!still,livery}))return;
-    if(!title)Art.drawPreviewCar(ctx,c,color,Math.PI*.5,{zoom:1.06});
+    const zoom=W/H<1?.78:W/H>1.5?1.48:1.08;
+    const drawn=window.NFSThreeShowroom?.render(host=== $('splashDrive')?host.querySelector('.drive-screen'):host,c,color,
+      {yaw:Math.PI*.5-.09,t,zoom,tilt:-.026,studio:'road',daylight:d.day,still:!!still,livery});
+    if(!title){const svg=host.querySelector('.spot-car');if(svg)svg.style.display=drawn?'none':'block';}
+    if(drawn)return;
+    if(!title)try{Art.drawPreviewCar(ctx,c,color,Math.PI*.5,{zoom:1.06});const svg=host.querySelector('.spot-car');if(svg)svg.style.display='none';}catch(e){}
   }
   function drawMenuPreview(now){drawDrivePreview(now);}
   function refreshMenu() {
@@ -18479,7 +18579,8 @@ window.NFS_CAR_PHOTOS = {};
     requestAnimationFrame(frame);
     const dt = clamp((now - lastFrame) / 1000 || 0.016, 0.001, 0.05);
     lastFrame = now;
-    if (currentScreen === 'pause') { if (!window.GTReplay?.active) pollPlatformInput(); return; }
+    if (currentScreen === 'pause') { if (!window.GTReplay?.active){pollPlatformInput();if(currentScreen==='pause')controllerMenu(now);} return; }
+    if(currentScreen!=='race')controllerMenu(now);
     if (raceActive && race && !paused && currentScreen === 'race') {
       if (race.loading) return;
       updateRace(dt);
@@ -18622,7 +18723,8 @@ window.NFS_CAR_PHOTOS = {};
       if (currentScreen === 'garage') { if (garageReturn === 'menu') showScreen('mainMenu'); else goStageSelect(gameMode); refreshMenu(); }
       else if (currentScreen === 'stageScreen') { if (gameMode === 'champ') showScreen('mainMenu'); else { goGarage(gameMode, 'menu'); } }
       else if (currentScreen === 'options') { if (optionsReturn === 'pause') showScreen('pause'); else showScreen('mainMenu'); }
-      else if (currentScreen === 'credits' || currentScreen === 'recordsScreen') showScreen('mainMenu');
+      else if (currentScreen === 'credits') showScreen('options');
+      else if (currentScreen === 'recordsScreen') showScreen('mainMenu');
       else if (currentScreen === 'results') { /* stay */ }
       else if (currentScreen === 'champScreen') { showScreen('mainMenu'); refreshMenu(); }
       return;
@@ -18767,7 +18869,7 @@ window.NFS_CAR_PHOTOS = {};
     $('profileImport')?.addEventListener('click',()=>$('profileFile').click());
     $('profileFile')?.addEventListener('change',e=>{const f=e.target.files?.[0];e.target.value='';importProfile(f);});
     $('btnCredits').addEventListener('click', () => { sfx('click'); showScreen('credits'); });
-    $('creditsBack').addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
+    $('creditsBack').addEventListener('click', () => { sfx('click'); showScreen('options'); });
 
     $('garageTabCars')?.addEventListener('click',()=>setGarageTab('cars'));
     $('garageTabTuning')?.addEventListener('click',()=>setGarageTab('tuning'));
@@ -19042,6 +19144,11 @@ window.NFS_CAR_PHOTOS = {};
     renderStageList();
     refreshMenu();
     syncOptionsUI();
+    refreshPadUI();
+    $('optPadLayout').addEventListener('change',e=>{window.NFSPlatform?.set?.('padLayout',e.target.value);refreshPadUI();});
+    $('optPadRumble').addEventListener('click',()=>{window.NFSPlatform?.set?.('vibration',window.NFSPlatform?.get?.('vibration')===false);refreshPadUI();});
+    $('optPadDeadzone').addEventListener('input',e=>{window.NFSPlatform?.set?.('deadzone',Number(e.target.value)/100);refreshPadUI();});
+    window.addEventListener('pointerdown',clearPadFocus);
     applyUxSettings();
     // best fallback car/stage ids from save
     const savedCar = CARS.findIndex(c => c.id === save.carId);
