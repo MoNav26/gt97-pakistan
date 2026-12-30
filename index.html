@@ -14563,7 +14563,7 @@ window.NFS_CAR_PHOTOS = {};
   }
   let driverReturn='garage';
   function goDriver(returnTo='garage'){
-    driverReturn=returnTo;showScreen('driverScreen');
+    driverReturn=returnTo;window.NFSThreeShowroom?.release?.();showScreen('driverScreen');
     window.GTDriverCreator?.open(save.driver,driverTag(),profile=>{save.driver=window.GTDrivers.normalize(profile);persist();});
   }
   function closeDriver(){showScreen(driverReturn);}

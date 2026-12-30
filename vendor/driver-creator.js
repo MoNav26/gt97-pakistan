@@ -4,6 +4,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const defs={
+ drivingStyle:['Steering style',[['casual','Relaxed street grip'],['sport','Focused two-hand grip']]],
  body:['Body',[['masculine','Masculine'],['feminine','Feminine']]],
  outfit:['Clothing',[['street','Casual streetwear'],['smart','Smart casual / formal'],['kurta','Long-sleeve kurta style']]],
  hairStyle:['Hair shape',[['natural','Natural'],['tidy','Tidy'],['short','Short']]],
@@ -14,7 +15,7 @@ const defs={
  facialHair:['Facial hair',[['none','Clean shaven'],['moustache','Moustache'],['stubble','Light stubble']]],
  watch:['Wristwatch',[['none','None'],['steel','Steel bracelet'],['leather','Leather strap']]]
 };
-const groups={appearance:['body','skin','hairStyle','hair','eyes','height','faceWidth','jaw','nose','brow'],wardrobe:['outfit','shirt','pants','shoes'],accessories:['eyewear','headwear','facialHair','watch']};
+const groups={appearance:['body','skin','hairStyle','hair','eyes','height','faceWidth','jaw','nose','brow'],wardrobe:['outfit','shirt','pants','shoes','drivingStyle'],accessories:['eyewear','headwear','facialHair','watch']};
 let profile,onChange,active=false,tab='appearance',mode='full',auto=true,yaw=.23,pitch=.04,drag=null,renderID=0,version=0,rebuildTimer=null,actor,renderer,scene,camera,shadowTex;
 function setActiveButton(){
  for(const b of document.querySelectorAll('[data-driver-tab]'))b.setAttribute('aria-pressed',String(b.dataset.driverTab===tab));

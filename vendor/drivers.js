@@ -4,8 +4,8 @@
 (function(root){
 'use strict';
 const base='./assets/models/people/';
-const defaults={body:'masculine',outfit:'street',skin:'#b9815e',hair:'#251e1a',eyes:'#392a20',shirt:'#435b69',pants:'#26384e',shoes:'#37312d',hairStyle:'natural',faceWidth:50,jaw:50,nose:50,brow:50,height:50,eyewear:'none',headwear:'none',facialHair:'none',watch:'none'};
-const options={body:['masculine','feminine'],outfit:['street','smart','kurta'],hairStyle:['natural','tidy','short'],eyewear:['none','clear','aviator'],headwear:['none','cap','pakol','dupatta'],facialHair:['none','moustache','stubble'],watch:['none','steel','leather']};
+const defaults={body:'masculine',outfit:'street',drivingStyle:'casual',skin:'#b9815e',hair:'#251e1a',eyes:'#392a20',shirt:'#435b69',pants:'#26384e',shoes:'#37312d',hairStyle:'natural',faceWidth:50,jaw:50,nose:50,brow:50,height:50,eyewear:'none',headwear:'none',facialHair:'none',watch:'none'};
+const options={drivingStyle:['casual','sport'],body:['masculine','feminine'],outfit:['street','smart','kurta'],hairStyle:['natural','tidy','short'],eyewear:['none','clear','aviator'],headwear:['none','cap','pakol','dupatta'],facialHair:['none','moustache','stubble'],watch:['none','steel','leather']};
 const colors=['skin','hair','eyes','shirt','pants','shoes'];
 const sliders=['faceWidth','jaw','nose','brow','height'];
 const finite=v=>Number.isFinite(Number(v));
@@ -131,6 +131,7 @@ function addActor(profile){
  if(!actor.bones.Hips||!actor.bones.Head||!actor.bones.HandL)return null;
  group.updateMatrixWorld(true);
  actor.hip=group.worldToLocal(pos(actor.bones.Hips));
+ actor.footRest={};for(const side of ['L','R'])actor.footRest[side]=group.getWorldQuaternion(new T.Quaternion()).invert().multiply(actor.bones['Foot'+side].getWorldQuaternion(new T.Quaternion()));
  actor.headOffset=group.worldToLocal(pos(actor.bones.Head));
  actor.headBox=new T.Box3();
  // Measure the actual head skin and hair bounds in normalized actor space.
@@ -255,7 +256,7 @@ function cabinFit(car,d,actor){
  const scale=clamp(targetHeight/Math.max(.65,sitHeight),.72,.98);
  const hipY=roof-.063-sitHeight*scale;
  const radius=.165*scale;
- return {x,y:hipY,z,roof,w,l,scale,radius,wheelY:hipY+.37*scale,wheelZ:z+.32*scale};
+ return {x,y:hipY,z,roof,w,l,scale,radius,footFloor:car.id==='bolan'?.43:high?.31:.235,footReach:car.id==='bolan'?.30:.50,wheelY:hipY+.37*scale,wheelZ:z+.32*scale};
 }
 function makeWheel(parent,f){
  const T=root.THREE,m=matte(0x27282a,.78,.08),spoke=matte(0x333539,.68,.18);
@@ -364,7 +365,7 @@ function update(actor,v,dt,time,tier='high',force=false){
  const shiftWeight=actor.shift>0?Math.sin(Math.PI*actor.shift/.54)**1.25:0;
  const hard=Math.max(Math.abs(target),Math.abs(Number(v.bodyYaw)||0)*1.8,Math.abs(Number(v.drift)||0)*.95,(v.hitStop||v.wreckTimer>0)?.95:0);
  const easy=hard<.27 && !v.braking && !v.nitroActive && (v.speed||0)>15;
- const informal=easy?(.58+.42*(.5+.5*Math.sin(time*.23+(actor.opponent?2.8:0)))):0;
+ const informal=easy&&actor.profile.drivingStyle!=='sport'?(.58+.42*(.5+.5*Math.sin(time*.23+(actor.opponent?2.8:0)))):0;
  actor.relax=(actor.relax||0)+(informal-(actor.relax||0))*(1-Math.exp(-dt*(easy?2.4:8)));
  const leftRelax=Math.max(actor.relax,shiftWeight);
  actor.wheel.rotation.z=-actor.steer*1.18;
@@ -389,8 +390,10 @@ function update(actor,v,dt,time,tier='high',force=false){
    if(s==='L'&&leftRelax>.001)tip.lerp(parent.localToWorld(actor.gearShift.clone().add(new T.Vector3(.008,-.065,0))),leftRelax);
    aim(hand,finger,tip);
   }
-  const foot=world(f.x+side*.095*f.scale,Math.max(.16,f.y-.40*f.scale),f.z+.59*f.scale-(s==='R'&&v.braking?.035:0));
-  solve2(b['UpperLeg'+s],b['LowerLeg'+s],b['Foot'+s],foot,world(f.x+side*.12*f.scale,f.y+.06*f.scale,f.z+.48*f.scale));
+  const foot=world(f.x+side*.095*f.scale,Math.max(f.footFloor,f.y-.36*f.scale),f.z+f.footReach*f.scale-(s==='R'&&v.braking?.035:0));
+  const ankle=b['Foot'+s];solve2(b['UpperLeg'+s],b['LowerLeg'+s],ankle,foot,world(f.x+side*.12*f.scale,f.y+.06*f.scale,f.z+.48*f.scale));
+  // Feet retain their cabin-forward orientation instead of inheriting knee pitch.
+  ankle.quaternion.copy(ankle.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(actor.group.getWorldQuaternion(new T.Quaternion())).multiply(actor.footRest[s]));ankle.updateMatrixWorld(true);
  }
 }
 function seeded(seed){
@@ -399,7 +402,7 @@ function seeded(seed){
 }
 function npc(seed){
  const rng=seeded(seed),pick=a=>a[Math.floor(rng()*a.length)],body=rng()<.36?'feminine':'masculine';
- return normalize({body,outfit:pick(['street','street','smart','kurta']),skin:pick(['#d2a181','#b9815e','#ab714f','#85553b','#aa7e65','#6d4935']),shirt:pick(['#4b5c52','#6e4536','#4a5976','#ccc1a0','#472e36','#878065','#29404c','#aa774c']),pants:pick(['#383a39','#26384e','#796e55','#46342d']),hair:pick(['#25201c','#38271c','#141414']),eyes:pick(['#392a20','#57422c','#493326']),hairStyle:pick(options.hairStyle),height:Math.round(22+rng()*56),faceWidth:Math.round(20+rng()*60),jaw:Math.round(20+rng()*60),nose:Math.round(20+rng()*60),brow:Math.round(20+rng()*60),eyewear:pick(['none','none','none','clear','aviator']),headwear:pick(body==='feminine'?['none','none','none','dupatta']:['none','none','none','cap','pakol']),facialHair:body==='feminine'?'none':pick(['none','none','moustache','stubble']),watch:pick(['none','none','steel','leather'])});
+ return normalize({body,drivingStyle:pick(['casual','casual','sport']),outfit:pick(['street','street','smart','kurta']),skin:pick(['#d2a181','#b9815e','#ab714f','#85553b','#aa7e65','#6d4935']),shirt:pick(['#4b5c52','#6e4536','#4a5976','#ccc1a0','#472e36','#878065','#29404c','#aa774c']),pants:pick(['#383a39','#26384e','#796e55','#46342d']),hair:pick(['#25201c','#38271c','#141414']),eyes:pick(['#392a20','#57422c','#493326']),hairStyle:pick(options.hairStyle),height:Math.round(22+rng()*56),faceWidth:Math.round(20+rng()*60),jaw:Math.round(20+rng()*60),nose:Math.round(20+rng()*60),brow:Math.round(20+rng()*60),eyewear:pick(['none','none','none','clear','aviator']),headwear:pick(body==='feminine'?['none','none','none','dupatta']:['none','none','none','cap','pakol']),facialHair:body==='feminine'?'none':pick(['none','none','moustache','stubble']),watch:pick(['none','none','steel','leather'])});
 }
 function rivalLivery(seed,car){
  const rng=seeded(seed+'|livery'),pick=a=>a[Math.floor(rng()*a.length)],palette=car.colors||['#b7b4ae'];
