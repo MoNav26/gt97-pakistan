@@ -247,7 +247,7 @@
       c.beginPath(); c.arc(bx, by, 4, 0, Math.PI * 2); c.fill();
     }
     // Embossed registration lettering with subtle highlight/shadow
-    c.font = 'bold 56px "Arial Narrow", Arial, sans-serif';
+    c.font = txt==='GT97' ? '900 77px Arial' : 'bold 56px "Arial Narrow", Arial, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText(txt, 185, 58);
@@ -268,16 +268,76 @@
     return mat;
   }
 
-  function makePlateText(car) {
-    const id = (car && car.id) || 'car';
-    const yr = String((car && car.year) || 1995).slice(-2);
-    const map = {
-      fx: 'KHI-' + yr, mehran: 'LHR-' + yr, khyber: 'KHI-' + yr, swift: 'ICT-' + yr, starlet: 'KHI-' + yr,
-      margalla: 'LHR-' + yr, city95: 'ICT-' + yr, civic95: 'KHI-' + yr, civic96: 'LHR-' + yr, corolla: 'LHR-' + yr,
-      sunny: 'KHI-' + yr, lancer: 'PEW-' + yr, accord: 'ICT-' + yr, audi100: 'ICT-' + yr, e30: 'LHR-' + yr,
-      merc70: 'KHI-' + yr, w123: 'KHI-' + yr, pajero: 'PEW-' + yr, potohar: 'QTA-' + yr, hilux: 'QTA-' + yr, bolan: 'KHI-' + yr
-    };
-    return map[id] || ('PAK-' + yr);
+  function makePlateText() { return 'GT97'; }
+
+  // Surveyed in the normalized car frame. Front then rear: centre height,
+  // width, height and lateral offset in cm, signed outer face depth in mm.
+  // Swift, Margalla, Alto and the Khyber rear already have dedicated plates.
+  const mounts={
+    merc70:[[34,55,13,0,2238],[66,55,13,0,-2264]],
+    w123:[[56,53,13,0,2366],[71,53,13,0,-2334]],
+    fx:[[42,53,13,0,1651],[42,53,13,0,-1562]],
+    potohar:[[44,44,13,0,1700],[44,44,13,0,-1580]],
+    khyber:[[31,39,13,0,1838]],
+    starlet:[[34,40,13,0,1840],[60,40,13,0,-1756]],
+    sunny:[[48,55,13,0,2199],[72,47,13,0,-2062]],
+    e30:[[37,41,13,0,2162],[61,35,16,0,-2065]],
+    hilux:[[59,47,13,0,2385],[61,46,13,0,-2193]],
+    accord:[[33,40,19,0,2151],[72,42,17,0,-2014]],
+    audi100:[[49,50,13,0,2401],[79,53,13,0,-2301]],
+    pajero:[[68,46,13,0,1981],[92,33,16,44,-1625]],
+    mehran:[[49,39,13,0,1654],[47,43,13,0,-1656]],
+    lancer:[[45,42,13,0,2140],[74,47,13,0,-2071]],
+    bolan:[[46,44,13,0,1531],[46,44,13,0,-1601]],
+    corolla:[[45,45,13,0,2184],[51,44,13,0,-2190]],
+    civic95:[[49,42,13,0,2201],[55,42,13,0,-2206]],
+    civic96:[[44,48,13,0,2229],[82,48,13,0,-2120]],
+    baleno99:[[46,41,13,0,2115],[75,36,16,0,-1983]],
+    cuore2000:[[46,40,13,0,1703],[58,39,13,0,-1679]],
+    santro2000:[[49,40,13,0,1782],[49,40,13,0,-1776]],
+    cultus2000:[[38,45,13,0,1830],[67,55,16,0,-1768]],
+    civic01:[[40,54,13,0,2228],[79,40,13,0,-2128]],
+    e46:[[46,45,13,0,2241],[79,36,16,0,-2159]],
+    w210:[[41,45,13,0,2408],[71,45,13,0,-2357]],
+    city03:[[46,44,13,0,1935],[76,42,13,0,-1878]],
+    accord03:[[47,54,13,0,2336],[86,55,13,0,-2259]],
+    corolla02:[[42,38,17,0,2265],[82,42,13,0,-2187]],
+    lancer03:[[30,46,13,0,2156],[45,36,16,0,-2212]],
+  };
+  function fitPlates(root,id){
+    if(!mounts[id] || typeof document==='undefined')return;
+    const T=window.THREE,key='GT97-'+id;
+    let geo=GEO_CACHE.get(key);
+    if(!geo){
+      const positions=[],uv=[],indices=[];
+      for(const [y,w,h,x,z] of mounts[id]){
+        const side=Math.sign(z),i=positions.length/3;
+        for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+          positions.push((x+side*(u-.5)*w)/100,(y+(v-.5)*h)/100,z/1000);
+          uv.push(u,v);
+        }
+        indices.push(i,i+1,i+2,i,i+2,i+3);
+        // Recess the rim into curved bumpers. Sample the black border
+        // on its sides rather than wrapping the registration around them.
+        for(let k=0;k<4;k++){
+          const j=positions.length/3;
+          for(const v of [i+k,i+(k+1)%4]){
+            const [px,py,pz]=positions.slice(3*v,3*v+3);
+            positions.push(px,py,pz,px,py,pz-side*.036);
+            uv.push(.006,.5,.006,.5);
+          }
+          indices.push(j,j+1,j+2,j+2,j+1,j+3);
+        }
+      }
+      geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setIndex(indices);
+      GEO_CACHE.set(key,markShared(geo));
+    }
+    const plates=new T.Mesh(geo,getPlateMaterial(makePlateText()));
+    plates.name='GT97';
+    root.add(plates);
   }
 
   function getSharedMats() {
@@ -2689,6 +2749,7 @@
       headMats=headMats.map(m=>lenses.get(m)||m);
       batchRaceCar(inner,wheels);
     }
+    fitPlates(root,carIdStr);
     if(atlasWheels[carIdStr])finishAtlas(inner,wheels,carIdStr,paintHex,opts.livery);
 
     // The race renderer draws tyre and chassis footprints in the road frame.
