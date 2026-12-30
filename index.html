@@ -15445,6 +15445,33 @@ window.NFS_CAR_PHOTOS = {};
     }
   }
 
+  // Arcade slip angle with inertia. Handbrake initiates rear rotation;
+  // countersteering catches it without instantaneously reversing the slide.
+  // The stock drivetrain, height and surface matter without rewriting the
+  // normal steering/grip calibration used by all 32 cars.
+  function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, dt) {
+    const layout=p.car.specs?.drive||'RWD';
+    const factor=({RWD:1.12,FWD:.79,AWD:.94,'4WD':.68})[layout]||.9;
+    const height=clamp(1.45/(p.car.dims?.[2]||1.45),.75,1.1);
+    const speedFactor=clamp((p.speed-36)/46,0,1);
+    const old=p.drift||0,steer=p.steer||0;
+    const counter=old*steer<-.055;
+    let target=0,rate=counter?5.5:2.55;
+    if(p.offroad||p.speed<40||brake>.65)rate=5.0;
+    else if(hand&&Math.abs(steer)>.12){
+      if(counter&&Math.abs(old)>.12){target=0;rate=5.5;}
+      else{
+        target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
+        rate=3.8;
+      }
+    }else if(Math.abs(old)>.12&&!counter&&layout==='RWD'&&throttle>.35&&old*steer>.035&&p.speed>55){
+      // Power oversteer briefly holds a slide when the rear is still loaded.
+      target=old*.76;rate=1.6;
+    }
+    p.drift=damp(old,target,rate,dt);
+    if(Math.abs(p.drift)<.008)p.drift=0;
+  }
+
   function updatePlayer(dt, padAxes) {
     const p = race.player, car = p.car, eff = p.eff || car;
     const sens = clamp(save.settings.sensitivity || 1.0, 0.5, 1.5);
@@ -15511,6 +15538,7 @@ window.NFS_CAR_PHOTOS = {};
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
     const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1));
     const brakeGrip = surfaceGrip * (1 - wet*.09);
+    updateDrift(p,hand,throttle,brake,surfaceGrip,driftSlip,dt);
 
     // Nitro boost logic
     const wasNitro = p.nitroActive;
@@ -15555,15 +15583,17 @@ window.NFS_CAR_PHOTOS = {};
     p.slingshotTimer = Math.max(0, (p.slingshotTimer || 0) - dt);
 
     // Drift Mini-Turbo (Blue @ 0.65s, Gold @ 1.45s)
-    const isDrifting = hand && p.speed > 45 && Math.abs(p.steer) > 0.22 && !p.offroad;
+    const isDrifting = hand && p.speed > 45 && Math.abs(p.drift) > .24 && !p.offroad && (p.respawnGhost||0)<=0;
     if (isDrifting) {
       p.driftCharge = Math.min(2.0, (p.driftCharge || 0) + dt);
       if (race.tipsShown && !race.tipsShown.drift && p.driftCharge > 0.25) {
         race.tipsShown.drift = true;
         showSubMsg('RELEASE SHIFT FOR DRIFT TURBO!', 1.3);
       }
+    } else if(hand){
+      p.driftCharge=Math.max(0,(p.driftCharge||0)-dt*1.6);
     } else {
-      if ((p.driftCharge || 0) >= 0.65) {
+      if ((p.driftCharge || 0) >= 0.65 && !p.offroad && p.speed>42 && p.collisionCd<=0) {
         const gold = p.driftCharge >= 1.45;
         p.driftBoostTimer = gold ? 1.2 : 0.9;
         p.driftBoostPower = gold ? 24 : 14;
@@ -15629,7 +15659,7 @@ window.NFS_CAR_PHOTOS = {};
       const drag = 1.75 + 1.24*(p.rpm||0) + .000112*p.speed*p.speed*1100/(car.weight||1100);
       p.speed = Math.max(0,p.speed-drag*dt);
     }
-    if (hand) p.speed = Math.max(0, p.speed - 6 * dt);
+    p.speed=Math.max(0,p.speed-((hand?6:0)+Math.abs(p.drift)*(hand?4.0:1.8))*dt);
     // Gentle off-road drag that keeps a crawl floor so players never stall stuck
     if (p.offroad) {
       const drag = throttle > 0.05 && p.speed < 44 ? 0 : (p.speed < 44 ? 10 : 18 + p.speed * 0.28);
@@ -15648,7 +15678,7 @@ window.NFS_CAR_PHOTOS = {};
     const load=over*clamp((severity-.9)/2.6,0,1);
     const slide=hand ? .48 : brake > .15 ? .64 : 1;
     const steerRate=(.76+1.05*speedPct)*grip*weightTransfer*axles.turn*steerSpeedFac*
-      (hand ? 1.35*driftSlip : 1)*(1-load*.18*slide);
+      (hand ? 1.04 : 1)*(1-load*.18*slide);
     const help=save.settings.assist?.60:1;
     p.x+=(p.steer*steerRate*(.55+.45*axles.response)*(1-.34*axles.wash*help)
       +axles.slide*.50*help*steerSpeedFac)*dt;
@@ -15660,7 +15690,8 @@ window.NFS_CAR_PHOTOS = {};
       p.skid=Math.max(p.skid,Math.min(.74,load*.64));
     }
     if(Math.abs(p.x)>1.14) p.cleanLap=false;
-    if (hand) p.x += p.steer * 0.17 * driftSlip * dt * clamp(p.speed / 20,0,1);
+    // Residual lateral momentum persists after the handbrake or steering is released.
+    p.x += p.drift * .46 * dt * clamp(p.speed / 75,0,1.25);
     if (race.fx.gust) p.x += race.fx.gust * 0.36 * clamp(p.speed / 80, 0, 1.2) * dt;
     if (wet > 0.55 && p.speed > 110) p.x += Math.sin(race.time * 9 + p.z * 0.01) * 0.05 * wet * dt;
     if (p.offroad && p.speed > 4) p.x += Math.sin(race.time * 18 + p.z * 0.02) * dt * 0.05;
@@ -15686,14 +15717,14 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
 
-    p.drift = damp(p.drift, hand && p.speed > 48 ? p.steer * driftSlip : 0, 5.2, dt);
+    p.skid=Math.max(p.skid,Math.min(.92,Math.abs(p.drift)*.74));
     const moving = clamp(p.speed/55,0,1);
     ride(p,prevSpeed,(p.steer*.83 + clamp(seg.curve*.125,-.56,.56))*moving,dt);
-    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.42+axles.slide*.41)*moving,-.55,.55),8,dt);
+    p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.96+axles.slide*.31)*moving,-1.24,1.24),7.5,dt);
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap
-    const advance = ((p.speed+prevSpeed) / 7.2) * SEG_LEN / race.track.metresPerSegment * dt;
+    const advance = ((p.speed+prevSpeed) / 7.2) * SEG_LEN / race.track.metresPerSegment * dt * Math.cos(Math.min(.40,Math.abs(p.drift)*.31));
     const startZ = p.z;
     if (race.speedTrace) {
       const i=Math.floor(startZ / race.track.length * race.speedTrace.length);
