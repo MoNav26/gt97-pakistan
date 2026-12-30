@@ -3262,6 +3262,13 @@ body.replaying #app {visibility:hidden}
   text-overflow: ellipsis;
 }
 
+.res-name:has(.driver-model) {
+  display: flex; flex-direction: column; align-items: flex-start;
+  justify-content: center; gap: 2px; line-height: 1.05; min-width: 0;
+}
+.res-name .driver-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.res-name .driver-model { font-size: 10px; letter-spacing: .08em; font-weight: 700; color: #edc98c; }
+
 .res-time {
   font-family: var(--display);
   font-style: italic;
@@ -9708,6 +9715,74 @@ window.NFS_RIVALS = [
 
 ];
 
+
+// Fictional drivers from northern valleys to the coast. Keep the original
+// names for saved championships, and add a stable, unique roster to the
+// existing seeded shuffle. Skills and cars are not tied to gender or region.
+const regionalDriverNames = [
+  ['Gilgit-Baltistan',
+    'Karim Hunzai|Ali Mir|Sher Baz|Amin Baig|Javed Shigri|Niaz Ali|Asghar Khan|Zafar Gojali|Sajjad Mir|Fida Hussain',
+    'Sakina Hunzai|Nargis Baig|Ruqaya Mir|Shabnam Gojali|Farida Ali|Saira Shigri|Zarina Karim|Nasreen Mir|Yasmeen Baig|Samina Sher'],
+  ['Chitral & northern KP',
+    'Tahir Katoor|Mubarak Shah|Zahiruddin|Fazal Rahim|Inayat Ali|Siraj Khan|Aslam Shah|Jamal Uddin|Naseer Wali|Aurang Zeb',
+    'Shahla Shah|Shagufta Wali|Mahjabeen|Gul Bibi|Parveen Shah|Rukhsana Ali|Shazia Rahim|Nazo Khan|Saba Katoor|Nazneen Wali'],
+  ['Azad Kashmir',
+    'Imran Mir|Naveed Dar|Tahir Lone|Waqas Raja|Sajid Abbasi|Rafiq Butt|Arif Mughal|Faisal Sheikh|Shahid Rathore|Yasir Bhat',
+    'Rabia Mir|Amina Dar|Bushra Lone|Saima Raja|Noreen Abbasi|Sadia Butt|Zeenat Mughal|Saira Sheikh|Nabila Rathore|Hira Bhat'],
+  ['Pashtun belt',
+    'Wali Khan|Rahmat Gul|Jan Alam|Khushal Khan|Daud Afridi|Babrak Khan|Nasir Shinwari|Feroz Khattak|Hidayat Wazir|Zakir Swati',
+    'Spogmai Khan|Gulalai Jan|Palwasha Gul|Meena Afridi|Zarghuna|Wagma Khan|Shabana Khattak|Razia Shinwari|Naghma Wazir|Sana Swati'],
+  ['Potohar & Hazara',
+    'Salman Awan|Junaid Janjua|Haris Satti|Babar Kayani|Rizwan Minhas|Shakil Jadoon|Asad Tanoli|Omer Hashmi|Akmal Qureshi|Atif Chaudhry',
+    'Amna Awan|Nimra Janjua|Sehrish Satti|Mariam Kayani|Kiran Minhas|Uzma Jadoon|Shumaila Tanoli|Anum Hashmi|Rida Qureshi|Fariha Abbasi'],
+  ['Punjab',
+    'Shahid Jutt|Arslan Gill|Fahad Cheema|Jawad Sandhu|Noman Warraich|Asim Bajwa|Taimur Malik|Hassan Bhatti|Zeeshan Gujjar|Adeel Sial',
+    'Nazia Jutt|Hifza Gill|Sobia Cheema|Shiza Sandhu|Kausar Warraich|Areeba Bajwa|Naila Malik|Sumbal Bhatti|Mehwish Gujjar|Rimsha Sial'],
+  ['Saraiki belt',
+    'Fazal Niazi|Akbar Khosa|Zulfiqar Leghari|Bashir Buzdar|Rafiq Mazari|Nawab Lashari|Riaz Dasti|Shaukat Jatoi|Saleem Gopang|Azhar Qaisrani',
+    'Rukhsar Niazi|Sughra Khosa|Nusrat Leghari|Nazia Buzdar|Parveen Mazari|Shazia Lashari|Gulshan Dasti|Razia Jatoi|Sassi Gopang|Salma Qaisrani'],
+  ['Sindh',
+    'Allah Dino|Ghulam Shabbir|Aftab Memon|Ramesh Lal|Asif Soomro|Imtiaz Junejo|Sikandar Shah|Sajawal Bughio|Kishore Mal|Javed Chandio',
+    'Bakhtawar|Marvi Soomro|Sohni Memon|Kavita Bai|Shazia Junejo|Naseem Shah|Sundri Lal|Sughra Bughio|Meera Kumari|Sakina Chandio'],
+  ['Balochistan',
+    'Balach Baloch|Mehrab Rind|Hammal Baloch|Nawab Mengal|Gul Khan Marri|Nadir Bugti|Dad Jan Raisani|Jahan Zeb|Naseer Jamali|Ali Akbar Hazara',
+    'Mahra Baloch|Gul Bano Rind|Banari Baloch|Zainab Mengal|Hani Marri|Shahnaz Bugti|Zarina Raisani|Gulnaz Brahui|Sadia Jamali|Fatima Hazara'],
+  ['Karachi & coast',
+    'Aamir Siddiqui|Sami Ansari|Nabeel Farooqi|Aziz Merchant|Dara Engineer|Imran Khatri|Salim Dossa|Peter Dsouza|Nadeem Mirza|Yusuf Noorani',
+    'Nadia Siddiqui|Sahar Ansari|Maliha Farooqi|Farah Merchant|Roshni Engineer|Huma Khatri|Zahra Dossa|Mary Dsouza|Saira Mirza|Aaliya Noorani']
+];
+{
+  const seen = new Set(window.NFS_RIVALS.map(r=>r.name.toLowerCase()));
+  for (const [region, men, women] of regionalDriverNames) {
+    const groups = [men.split('|'), women.split('|')];
+    for (let i=0; i<groups[0].length; i++) for (let g=0; g<2; g++) {
+      const name=groups[g][i];
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      const n=window.NFS_RIVALS.length;
+      window.NFS_RIVALS.push({
+        name, region, gender:g===0?'m':'f',
+        skill:.84+((i*7+g*5)%13)*.01,
+        carId:window.NFS_CARS[(n*7)%window.NFS_CARS.length].id
+      });
+    }
+  }
+}
+
+// Small, unambiguous model codes for the 32-car roster, including variants.
+const gtModelCodes = {
+  fx:'FX',mehran:'MEHRAN',khyber:'KHYBER',bolan:'BOLAN',starlet:'STARLET',
+  potohar:'POTOHAR',hilux:'HILUX',margalla:'MARGALLA',swift:'SWIFT',
+  civic95:"CIVIC '95",civic96:"CIVIC '96",corolla:"COROLLA 1.6",
+  sunny:'SUNNY',lancer:"LANCER '92",pajero:'PAJERO',merc70:'MERC 230',
+  accord:'ACCORD',e30:'BMW E30',w123:'MERC W123',audi100:'AUDI 100',
+  alto2000:'ALTO VXR',cultus2000:'CULTUS',cuore2000:'CUORE',santro2000:'SANTRO',
+  baleno99:'BALENO',city03:'CITY i-DSI',corolla02:'COROLLA SE',civic01:"CIVIC '01",
+  lancer03:"LANCER '05",accord03:'ACCORD CL7',w210:'MERC W210',e46:'BMW E46'
+};
+window.NFSModelCode = car => gtModelCodes[car?.id] || String(car?.name || car?.id || '').toUpperCase().slice(0,13);
+
+
 /* --------------------------------------------------------------------------
    TIPS — loading-screen flavour about Pakistani car culture.
    -------------------------------------------------------------------------- */
@@ -13701,7 +13776,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=81"></script>
+<script src="./vendor/three-race.js?v=81.4"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -17445,7 +17520,7 @@ window.NFS_CAR_PHOTOS = {};
     $('resultsTable').innerHTML = solo ? lapRows + lapChart() + (race.finishReason==='TIME UP'?'<p class="timeout-note">'+race.checkpoint.passed+' of '+(race.laps*4)+' gates cleared</p>':'') : res.rows.map(r => (
       `<div class="res-row${r.me ? ' me' : ''}">
         <span class="res-pos">${r.pos}</span>
-        <span class="res-name">${escapeName(r.name)} <span class="badge">${shortName(r.car)}</span></span>
+        <span class="res-name"><span class="driver-name">${escapeName(r.name)}</span><span class="driver-model">${escapeName(window.NFSModelCode?.(r.car) || shortName(r.car))}</span></span>
         <span class="res-time">${r.eliminated ? 'OUT' : fmtTime(r.time)}</span>
         <span class="res-pts">${r.pts}</span>
       </div>`)).join('');
@@ -17489,7 +17564,7 @@ window.NFS_CAR_PHOTOS = {};
     $('champStandingsTable').innerHTML = rows.map(([name, points], i) => (
       `<div class="champ-row${name === 'You' ? ' me' : ''}">
         <span class="res-pos">${i + 1}</span>
-        <span class="res-name">${escapeName(name === 'You' ? driverTag() : name)} <span class="badge">${name === 'You' ? shortName(CARS[selectedCarIdx]) : shortName(findCar(save.champ.cars?.[name] || (RIVALS.find(r => r.name === name) || {}).carId || 'civic96'))}</span></span>
+        <span class="res-name"><span class="driver-name">${escapeName(name === 'You' ? driverTag() : name)}</span><span class="driver-model">${escapeName(window.NFSModelCode?.(name === 'You' ? CARS[selectedCarIdx] : findCar(save.champ.cars?.[name] || (RIVALS.find(r => r.name === name) || {}).carId || 'civic96')) || '')}</span></span>
         <span class="res-pts">${points}</span>
       </div>`)).join('');
     $('champPoints').textContent = String(myPts);

@@ -2715,24 +2715,39 @@
       const placed = [];
       for (const pip of S.rivalPips) {
         const txt = pip.ghost ? 'GHOST' : `#${pip.pos} ${pip.name}`;
-        const tw = Math.max(36, ctx.measureText(txt).width + 12);
-        const px = pip.x;
-        let py = Math.max(58, pip.y);
+        const model = pip.model || '';
+        const nameFont = '800 10px "Segoe UI",system-ui,sans-serif';
+        const modelFont = '700 9px "Segoe UI",system-ui,sans-serif';
+        ctx.font = nameFont;
+        const nw = ctx.measureText(txt).width;
+        ctx.font = modelFont;
+        const mw = ctx.measureText(model).width;
+        const tw = Math.min(W - 12, Math.max(36, nw + 14, mw + 14));
+        const th = model ? 28 : 18;
+        const px = Math.max(tw/2+5, Math.min(W-tw/2-5, pip.x));
+        let py = Math.max(58 + th/2, pip.y);
         for (let tries = 0; tries < 4; tries++) {
-          const hit = placed.some(q => Math.abs(q.x - px) < (q.w + tw) * 0.52 && Math.abs(q.y - py) < 20);
+          const hit = placed.some(q => Math.abs(q.x - px) < (q.w + tw) * 0.52 && Math.abs(q.y - py) < (q.h + th)/2+3);
           if (!hit) break;
-          py = Math.max(58, py - 21);
+          py = Math.max(58 + th/2, py - th - 4);
         }
-        placed.push({ x: px, y: py, w: tw });
+        if (placed.some(q => Math.abs(q.x-px) < (q.w+tw)*.52 && Math.abs(q.y-py)<(q.h+th)/2+3)) continue;
+        placed.push({ x: px, y: py, w: tw, h:th });
         ctx.globalAlpha = pip.alpha;
-        ctx.fillStyle = pip.ghost ? 'rgba(20,60,82,0.78)' : 'rgba(10,14,26,0.78)';
+        ctx.fillStyle = pip.ghost ? 'rgba(20,60,82,0.84)' : 'rgba(10,14,26,0.86)';
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(px - tw / 2, py - 9, tw, 17, 4); else ctx.rect(px - tw / 2, py - 9, tw, 17);
+        if (ctx.roundRect) ctx.roundRect(px - tw / 2, py - th/2, tw, th, 4); else ctx.rect(px - tw / 2, py - th/2, tw, th);
         ctx.fill();
         ctx.strokeStyle = pip.ghost ? 'rgba(94,231,255,0.75)' : 'rgba(255,179,71,0.75)';
         ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = nameFont;
         ctx.fillStyle = pip.ghost ? '#9ef0ff' : '#fff6e0';
-        ctx.fillText(txt, px, py);
+        ctx.fillText(txt, px, py - (model ? 6 : 0), tw-10);
+        if (model) {
+          ctx.font = modelFont;
+          ctx.fillStyle = pip.ghost ? '#9ef0ff' : '#ffd394';
+          ctx.fillText(model, px, py + 6, tw-10);
+        }
       }
       ctx.restore();
     }
@@ -3994,7 +4009,8 @@
       if (race.state === 'racing' && race.time > 1.2 && !r.eliminated && dSeg > 3.5 && dSeg < 26) {
         S.rivalPips.push({
           worldX: entry.mesh.position.x, worldY: entry.mesh.position.y + 2.05, worldZ: entry.mesh.position.z,
-          name: (r.name || '').slice(0,18).toUpperCase(),
+          name: (r.name || '').slice(0,20).toUpperCase(),
+          model: window.NFSModelCode?.(r.car) || '',
           pos: aliveList.indexOf(r) + 1,
           ghost: !!r.ghost,
           alpha: Math.max(0.35, Math.min(0.95, 1 - (dSeg - 3.5) / 26))
@@ -4532,7 +4548,7 @@
         if (S.tmpVec.z < -1 || S.tmpVec.z > 1) continue;
         const sx2 = (S.tmpVec.x * 0.5 + 0.5) * w, sy2 = (-S.tmpVec.y * 0.5 + 0.5) * h;
         if (sx2 >= 24 && sx2 <= w - 24 && sy2 >= 52 && sy2 <= h - 40) {
-          projected.push({ x: sx2, y: sy2, name: pip.name, pos: pip.pos, ghost: pip.ghost, alpha: pip.alpha });
+          projected.push({ x: sx2, y: sy2, name: pip.name, model: pip.model, pos: pip.pos, ghost: pip.ghost, alpha: pip.alpha });
         }
       }
       // Prioritize the nearest competitors instead of stacking names over the next bend.
