@@ -3512,7 +3512,7 @@
       if (Math.abs(lateral)>1.1 && !space((baseIdx+i-LOOK_BEHIND+track.N)%track.N,off,.35)) return null;
       return { x: at(xs)+Math.cos(yaw)*off, y: at(ys)+0.14, z: at(zs)-Math.sin(yaw)*off, yaw, pitch: at(BUF.pitches) };
     };
-    const lots=window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, S.frustum, S.camera.position);
+    const lots=window.Districts?.update(window.THREE, S.scene, race, BUF, LOOK_BEHIND, baseIdx, PERF.tier, S.todState.nightFactor, project, S.smashedSet, warming?null:S.frustum, S.camera.position);
     // The same lots and junction openings that frame the route also break up
     // its early sound reflections. Screen right is negative scene X.
     if(lots && (S.lastAcousticSegment!==baseIdx || !race.acousticWalls)){
@@ -4562,7 +4562,7 @@
     }
 
     S.canvas.style.display = 'block';
-    drawMirror(race,now,grade,warming);
+    if(!warming)drawMirror(race,now,grade,false);
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
     window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);
@@ -4583,12 +4583,16 @@
           part.frustumCulled = false;
         }
       });
-      for (const {mesh} of S.rivalPool) submit(mesh);
-      for (const mesh of S.trafficMap.values()) submit(mesh);
-      for (const obj of S.visibleProps) submit(obj);
-      submit(S.chevronPool[0]);
+      // The mirror renders to the tone-mapped default framebuffer, while
+      // the main view uses a linear render target. Each needs its own linked
+      // shader variant. Warm both with the complete visible starting field.
+      submit(S.scene);
     }
     try {
+      if(warming){
+        drawMirror(race,now,grade,true);
+        S.renderer.info.reset();
+      }
       if (S.postFx) {
         S.postFx.render(S.renderer, S.scene, S.camera, {
           speed: p.speed || 0,
