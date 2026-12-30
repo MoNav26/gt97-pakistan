@@ -13473,7 +13473,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
 <script src="./vendor/multiplayer.js?v=76"></script>
-<script src="./vendor/districts.js?v=77"></script>
+<script src="./vendor/districts.js?v=77.1"></script>
 <script src="./vendor/people-models.js?v=77"></script>
 <script src="./vendor/street-life.js?v=77"></script>
 <script src="./vendor/env-models.js?v=76"></script>
@@ -13485,10 +13485,10 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/city-blocks.js?v=76"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
-<script src="./vendor/rear-view.js?v=77"></script>
+<script src="./vendor/rear-view.js?v=77.1"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=77"></script>
-<script src="./vendor/three-race.js?v=77"></script>
+<script src="./vendor/three-race.js?v=77.1"></script>
 <script src="./vendor/race-loading.js?v=77"></script>
   <script>
 
@@ -15641,7 +15641,7 @@ window.NFS_CAR_PHOTOS = {};
     try { window.NFSPlatform?.haptic?.('bump',.25); } catch(e) {}
   }
 
-  function checkCollisions() {
+  function checkCollisions(dt) {
     const p = race.player;
     if (p.speed < 8 || race.time < 1.5 || (p.wreckTimer || 0) > 0 || (p.respawnGhost || 0) > 0) return;
     // Near-miss detection on traffic (even during cooldown? no, only if not colliding)
@@ -15650,7 +15650,24 @@ window.NFS_CAR_PHOTOS = {};
       const lat = 0.14 + 0.12 * (t.width || 0.8);
       const hitLen = t.kind === 'bus' ? 420 : t.kind === 'truck' ? 370 : t.kind === 'motorbike' ? 160 : t.kind === 'rickshaw' ? 190 : 250;
       const dx = Math.abs(t.x - p.x);
+      // Resolve sustained contact as one scrape. A bus can stay beside a
+      // slower car for seconds, well beyond the general impact cooldown.
+      // Require a clear separation before a new impact can deal damage.
+      if (t.contactSide) {
+        if (Math.abs(dz) > hitLen + 100 || dx > lat + .085) {
+          t.contactSide = 0;
+        } else {
+          if (Math.abs(dz) < hitLen && dx < lat) {
+            const side = dx > .04 ? Math.sign(p.x-t.x) : t.contactSide;
+            p.x = damp(p.x, t.x + side*lat, 14, dt);
+            if (p.steer*side < 0) p.steer = damp(p.steer, 0, 18, dt);
+          }
+          continue;
+        }
+      }
       if (p.collisionCd <= 0 && Math.abs(dz) < hitLen && dx < lat) {
+        t.contactSide = p.x < t.x ? -1 : 1;
+        t.nearMissed = true;
         const tMass = t.kind === 'bus' ? 3400 : t.kind === 'truck' ? 2800 : t.kind === 'motorbike' ? 240 : t.kind === 'rickshaw' ? 460 : 1150;
         const pMass = p.car.weight || 1000;
         const isRearEnd = dz > hitLen * 0.35 && dx < lat * 0.72;

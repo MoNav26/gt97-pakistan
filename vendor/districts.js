@@ -2405,7 +2405,10 @@
     const dry = id === 'quetta';
     const box = (x, y, z, w, h, d, c, yaw, roll, pitch) => put('box', x, y, z, w, h, d, c, yaw, roll, pitch);
     const mod = window.NFSTracks[id];
-    const limit = low ? 72 : 118;
+    // At Murree's existing rain density, by 86 segments (~206 metres)
+    // the fog transmits less than 0.4% of the original surface contrast.
+    // Keep nearby detail and the terrain silhouette untouched.
+    const limit = low ? 72 : hill && tier==='med' ? 86 : 118;
     const wet = Math.min(1, race.fx?.rain || 0);
     const lights = Math.min(1,night * 1.7 + wet * .42);
     const time=race.time || 0;

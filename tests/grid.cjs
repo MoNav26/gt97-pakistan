@@ -173,6 +173,28 @@ for(const scenario of ['contact','wide','passed','ghost','respawnGhost','elimina
   assert.equal(p.nearMissCount,0,scenario);
   if(scenario==='contact')assert.ok(p.collisionCd>0);
 }
+// A slow car scraping the same bus used to take a new hit every 380 ms,
+// trapping it in repeated wrecks on the second Islamabad checkpoint lap.
+{
+  const {race,p}=duel();
+  race.rivals=[];
+  const bus={kind:'bus',width:1.1,x:.05,baseLane:.05,speed:43,z:p.z};
+  race.track.traffic=[bus];
+  function scrape(gap){
+    Object.assign(p,{x:0,speed:43,steer:0});
+    bus.z=p.z+gap;
+    step(now+=50);
+  }
+  scrape(0);
+  const first=p.damage;
+  assert.ok(first>0);
+  for(let i=0;i<60;i++) scrape(0);
+  assert.equal(p.damage,first,'continuous scrape only deals damage once');
+  assert.equal(p.nearMissCount,0);
+  scrape(900);
+  scrape(0);
+  assert.ok(p.damage>first,'separation re-arms damage');
+}
 console.log('Rival tailgating, close passes, collisions and repeat payout checks passed');
 
 global.window=global;

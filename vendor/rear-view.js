@@ -32,6 +32,14 @@
     ctx.fillStyle=sky;ctx.fillRect(0,0,420,88);
     const pale=night?'#aca090':'#e3dfd1';
     const road=wet>.35?(night?'#222633':'#424c59'):(night?'#2c2a34':'#53565b');
+    // Echo the sky and wet wheel paths on the actual projected ribbon.
+    let sheen;
+    if(wet>.2){
+      sheen=ctx.createLinearGradient(0,horizon,0,88);
+      sheen.addColorStop(0,night?'#48475b':'#8795a3');
+      sheen.addColorStop(.55,night?'#303748':'#566373');
+      sheen.addColorStop(1,road);
+    }
     const shade=night?'#252335':dry?'#c3aa84':hill?'#626b50':'#a59788';
     const water=night?'#373a54':coast?'#686380':'#607c8a';
     const wall=night?'#43313a':id==='lahore'?'#944f3b':id==='peshawar'?'#896748':id==='islamabad'?'#acb4b3':'#b4a091';
@@ -83,7 +91,13 @@
           zone==='margalla'||zone==='shakarparian'||zone==='iqbal_park';
         if(coastSide)band(-14,-1.31,water);
         band(-1.52,1.52,shade);
-        band(-1,1,road);
+        band(-1,1,sheen||road);
+        if(sheen && !low && depth<38){
+          for(const lane of [-.64,0,.64]){
+            band(lane-.14,lane-.065,'rgba(14,22,32,.18)');
+            band(lane+.065,lane+.14,'rgba(14,22,32,.18)');
+          }
+        }
         if(n===0){
           for(let j=0;j<16;j++)band(j/8-1,(j+1)/8-1,j%2?'#27282b':pale);
         }

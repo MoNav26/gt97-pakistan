@@ -3170,8 +3170,12 @@
     updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
     if (race.cameraShot) {
       const shot=race.cameraShot;
-      const back=shot.radius*Math.cos(shot.yaw);
-      const cx=targetPx+Math.sin(shot.yaw)*shot.radius;
+      // In portrait the horizontal field narrows enough to clip even a
+      // hatchback. Move the rig out, preserving the chosen focal length.
+      const fit=1+Math.max(0,.78-S.camera.aspect)*.92;
+      const reach=shot.radius*fit;
+      const back=reach*Math.cos(shot.yaw);
+      const cx=targetPx+Math.sin(shot.yaw)*reach;
       S.camera.position.set(Math.max(-7.3,Math.min(7.3,cx)),shot.lift+back*Math.tan(grade),-back);
       S.camera.lookAt(targetPx,(p.car.dims?.[2]||1.4)*.53,0);
       S.camera.fov=shot.fov+Math.max(0,1-S.camera.aspect)*26;
