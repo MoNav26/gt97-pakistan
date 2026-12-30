@@ -6756,6 +6756,102 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #mainMenu .nav-num{font-size:12px!important}
 }
 </style>
+
+<style>
+/* Compact showroom: the paint bay directly follows the real car preview. */
+#garage .preview-paint-bay{flex:0 0 auto;padding:6px 9px;display:grid;gap:2px;min-width:0}
+#garage .preview-paint-bay .color-bay{justify-content:center;gap:7px;padding:1px 0}
+#garage .preview-paint-bay .color-label{white-space:normal;min-width:0}
+#garage .preview-paint-bay .paint-custom{margin:0;padding:3px 6px;border-color:#596b8650}
+#garage .preview-paint-bay .paint-custom summary{padding:3px 0}
+#garage .preview-paint-bay .paint-controls{grid-template-columns:minmax(0,.75fr) minmax(0,1.2fr) minmax(0,.85fr);gap:4px 6px;margin:3px 0;align-items:end}
+#garage .preview-paint-bay .paint-controls label{min-width:0;gap:2px;white-space:nowrap}
+#garage .preview-paint-bay .paint-controls button{grid-column:auto;min-height:34px}
+#garage .preview-paint-bay .paint-controls input,
+#garage .preview-paint-bay .paint-controls select{min-height:34px;height:34px;min-width:0}
+#garage .preview-paint-bay .paint-availability{font-size:9px;margin:0}
+#garage .garage-story{flex:0 0 auto;background:#0b1625b0;border:1px solid #63758d44;border-radius:4px;padding:5px;color:#efd29c;font-size:10px}
+#garage .garage-story summary{cursor:pointer;font-weight:700;padding:2px}
+#garage .garage-story .detail-blurb,#garage .garage-story .fact{display:block!important;padding:3px 0;margin:0}
+#garage .garage-story:not([open]) .detail-blurb,#garage .garage-story:not([open]) .fact{display:none!important}
+#garage .garage-compact-tabs{display:none}
+#options .opt-keys-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#options .opt-group{min-width:0}
+#options .opt-group-audio .range-row input{min-width:0;width:100%}
+@media(max-width:900px){
+ #options .options-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #options .opt-group-audio,#options .opt-group-keys{grid-column:1/-1!important}
+ #options .opt-group:nth-child(3){grid-column:1/-1}
+ #options .opt-group-audio{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px 9px!important}
+ #options .opt-group-audio>.range-row{grid-column:auto!important}
+ #options .opt-group-audio .toggle-row{min-width:0}
+ #options .toggle-row{white-space:normal;letter-spacing:.035em;gap:4px}
+ #options .toggle-row span{min-width:0}
+ #options .toggle{width:43px;height:24px}
+ #options .toggle.on .toggle-knob,#options .toggle[aria-checked="true"] .toggle-knob{left:calc(100% - 23px)}
+ #options .opt-row{gap:4px}
+ #options .opt-row .opt-btn{min-width:0;flex:1 1 42%;letter-spacing:.035em}
+ #options .opt-row[aria-label="Camera"] .opt-btn{flex:1 1 26%}
+ #options .opt-keys-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #options .range-row input[type=range]{min-width:0}
+}
+@media(max-width:519px){
+ #mainMenu .nav-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(46px,1fr);gap:4px!important}
+ #mainMenu .nav-item{height:auto!important;min-height:46px!important;grid-template-columns:22px minmax(0,1fr);gap:5px;padding:5px 6px!important}
+ #mainMenu .nav-label{font-size:clamp(12px,3.6vw,18px)!important;white-space:normal;line-height:1.12;overflow:visible}
+ #mainMenu .nav-num{font-size:14px!important}
+ #mainMenu .nav-arrow,#mainMenu .nav-sub{display:none!important}
+ #garage .preview-stack{height:clamp(140px,26dvh,240px)!important;min-height:0!important}
+ #garage .garage-listpane{max-height:none!important}
+ #garage #garageList{max-height:clamp(130px,25dvh,222px)!important}
+ #garage .garage-detail .specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 7px}
+ #garage .garage-detail .spec{display:flex;flex-direction:column;gap:2px;min-width:0}
+ #garage .garage-detail .spec-v{text-align:left;overflow-wrap:anywhere}
+ #garage .garage-detail .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #garage .garage-detail .stat{gap:3px}
+ #garage .garage-detail .stat-label{flex-basis:37px;font-size:8px}
+ #garage .garage-detail .stat-val{flex-basis:33px;font-size:9px}
+}
+@media(max-height:640px) and (min-width:520px),(pointer:coarse) and (min-width:720px){
+ #mainMenu .nav-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+ #mainMenu .nav-item{height:clamp(44px,16.3dvh,74px)!important;min-height:44px!important}
+ #mainMenu .nav-label{font-size:clamp(12px,2.65vw,21px)!important;white-space:normal;line-height:1.05}
+ #garage .preview-stack{height:clamp(116px,36dvh,240px)!important;min-height:0!important}
+ #garage[data-garage-tab="tuning"] .garage-detail{grid-area:1/2!important}
+ #garage[data-garage-tab="cars"] .garage-detail{grid-area:2/1/3/3!important}
+}
+@media(max-width:519px),(max-height:640px) and (min-width:520px),(pointer:coarse) and (min-width:720px){
+ #garage .garage-compact-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex-shrink:0}
+ #garage .garage-compact-tabs button{font:800 11px var(--ui);letter-spacing:.035em;background:#142238;border:1px solid #7487a255;border-radius:4px;color:#e1ebf4;padding:7px;min-height:32px}
+ #garage .garage-compact-tabs button[aria-pressed="true"]{border-color:#ffc45e;color:#ffcb72;background:#293849}
+ #garage[data-garage-tab="cars"] .garage-detail{padding:0!important;min-height:0!important;height:0!important;border:0!important;background:none!important;gap:0!important}
+ #garage[data-garage-tab="cars"] .garage-detail>:not(.detail-actions){display:none!important}
+ #garage[data-garage-tab="tuning"] .garage-listpane{display:none!important}
+ #garage .preview-paint-bay{padding:4px 5px}
+ #garage .preview-paint-bay .paint-availability{font-size:8px;line-height:1.15}
+ #garage .preview-paint-bay .paint-controls input,#garage .preview-paint-bay .paint-controls select,#garage .preview-paint-bay .paint-controls button{height:30px;min-height:30px;font-size:10px}
+}
+</style>
+
+<style>
+/* Short settings pages instead of one long form. */
+#options .options-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:3px 0 4px}
+#options .options-tabs button{min-height:34px;font:800 11px var(--ui);letter-spacing:.04em;color:#d4dfec;background:#112035;border:1px solid #647b9b55;border-radius:3px;padding:6px 4px}
+#options .options-tabs button[aria-pressed=true]{color:#ffcc77;border-color:#ffbd63;background:#27394e}
+#options[data-options-tab="race"] [data-options-section]:not([data-options-section="race"]),
+#options[data-options-tab="audio"] [data-options-section]:not([data-options-section="audio"]),
+#options[data-options-tab="controls"] [data-options-section]:not([data-options-section="controls"]){display:none!important}
+#options .opt-group-audio,#options .opt-group-controls{grid-column:1/-1!important}
+#options .opt-group-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+#options .opt-group-controls h3,#options .opt-group-controls .opt-note,#options .opt-group-controls .opt-row,#options .opt-group-controls .range-row{grid-column:1/-1}
+#options[data-options-tab="race"] .opt-group:nth-child(3){grid-column:auto}
+@media(max-width:900px){
+ #options[data-options-tab="race"] .opt-group:nth-child(3){grid-column:auto}
+ #options .options-tabs button{font-size:9px}
+ #options .opt-group-controls .opt-row .opt-btn{flex:1 1 45%}
+ #options[data-options-tab="race"] .opt-group h3{font-size:12px!important}
+}
+</style>
 </head>
 <body>
 <style>
@@ -7202,7 +7298,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     <!-- ========================================================== -->
     <!-- GARAGE                                                     -->
     <!-- ========================================================== -->
-    <section id="garage" class="screen garage" aria-label="Garage showroom">
+    <section id="garage" class="screen garage" data-garage-tab="cars" aria-label="Garage showroom">
       <div class="screen-shell garage-shell">
         <header class="screen-bar">
           <div class="screen-bar-left">
@@ -7309,6 +7405,36 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span class="light-bank" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
               <span class="showroom-note">Rotate with ← → · paint bay below</span>
             </div>
+            <div class="preview-paint-bay panel" aria-label="Live car paint and wheel customization">
+            <div class="color-bay">
+              <span class="color-label">Paint</span>
+              <div id="garageColors" class="colors">
+                <button class="swatch on" type="button" style="background:#f2efe4" aria-label="Ivory"></button>
+                <button class="swatch" type="button" style="background:#c6d2dd" aria-label="Silver"></button>
+                <button class="swatch" type="button" style="background:#8d1c24" aria-label="Maroon"></button>
+                <button class="swatch" type="button" style="background:#1c3350" aria-label="Navy"></button>
+                <button class="swatch" type="button" style="background:#c8a24a" aria-label="Gold"></button>
+                <button class="swatch" type="button" style="background:#2d5a45" aria-label="Green"></button>
+              </div>
+            </div>
+
+            <details id="paintCustom" class="paint-custom" open>
+              <summary>Custom paint &amp; wheels</summary>
+              <div class="paint-controls">
+                <label for="bodyColorPicker">Body color <input id="bodyColorPicker" type="color" value="#b5bcc7"></label>
+                <label for="bodyFinishPicker">Body finish <select id="bodyFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="pearl">Pearlescent</option></select></label>
+                <button id="bodyPaintReset" type="button">Reset body</button>
+                <label for="rimColorPicker">Wheel color <input id="rimColorPicker" type="color" value="#b5bcc7"></label>
+                <label for="rimFinishPicker">Wheel finish <select id="rimFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="polished">Polished metal</option></select></label>
+                <button id="rimPaintReset" type="button">Reset wheels</button>
+              </div>
+              <p id="paintAvailability" class="paint-availability"></p>
+            </details>
+            </div>
+            <nav class="garage-compact-tabs" aria-label="Compact garage views">
+              <button id="garageTabCars" type="button" aria-pressed="true">CARS</button>
+              <button id="garageTabTuning" type="button" aria-pressed="false">TUNING &amp; SPECS</button>
+            </nav>
           </section>
 
           <aside class="garage-detail panel" aria-label="Car details">
@@ -7323,7 +7449,6 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <p id="garageTagline" class="name-tagline">The people’s champion.</p>
             </div>
 
-            <p id="garageBlurb" class="detail-blurb">Small, honest and everywhere. The Mehran is the car that taught Pakistan to drive, and on a crowded Clifton seafront it slips through traffic like a rumour.</p>
 
             <div id="garageSpecs" class="specs">
               <div class="spec"><span class="spec-k">Engine</span><span class="spec-v">796 cc I3</span></div>
@@ -7338,30 +7463,6 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <div class="stat"><span class="stat-label">Accel</span><span class="stat-bar"><span class="stat-fill" style="width:44%"></span></span><span class="stat-val">16.0s</span></div>
             </div>
 
-            <div class="color-bay">
-              <span class="color-label">Paint</span>
-              <div id="garageColors" class="colors">
-                <button class="swatch on" type="button" style="background:#f2efe4" aria-label="Ivory"></button>
-                <button class="swatch" type="button" style="background:#c6d2dd" aria-label="Silver"></button>
-                <button class="swatch" type="button" style="background:#8d1c24" aria-label="Maroon"></button>
-                <button class="swatch" type="button" style="background:#1c3350" aria-label="Navy"></button>
-                <button class="swatch" type="button" style="background:#c8a24a" aria-label="Gold"></button>
-                <button class="swatch" type="button" style="background:#2d5a45" aria-label="Green"></button>
-              </div>
-            </div>
-
-            <details id="paintCustom" class="paint-custom">
-              <summary>Custom paint &amp; wheels</summary>
-              <div class="paint-controls">
-                <label for="bodyColorPicker">Body color <input id="bodyColorPicker" type="color" value="#b5bcc7"></label>
-                <label for="bodyFinishPicker">Body finish <select id="bodyFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="pearl">Pearlescent</option></select></label>
-                <button id="bodyPaintReset" type="button">Reset body</button>
-                <label for="rimColorPicker">Wheel color <input id="rimColorPicker" type="color" value="#b5bcc7"></label>
-                <label for="rimFinishPicker">Wheel finish <select id="rimFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="polished">Polished metal</option></select></label>
-                <button id="rimPaintReset" type="button">Reset wheels</button>
-              </div>
-              <p id="paintAvailability" class="paint-availability"></p>
-            </details>
             <div id="garageCashBar" class="garage-cash-bar">
               <span class="eyebrow">Career Bank</span>
               <strong id="garageCash">PKR 3,50,000</strong>
@@ -7374,7 +7475,10 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span id="garagePrice">PKR 2,75,000</span>
             </div>
 
+            <details class="garage-story"><summary>Vehicle story &amp; facts</summary>
+            <p id="garageBlurb" class="detail-blurb">Small, honest and everywhere. The Mehran is the car that taught Pakistan to drive, and on a crowded Clifton seafront it slips through traffic like a rumour.</p>
             <p id="garageFact" class="fact">The Mehran’s shape barely changed for twenty years — which means every spare part in the bazaar already knows your car.</p>
+            </details>
 
             <div class="detail-actions">
               <button id="garageBack" class="btn btn-ghost" type="button">Back</button>
@@ -7511,7 +7615,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     <!-- ========================================================== -->
     <!-- OPTIONS                                                    -->
     <!-- ========================================================== -->
-    <section id="options" class="screen options" aria-label="Options">
+    <section id="options" class="screen options" data-options-tab="race" aria-label="Options">
       <div class="screen-shell options-shell">
         <div class="options-panel panel">
           <header class="options-head">
@@ -7521,8 +7625,13 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             </div>
           </header>
 
+          <nav class="options-tabs" aria-label="Settings categories">
+            <button type="button" data-options-view="race" aria-pressed="true">RACE &amp; DISPLAY</button>
+            <button type="button" data-options-view="audio" aria-pressed="false">AUDIO</button>
+            <button type="button" data-options-view="controls" aria-pressed="false">CONTROLS</button>
+          </nav>
           <div class="options-grid">
-            <section class="opt-group">
+            <section class="opt-group" data-options-section="race">
               <h3>Difficulty</h3>
               <p class="opt-note">How hard the city bites back.</p>
               <div class="opt-row" role="group" aria-label="Difficulty">
@@ -7532,7 +7641,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </section>
 
-            <section class="opt-group">
+            <section class="opt-group" data-options-section="race">
               <h3>Laps</h3>
               <p class="opt-note">Short nights or long ones.</p>
               <div class="opt-row" role="group" aria-label="Laps">
@@ -7543,7 +7652,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </section>
 
-            <section class="opt-group">
+            <section class="opt-group" data-options-section="race">
               <h3>Camera</h3>
               <p class="opt-note">Where you sit in the car.</p>
               <div class="opt-row" role="group" aria-label="Camera">
@@ -7551,11 +7660,6 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <button type="button" class="opt-btn" data-opt="camera" data-value="close" value="close">Close</button>
                 <button type="button" class="opt-btn" data-opt="camera" data-value="hood" value="hood">Hood</button>
               </div>
-            </section>
-
-            <section class="opt-group opt-group-audio">
-              <h3>Audio</h3>
-              <p class="opt-note">Synthesised, period-correct, loud.</p>
               <div class="toggle-row">
                 <span>Traffic</span>
                 <button id="optTraffic" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="traffic">
@@ -7566,6 +7670,11 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <span>Live rear mirror</span>
                 <button id="optMirror" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="mirror"><span class="toggle-knob"></span></button>
               </div>
+            </section>
+
+            <section class="opt-group opt-group-audio" data-options-section="audio">
+              <h3>Audio</h3>
+              <p class="opt-note">Synthesised, period-correct, loud.</p>
               <div class="toggle-row">
                 <span>Music</span>
                 <button id="optMusic" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="music">
@@ -7600,7 +7709,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </section>
 
-            <section class="opt-group">
+            <section class="opt-group" data-options-section="race">
               <h3>Graphics &amp; Quality</h3>
               <p class="opt-note">Auto adapts up to 1080p. High adds wet reflections and up to 1440p on desktop.</p>
               <div class="opt-row" role="group" aria-label="Quality tier">
@@ -7627,7 +7736,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </section>
 
-            <section class="opt-group">
+            <section class="opt-group opt-group-controls" data-options-section="controls">
               <h3>Controls</h3>
               <p class="opt-note">Touch, keyboard, or gamepad.</p>
               <div class="opt-row" role="group" aria-label="Touch steering scheme">
@@ -7653,7 +7762,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </section>
 
-            <section class="opt-group opt-group-keys">
+            <section class="opt-group opt-group-keys" data-options-section="controls">
               <div class="opt-keys-head">
                 <div>
                   <h3 style="margin:0;display:inline">Keybindings</h3>
@@ -17983,7 +18092,15 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- flow ---------------- */
+  function setGarageTab(tab) {
+    const section=$('garage');
+    if(!section?.dataset)return;
+    section.dataset.garageTab=tab;
+    $('garageTabCars')?.setAttribute('aria-pressed',String(tab==='cars'));
+    $('garageTabTuning')?.setAttribute('aria-pressed',String(tab==='tuning'));
+  }
   function goGarage(mode, ret) {
+    setGarageTab('cars');
     gameMode = mode; garageReturn = ret || 'menu';
     showScreen('garage');
     renderGarageList();
@@ -18262,12 +18379,15 @@ window.NFS_CAR_PHOTOS = {};
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
         document.querySelector('#stageList .on')?.scrollIntoView({block:'nearest'});
     } else if (currentScreen === 'mainMenu') {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const items = [...document.querySelectorAll('#mainMenu .nav-item')];
-        const idx = items.indexOf(document.activeElement);
-        const next = clamp((idx < 0 ? 0 : idx) + (e.key === 'ArrowDown' ? 1 : -1), 0, items.length - 1);
-        items[next].focus();
+      if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)) {
+        const items=[...document.querySelectorAll('#mainMenu .nav-item')];
+        const list=document.querySelector('#mainMenu .nav-list');
+        const cols=getComputedStyle(list).display==='grid'?getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length:1;
+        if(cols===1&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))return;
+        e.preventDefault();const idx=items.indexOf(document.activeElement);
+        const delta=e.key==='ArrowDown'?cols:e.key==='ArrowUp'?-cols:e.key==='ArrowRight'?1:-1;
+        const next=clamp(idx<0?0:idx+delta,0,items.length-1);
+        items[next]?.focus();
       }
     }
   });
@@ -18363,6 +18483,11 @@ window.NFS_CAR_PHOTOS = {};
     if ($('btnKnockout')) $('btnKnockout').addEventListener('click', () => { sfx('click'); goGarage('knockout', 'menu'); });
     $('btnMulti')?.addEventListener('click', () => { sfx('click'); showScreen('multiplayerScreen'); syncMpUI(); });
     $('btnGarage').addEventListener('click', () => { sfx('click'); goGarage('browse', 'menu'); });
+    for(const b of document.querySelectorAll('[data-options-view]'))b.addEventListener('click',()=>{
+      $('options').dataset.optionsTab=b.dataset.optionsView;
+      document.querySelectorAll('[data-options-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      $('options').scrollTop=0;document.querySelector('.options-panel').scrollTop=0;
+    });
     $('btnOptions').addEventListener('click', () => { sfx('click'); optionsReturn = 'menu'; showScreen('options'); });
     $('btnRecords')?.addEventListener('click', () => { sfx('click'); showScreen('recordsScreen'); });
     $('recordsBack')?.addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
@@ -18379,6 +18504,8 @@ window.NFS_CAR_PHOTOS = {};
     $('btnCredits').addEventListener('click', () => { sfx('click'); showScreen('credits'); });
     $('creditsBack').addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
 
+    $('garageTabCars')?.addEventListener('click',()=>setGarageTab('cars'));
+    $('garageTabTuning')?.addEventListener('click',()=>setGarageTab('tuning'));
     $('garageBack').addEventListener('click', () => {
       sfx('click');
       if (garageReturn === 'multiplayer') { showScreen('multiplayerScreen'); syncMpUI(); }

@@ -26,7 +26,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#splashStart').click()
    page.locator('#btnGarage').click()
    page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
-   page.locator('#paintCustom summary').click()
+   if not page.locator('#paintCustom').evaluate('e=>e.open'):page.locator('#paintCustom summary').click()
    page.locator('#bodyColorPicker').evaluate("(e)=>{e.value='#1255cc';e.dispatchEvent(new Event('change',{bubbles:true}))}")
    page.locator('#bodyFinishPicker').select_option('matte')
    page.locator('#rimColorPicker').evaluate("(e)=>{e.value='#ffbb00';e.dispatchEvent(new Event('change',{bubbles:true}))}")

@@ -97,6 +97,7 @@ def controls(p,session):
     tap(p,'#hudPause')
     assert p.evaluate("NFS_GAME.screen")=='pause'
     tap(p,'#pauseOptions')
+    tap(p,'[data-options-view="controls"]')
     tap(p,'[data-opt="scheme"][data-value="buttons"]')
     tap(p,'#optionsBack')
     tap(p,'#pauseResume')
@@ -107,6 +108,7 @@ def controls(p,session):
         release()
     tap(p,'#hudPause')
     tap(p,'#pauseOptions')
+    tap(p,'[data-options-view="controls"]')
     tap(p,'[data-opt="scheme"][data-value="wheel"]')
     tap(p,'#optionsBack')
     tap(p,'#pauseResume')
