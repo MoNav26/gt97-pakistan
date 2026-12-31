@@ -210,7 +210,7 @@
   }
   // Deep chajjas and verandas have a visible soffit from the road. Keep
   // them in the roof batch, with a draw range that can skip them on low.
-  function sunbreaks(batch,v,w,winding,y,h,floors,wall,trim,rail,seed,id) {
+  function sunbreaks(batch,v,w,winding,y,h,floors,wall,trim,rail,seed,id,residential=false) {
     const {detailP,detailC}=batch;
     const width=v.distanceTo(w), ux=(w.x-v.x)/width, uz=(w.y-v.y)/width;
     const nx=winding*uz,nz=-winding*ux;
@@ -231,6 +231,63 @@
       quad(di,d,c,ci,col,.74);
     }
     const bayCount=Math.max(1,Math.round(width/3.2)), storey=h/floors;
+    // Twin Streets RC1-inspired low-rise treatments. Use the existing
+    // close-detail batch and textured materials; no additional draw calls,
+    // no new shaders, no altered road or terrain. Broad modern buildings
+    // keep the original corporate frontage. Form varies deterministically.
+    if(residential && width>=4.5 && floors<=4) {
+      const form=seed%6, closeWidth=Math.min(width-.46,width*.86);
+      const l=(width-closeWidth)/2, r=width-l, mid=(l+r)/2;
+      const brick=new wall.constructor(0xa96548), warm=new wall.constructor(0xd9c7a8);
+      const border=form===1?brick:form===3?warm:trim;
+      // Flat parapets with restrained coping, and a shallow chajja.
+      slab(.04,width-.04,-.08,.34,.24,wall);
+      slab(.02,width-.02,.31,.43,.34,trim);
+      const porch=form===2||form===4, depth=porch?1.12:.77;
+      slab(l,r,-h+storey-.13,-h+storey+.10,depth,border);
+      const pierCount=form===4?3:2;
+      for(let j=0;j<pierCount;j++) {
+        const u=l+j*closeWidth/(pierCount-1);
+        slab(Math.max(.03,u-.10),Math.min(width-.03,u+.10),-h+.10,-h+storey-.13,depth-.10,border);
+      }
+      // Balcony balustrade and a recessed dark reveal. Nothing extends
+      // farther than the prevalidated 1.2m visual safety margin.
+      if(floors>1) {
+        const floor=-h+storey, top=floor+.96;
+        const a=l+(form===5?closeWidth*.42:.10), b=r-.10;
+        if(b>a+.8) {
+          if(form===1)quad(point(a,floor+.12,depth),point(b,floor+.12,depth),
+            point(b,top,depth),point(a,top,depth),brick,.78);
+          if(form!==1) {
+            // Opaque low rail base, thin posts on the open upper band.
+            quad(point(a,floor+.12,depth+.018),point(b,floor+.12,depth+.018),
+              point(b,floor+.42,depth+.018),point(a,floor+.42,depth+.018),wall,.92);
+            for(let u=a;u<b;u+=Math.max(.5,(b-a)/9))
+              quad(point(u,top,depth+.025),point(Math.min(u+.045,b),top,depth+.025),
+                point(Math.min(u+.045,b),floor+.42,depth+.025),point(u,floor+.42,depth+.025),rail,1);
+          }
+          slab(a,b,top-.065,top+.025,depth+.04,trim);
+        }
+      }
+      if(form===1||form===4) {
+        // Coarse perforated jaali suggestion, expressed in silhouette rather
+        // than hundreds of holes. Keep full-resolution baked glazing behind.
+        const x=l+.16, w=Math.min(closeWidth*.35,2.1);
+        for(let j=0;j<5;j++) {
+          const u=x+j*w/5;
+          slab(u,u+.11,-h+storey*.55,-h+storey*1.58,.20,brick);
+        }
+        for(let j=0;j<4;j++) {
+          const dy=-h+storey*(.55+j*.34);
+          slab(x,x+w,dy,dy+.10,.21,brick);
+        }
+      } else if(porch) {
+        // Small fascia and shade, not an exaggerated glass office.
+        const a=mid-closeWidth*.24,b=mid+closeWidth*.24;
+        slab(a,b,-h+storey-.32,-h+storey-.13,depth+.08,warm);
+      }
+      return;
+    }
     const terrace=id==='karachi' && seed%3!==0;
     const depth=terrace ? 1.18 : id==='islamabad' ? .39 : .72;
     const inset=bayCount>=4 ? width/bayCount*(seed%2) : .16;
@@ -501,7 +558,15 @@
     // Append only, preserving positional references into the Blosm roof export.
     const extra=root.GTInfill?.[id];
     const matched=extra && extra.N===route.N && extra.start===route.start;
-    const rows=route.buildings.concat(matched?extra.buildings:[]);
+    const originalRows=route.buildings.concat(matched?extra.buildings:[]);
+    // Only add verified nonoverlapping, georeferenced low houses in the
+    // authentic route. The pilot is opt-in; ?rc1-pilot=1 enables it.
+    const rc=root.GTRC1Islamabad;
+    const pilot=id==='islamabad' && route.layout==='authentic' && rc?.N===route.N &&
+      rc.start===route.start && Math.abs(rc.origin[0]-route.originE)<.01 &&
+      Math.abs(rc.origin[1]-route.originN)<.01 &&
+      (root.location && new URLSearchParams(root.location.search).has('rc1-pilot'));
+    const rows=pilot?originalRows.concat(rc.buildings):originalRows;
     const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
       : {woods:new Map(),bases:new Map()};
     const leaves=woods.size?groveMaterial(T,id):null;
@@ -572,9 +637,10 @@
           vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,.38);
           vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,.38); vertex(v,base,edgePhase,v0,.38);
           if(i===edge && Math.abs(ring[2*i]+ring[(2*i+2)%ring.length])<158 && floors>1)
-            sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id);
+            sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id,
+              !!pilot && index>=originalRows.length && h<=12);
         }
-        const roof=roofs?.[index];
+        const roof=index<originalRows.length?roofs?.[index]:null;
         if (roof?.[1]?.length) {
           // The Blosm/PyMeshLab export is in local road metres. Put it at the
           // same eave height as its wall extrusion and preserve face finishes.
@@ -637,7 +703,7 @@
         meshes.push({n:chunk*40+20,mesh:tiles,roofCount:roofP.length/3});
       }
     }
-    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface,artVersion};
+    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface,artVersion,rc1Added:pilot?rc.buildings.length:0};
   }
   function update(scene,track,path,base,behind,low) {
     const surface=root.GTTerrain?.surface?.(scene);
