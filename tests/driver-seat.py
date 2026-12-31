@@ -1,4 +1,4 @@
-"""Direct driver-seat regression. 32 actual loaded models, real eye anchor,
+"""Direct driver-seat regression. 24 actual loaded models, real eye anchor,
 central roadway pixels compared against the same unobstructed scene, and
 reversible local visibility/material changes. No replacement cockpit."""
 import functools,http.server,threading,json
