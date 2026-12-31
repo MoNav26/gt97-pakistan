@@ -3098,7 +3098,7 @@
       camera.position.copy(eye);camera.position.x+=sx*.19;camera.position.y+=sy*.18;
       camera.lookAt(eye.x+(rig.pan*.68+forward.x*.25)*focus,eye.y+(rig.pitch*.72+forward.y*.28+nod-(seat.gaze??.124))*focus,eye.z+focus);
       camera.rotateZ(rig.roll*.38);
-      const vfov=74+Math.max(0,1-camera.aspect)*21;
+      const vfov=Math.max(63,Math.min(85,2*Math.atan(Math.tan(102*Math.PI/360)/Math.max(.42,camera.aspect))*180/Math.PI));
       const target=Math.min(85,vfov+travel*3+rig.boost*1.8+fx.flow*.6);
       const next=reset?target:camera.fov+(target-camera.fov)*slow;
       if(camera.near!==.028||Math.abs(next-camera.fov)>.012){camera.near=.028;camera.fov=next;camera.updateProjectionMatrix();}
@@ -3649,12 +3649,12 @@
     S.playerGroup.rotation.y = -(p.bodyYaw || 0) * 0.45 + pWreckSpin;
     const grade = BUF.pitches[LOOK_BEHIND] * (1-basePct) + BUF.pitches[LOOK_BEHIND+1] * basePct;
     poseSuspension(S.playerGroup,p,grade);
+    const seatView=camMode==='hood'&&!race.cameraShot;
+    window.GTDriverCockpit?.setActive(S.playerGroup,seatView,p);
     window.GTDrivers?.update(S.playerGroup.userData.driver,p,stepDt,race.time,PERF.tier);
     const bm = S.playerGroup.userData.brakeMats;
     if (bm) for (const lens of bm) lens.emissiveIntensity = braking ? 3.4 : 0.48;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
-    const seatView=camMode==='hood'&&!race.cameraShot;
-    window.GTDriverCockpit?.setActive(S.playerGroup,seatView,p);
     if(seatView)window.GTDriverCockpit?.updateGauges(S.playerGroup,p,race.time);
     S.playerGroup.visible = seatView || !pBlink;
 

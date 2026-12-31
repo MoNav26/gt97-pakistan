@@ -443,8 +443,8 @@ function update(actor,v,dt,time,tier='high',force=false){
  const easy=hard<.27 && !v.braking && !v.nitroActive && (v.speed||0)>15;
  const informal=easy&&actor.profile.drivingStyle!=='sport'?(.58+.42*(.5+.5*Math.sin(time*.23+(actor.opponent?2.8:0)))):0;
  actor.relax=(actor.relax||0)+(informal-(actor.relax||0))*(1-Math.exp(-dt*(easy?2.4:8)));
- const leftRelax=Math.max(actor.relax,shiftWeight);
- root.GTAnatomy?.poseHands(actor,.90-leftRelax*.68,.9);
+ const cockpit=!!actor.cockpitGrip,leftRelax=cockpit?0:Math.max(actor.relax,shiftWeight);
+ root.GTAnatomy?.poseHands(actor,cockpit?.9:.90-leftRelax*.68,.9);
  actor.wheel.rotation.z=-actor.steer*1.18;
  reset(actor);
  const accel=clamp(Number(v.squat)||0,-.15,.15);
@@ -453,25 +453,52 @@ function update(actor,v,dt,time,tier='high',force=false){
  rotateInActor(actor,b.Head,.10+(v.braking?-.08:0),actor.steer*.21+(reduced?0:Math.sin(time*.6)*.025),-actor.gforce*.65);
  parent.updateMatrixWorld(true);
  const world=(x,y,z)=>parent.localToWorld(new T.Vector3(x,y,z));
+ let cockpitOK=true;
  for(const s of ['L','R']){
-  const side=s==='L'?1:-1,angle=(s==='L'?Math.PI*.20:Math.PI*.89+actor.relax*.24);
-  // .08 m forward reach from the wrist to the rim; inverse kinematics
-  // naturally follows the wheel rotation without sliding shoulders.
+  const side=s==='L'?1:-1,angle=cockpit?(s==='L'?Math.PI*.08:Math.PI*.92):(s==='L'?Math.PI*.20:Math.PI*.89+actor.relax*.24);
+  const hand=b['Hand'+s],finger=b['Middle2'+s]||b['Middle1'+s],real=actor.anatomy?.hands?.[s];
   const grip=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*f.radius,Math.sin(angle)*f.radius,-.052*f.scale));
-  if(s==='L'&&leftRelax>.001)grip.lerp(parent.localToWorld(actor.gearShift.clone()),leftRelax);
   const pole=world(f.x+side*.26*f.scale,f.y+.23*f.scale,f.z+.035*f.scale);
-  solve2(b['UpperArm'+s],b['LowerArm'+s],b['Hand'+s],grip,pole);
-  const hand=b['Hand'+s],finger=b['Middle2'+s]||b['Middle1'+s];
-  if(hand&&finger){
-   const tip=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*f.radius,Math.sin(angle)*f.radius,.015));
-   if(s==='L'&&leftRelax>.001)tip.lerp(parent.localToWorld(actor.gearShift.clone().add(new T.Vector3(.008,-.065,0))),leftRelax);
-   aim(hand,finger,tip);
+  if(cockpit&&hand&&finger&&real){
+   // Physically contact the near surface of the rotating rim with the
+   // palm, not the wrist or fingertips. Both wrists approach from OUTSIDE
+   // the rim, and fingers curl around it from the front. Use the actual
+   // anatomical hand scale, never resize the steering/cabin to force grip.
+   const wq=actor.wheel.getWorldQuaternion(new T.Quaternion());
+   const radial=new T.Vector3(Math.cos(angle),Math.sin(angle),0).applyQuaternion(wq).normalize();
+   const forward=new T.Vector3(0,0,1).applyQuaternion(wq).normalize();
+   const along=radial.clone().multiplyScalar(-.67).addScaledVector(forward,.74).normalize();
+   const palm=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*(f.radius+.009*f.scale),Math.sin(angle)*(f.radius+.009*f.scale),-.029*f.scale));
+   const palmLocal=actor.profile.body==='feminine'?.070:.082,handScale=Math.abs(real.getWorldScale(new T.Vector3()).x);
+   const wrist=palm.clone().addScaledVector(along,-palmLocal*handScale);
+   solve2(b['UpperArm'+s],b['LowerArm'+s],hand,wrist,pole);
+   aim(hand,finger,palm.clone().addScaledVector(along,.075*handScale));
+   const sign=real.scale.x<0?-1:1,xAxis=along.clone().multiplyScalar(sign);
+   const curl=forward.clone().multiplyScalar(-.75).addScaledVector(radial,.45);
+   curl.addScaledVector(xAxis,-curl.dot(xAxis)).normalize();
+   const yAxis=curl.negate(),zAxis=xAxis.clone().cross(yAxis).normalize();yAxis.copy(zAxis).cross(xAxis).normalize();
+   const desired=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(xAxis,yAxis,zAxis));
+   real.quaternion.copy(real.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(desired));real.updateWorldMatrix(true,false);
+   const actualPalm=real.localToWorld(new T.Vector3(palmLocal,0,0));
+   const error=actualPalm.distanceTo(palm);actor.cockpitContact=actor.cockpitContact||{};actor.cockpitContact[s]=error;
+   if(!Number.isFinite(error)||error>.038*f.scale)cockpitOK=false;
+  }else{
+   if(cockpit)cockpitOK=false;
+   // Original relaxed exterior grip/gear movement, independent of camera.
+   if(s==='L'&&leftRelax>.001)grip.lerp(parent.localToWorld(actor.gearShift.clone()),leftRelax);
+   solve2(b['UpperArm'+s],b['LowerArm'+s],hand,grip,pole);
+   if(hand&&finger){
+    const tip=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*f.radius,Math.sin(angle)*f.radius,.015));
+    if(s==='L'&&leftRelax>.001)tip.lerp(parent.localToWorld(actor.gearShift.clone().add(new T.Vector3(.008,-.065,0))),leftRelax);
+    aim(hand,finger,tip);
+   }
   }
   const foot=world(f.x+side*.095*f.scale,Math.max(f.footFloor,f.y-.36*f.scale),f.z+f.footReach*f.scale-(s==='R'&&v.braking?.035:0));
   const ankle=b['Foot'+s];solve2(b['UpperLeg'+s],b['LowerLeg'+s],ankle,foot,world(f.x+side*.12*f.scale,f.y+.06*f.scale,f.z+.48*f.scale));
   // Feet retain their cabin-forward orientation instead of inheriting knee pitch.
   ankle.quaternion.copy(ankle.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(actor.group.getWorldQuaternion(new T.Quaternion())).multiply(actor.footRest[s]));ankle.updateMatrixWorld(true);
  }
+ if(cockpit){actor.cockpitContactOK=cockpitOK;actor.cockpitGripOK=cockpitOK&&actor.cockpitHandsQuality===true;actor.group.visible=actor.cockpitGripOK;}
 }
 function seeded(seed){
  let x=2166136261;for(const c of String(seed??'rival'))x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;

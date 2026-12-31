@@ -11,7 +11,7 @@ function setup(carRoot){
  const scale=f.scale||1;
  // Real right-hand seat reference, forward of the head, just above wheel.
  // Leave clearance below roof and between eye and steering rim.
- const eye=new T.Vector3(f.x,Math.min(f.roof-.115,f.wheelY+.310*scale),f.z+.005*scale);
+ const eye=new T.Vector3(f.x,Math.min(f.roof-.115,f.wheelY+.338*scale),f.z-.065*scale);
  const state={parent,eye,fit:f,active:false,heads:new Map(),glass:new Map(),panes:new Map(),cuts:[],extra:null};
  d.driverSeatView=state;return state;
 }
@@ -24,12 +24,22 @@ function setActive(carRoot,active,p){
   // Taller source dashboard/hood in these exports needs a few centimeters
   // more eye clearance and a flatter gaze; their road stays centered.
   const tall=['e46','accord03','sunny','merc70'].includes(state.id),f=state.fit;
-  state.eye.y=Math.min(f.roof-.115,f.wheelY+(tall?.345:.310)*(f.scale||1));
-  state.gaze=tall?.052:.124;
+  state.eye.y=Math.min(f.roof-.115,f.wheelY+(tall?.345:.338)*(f.scale||1));
+  state.gaze=tall?.052:.098;
  }
  if(active){
   const hide=o=>{if(o&&!state.heads.has(o)){state.heads.set(o,o.visible);o.visible=false;}};
   if(a){
+   // The cockpit eye has a dedicated two-handed wheel grip. Keep the
+   // original per-profile informal animation and hand pose for exterior views.
+   state.avatarVisible=a.group.visible;state.handRest=new Map();
+   for(const hand of Object.values(a.anatomy?.hands||{}))state.handRest.set(hand,hand.quaternion.clone());
+   a.cockpitGrip=true;
+   // The current clothing/hand rig is calibrated for exterior views, not
+   // close-up first person: even aligned palms leave visibly faceted, bulky
+   // sleeves and open/crossing fingers during a turn. The approved cockpit
+   // fallback hides only the local avatar, not its separate animated wheel.
+   a.cockpitHandsQuality=false;a.cockpitGripOK=false;a.group.visible=false;
    for(const o of a.headParts||[])if(o.parent)hide(o);
    if(a.anatomy?.root)hide(a.anatomy.root);
    // Head-bound accessories (cap, eyewear, hair, etc.) are invisible to the
@@ -76,6 +86,10 @@ function setActive(carRoot,active,p){
   if(!state.extra&&p?.car)state.extra=fillInterior(carRoot,state,p.car);
   if(state.extra)state.extra.group.visible=true;
  }else{
+  if(a){a.cockpitGrip=false;a.cockpitGripOK=true;a.cockpitContactOK=true;a.group.visible=state.avatarVisible??true;
+   for(const [hand,q] of state.handRest||[])hand.quaternion.copy(q);
+   state.handRest?.clear();
+  }
   for(const [o,visible] of state.heads)o.visible=visible;
   for(const [o,visible] of state.panes)o.visible=visible;
   for(const [m,opacity] of state.glass)m.opacity=opacity;
