@@ -816,7 +816,7 @@
     const shMats = getSharedMats();
     const g = new THREE.Group();
     const isBus = kind === 'bus';
-    const coachBenchmark=isBus&&!!window.GTBenchmark?.enabled;
+    const coachBenchmark=isBus&&!!window.GTBenchmark?.rollout;
     const isTruck = kind === 'truck';
     const isRick = kind === 'rickshaw';
     const W = isBus ? 2.55 : isTruck ? 2.48 : isRick ? 1.28 : 1.72;
@@ -846,7 +846,7 @@
       head: new THREE.MeshStandardMaterial({ color: 0xfff4d4, emissive: 0xffe2a0, emissiveIntensity: 0.85, roughness: 0.15 }),
       amber: new THREE.MeshStandardMaterial({ color: 0xffa62e, emissive: 0xff8210, emissiveIntensity: 0.5, roughness: 0.22 }),
       brake: new THREE.MeshStandardMaterial({ color: 0xc92222, emissive: 0xff2820, emissiveIntensity: 0.72, roughness: 0.2 }),
-      plate: getPlateMaterial(window.GTBenchmark?.enabled ? 'GT97' : isBus ? 'LHR-B' : isTruck ? 'PK-T' : 'KHI-R')
+      plate: getPlateMaterial('GT97')
     };
 
     // Soft radial-gradient contact shadow

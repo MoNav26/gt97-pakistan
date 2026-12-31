@@ -1338,7 +1338,7 @@
     face('pco','P.C.O.','فون   •   LOCAL  /  N.W.D.  /  I.S.D.','#986020');
     face('papers','AKHBAR','اخبارات    •    NEWS  &  DIGESTS','#176458');
     const seenCities = Object.create(null);
-    return { pools, put, frame, face, seenCities, localBoards, setView, setSurfaces, installBenchmark:()=>window.GTBenchmark?.install(T,batch,pools) };
+    return { pools, put, frame, face, seenCities, localBoards, setView, setSurfaces, installBenchmark:id=>window.GTBenchmark?.install(T,batch,pools,scene,id) };
   }
 
   // Reusable local-to-world placement state (zero per-frame allocations)
@@ -2710,7 +2710,7 @@
   function update(T, scene, race, path, behind, base, tier, night, project, smashed, frustum, eye) {
     if (!scenes.has(scene)) scenes.set(scene, build(T, scene));
     const { pools, put, frame, face, seenCities, localBoards, installBenchmark } = scenes.get(scene);
-    installBenchmark();
+    installBenchmark(race.stage.id);
     scenes.get(scene).setView(frustum,tier!=='low');
     for (const m of Object.values(pools)) m.count = 0;
 
@@ -2796,9 +2796,9 @@
       const i = k + behind;
       const n = (base + k + N) % N;
       const f = n / N;
-      const bench=window.GTBenchmark?.contains(id,n)&&!!pools.benchTree0;
+      const bench=window.GTBenchmark?.active(id,n)&&!!pools.benchTurf;
       const benchFrame={x:xs[i],z:zs[i],yaw:yaws[i]};
-      const bt=(x,y,z,h,seed,w=1)=>window.GTBenchmark.tree(put,eye,benchFrame,x,y,z,h,seed,w);
+      const bt=(x,y,z,h,seed,w=1,kind='broad')=>window.GTBenchmark.tree(put,eye,benchFrame,x,y,z,h,seed,w,kind);
       frame(xs[i], zs[i], yaws[i]);
       const cx = 0, y = ys[i], z = 0;
       const bend = segments[n].curve;
@@ -2901,8 +2901,8 @@
         if (!junction && clearance >= 12.6) {
           const planted=rural && !dry;
           strip(planted?'verge':rural?'earth':'paving',side*10.27,-.19,4.6,.66,
-            planted?(bench?0x97a386:hill?0xe9efcd:0xdae8c5):rural?0xe9dfce:0xc4b6a7);
-          if(bench){
+            planted?(bench?(hill?0xa3b39d:0x97a386):hill?0xe9efcd:0xdae8c5):rural?0xe9dfce:0xc4b6a7);
+          if(bench&&rural&&!water){
             // Muted aged concrete curb, patches of compacted earth at the
             // foot of the planted strip; no new collision geometry.
             strip('earth',side*8.52,-.015,.84,.09,0xbcb1a0);
@@ -2920,7 +2920,7 @@
         } else if (edge > 12) {
           const start = water ? 12 : 11;
           strip(water ? (river ? basin : 'box') : rural ? 'verge' : 'earth', side*(edge+start)*.5,water&&river?-.21:-1.08,edge-start,2,
-            water ? 0x14384e : rural ? (bench?(seed%4?0x8d9e83:0x9eaa8d):dry?0xffcfac:0xcbe0b6) : 0xcebfaf);
+            water ? 0x14384e : rural ? (bench&&!dry?(seed%4?0x8d9e83:0x9eaa8d):dry?0xffcfac:0xcbe0b6) : 0xcebfaf);
         }
         if (junction && (segments[n].junction & (side>0?1:2)) && !reserved && !water)
           branchEnd(put,id,side,y,seed,grade,rural,low,far,edge);
@@ -2998,7 +2998,7 @@
         const avenue=coast && !water && zone!=='clifton' && zone!=='dodarya';
         const spacing = avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
         const treeSlot = !gallery && !reserved && n % 14 !== 0 && n % 48 !== 18 &&
-          (bench ? (offset%11===2&&seed%7!==1 || offset%17===5&&seed%5<=1) : offset%spacing===2);
+          (bench&&rural ? (offset%11===2&&seed%7!==1 || offset%17===5&&seed%5<=1) : offset%spacing===2);
         const gust=(race.fx?.gust||0)*.35+wet*.43;
         const sway = (.021+gust*.025)*Math.sin(time*1.63+n*.19)+.014*Math.sin(time*2.62+seed*.37);
         if (treeSlot) {
@@ -3017,10 +3017,11 @@
             put('tuft',x+.115*j,y+.176-pos*Math.tan(grade),z+pos,scale,.54+.24*Math.sin(seed+j),scale,
               dry?0xbc995d:hill?0x819150:0x92ae51,seed*3+j,sway);
           }
-          if(bench){
-            const dx=1.35*((seed%13)/12-.5),along=(seed%11-5)*.14;
-            bt(x+side*dx,y+.13,along,h*(.94+.12*Math.sin(seed)),seed,.88+(seed%13)*.027);
-          } else if (coast && !spreading) {
+          const kind=coast&&!spreading?'palm':hill?'pine':dry?'dry':id==='peshawar'&&seed%4===1?'dry':'broad';
+          const dx=bench?1.35*((seed%13)/12-.5):0,along=(seed%11-5)*.14;
+          const speciesH=h*(kind==='palm'?1.23:kind==='pine'?1.48:kind==='dry'?.84:.94+.12*Math.sin(seed));
+          const replaced=bench&&bt(x+side*dx,y+.13,along,speciesH,seed,.88+(seed%13)*.027,kind);
+          if(replaced){} else if (coast && !spreading) {
             const lean=.024+.089*Math.sin(seed), stemH=h*1.23;
             const tip=x-side*stemH*Math.sin(lean), top=y+stemH*Math.cos(lean);
             put('palmStem',x,y,z,.96,stemH,.96,0xfff1db,0,side*lean);
@@ -3087,7 +3088,7 @@
             for(let j=0;j<(far||low?1:2);j++) {
               const x=at(14.8+((seed+j*3)%6)), h=5+(seed+j*7)%6, along=j*5-2;
               const floor=y-.08-along*Math.tan(grade);
-              if(bench){bt(x,floor,along,h,seed+j*27,.86+(seed%9)*.04);continue;}
+              if(bench&&bt(x,floor,along,h*(hill?1.35:1),seed+j*27,.86+(seed%9)*.04,hill?'pine':'broad'))continue;
               put(hill?'stem':'trunk',x,floor+h*.49,along,.21,h*1.05,.21,0x6a523f);
               if(!far)put('shade',x,floor+.026,along,4.84,1,4.57,0xffffff,0,0,grade);
               const tiers=far||low ? 4 : hill ? 7 : 5;
@@ -3116,6 +3117,7 @@
           for(const a of [-1,1]){
             const d=23.8+(seed%4)*.62,pos=a*4.9,floor=y-pos*Math.tan(grade);
             const h=4.6+(seed+(a+1)*5)%6;
+            if(bench&&bt(at(d),floor,pos,h*(dry?.85:1),seed+a*37+5,.93,dry?'dry':hill?'pine':'broad'))continue;
             put('trunk',at(d),floor+h*.31,pos,.24,h*.75,.24,0x67543d,seed);
             for(let j=0;j<3;j++)put('spray',at(d+.62*Math.cos(j*2.3)),floor+h*.81,pos+.63*Math.sin(j*2.3),
               h*.8,h*.72,1,dry?0xc9b585:0xb5c984,seed+j*2.36,sway,.28);
@@ -3144,9 +3146,9 @@
             put('spray',x,ground+.58,along+.7,1.7,1.2,1,0xaa9c69,seed,.12);
           } else {
             const h=hill?7+seed%5:4.6+seed%5*.72;
-            if(bench)bt(x,ground,along,h,seed+187,.98);
-            else put(hill?'stem':'trunk',x,ground+h*.45,along,.19,h*.91,.19,0x705740,seed);
-            if(bench){}else if(hill){
+            const realTree=bench&&bt(x,ground,along,h,seed+187,.98,hill?'pine':dry?'dry':'broad');
+            if(!realTree)put(hill?'stem':'trunk',x,ground+h*.45,along,.19,h*.91,.19,0x705740,seed);
+            if(realTree){}else if(hill){
               for(let j=0;j<4;j++){
                 const w=h*(.39-j*.071);
                 put('pine',x,ground+h*(.37+j*.18),along,w,w*1.26,w,0x93a99a,seed+j*2.39,.023*Math.sin(time+seed+j));
@@ -3162,15 +3164,15 @@
           }
         }
 
-        if(bench && !water && !far && clearance>15 && radius>24 && offset%2===1){
+        if(bench && !water && !far && clearance>15 && radius>24 && (rural||parks.has(zone)) && offset%2===1){
           // Narrow real-shaped blade clumps, grounded off the sidewalk.
-          const count=low?2:tier==='med'?3:5;
+          const count=dry?(low?1:2):low?2:tier==='med'?3:5;
           for(let j=0;j<count;j++){
             const d=12.78+((seed+j*71)%613)/100,along=(j-count*.5)*.57+.22*Math.sin(seed+j);
             if(d>clearance-.8)continue;
             const scale=.72+.50*(.5+.5*Math.sin(seed*.73+j*2.37));
             put('benchTurf',at(d),y-.066-along*Math.tan(grade),along,scale,scale,scale,
-              j%3?0xb7c59a:0xd3cda3,seed*2+j,0,grade);
+              dry?0xd2bd85:j%3?0xb7c59a:0xd3cda3,seed*2+j,0,grade);
           }
         }else if (rural && !water && !low && !far && clearance>17 && radius>21 && offset%3===1) {
           for(let j=-1;j<=1;j++) {

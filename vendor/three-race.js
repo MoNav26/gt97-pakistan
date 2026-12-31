@@ -4524,7 +4524,7 @@
       window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
-      const groundCal=window.GTBenchmark?.contains(race.stage.id,baseIdx)?.78:1;
+      const groundCal=window.GTBenchmark?.active(race.stage.id,baseIdx)&&['islamabad','murree'].includes(race.stage.id)?.78:1;
       S.groundMesh.material.color.setRGB(gBright*groundCal, gBright*groundCal, (gBright+nightFac*.08)*groundCal);
 
       // Sun/Moon arc & Starfield (hidden when GLSL atmospheric dome renders them seamlessly)

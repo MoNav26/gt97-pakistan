@@ -1,28 +1,64 @@
-/* Isolated Margalla art-direction experiment: 480 actual route metres.
- * Enabled only with ?visual-benchmark. No physics or normal-stage changes.
- * Baked multi-view foliage is derived from CC0 Poly Haven Tree Small 02.
+/* Regional photo-material and relightable foliage system for GT '97.
+ * Optional ?visual-benchmark retains the repeatable 480m Margalla test drive.
+ * All scenery assets are visual only; original route and collision stay intact.
  */
 (function(root){
  'use strict';
  const enabled=typeof location!=='undefined'&&new URLSearchParams(location.search).has('visual-benchmark');
  const start=2000,end=2200, ratio=4.556740965694189/4.966847652606666;
  const anchors=[[0.4699934768427919, 0.958904109589041], [0.5891916302875208, 0.958904109589041], [0.655081869751542, 0.958904109589041], [0.6300670953312832, 0.958904109589041], [0.5297965311100984, 0.958904109589041], [0.4108671722113503, 0.958904109589041], [0.3452004616388178, 0.958904109589041], [0.3699329046687168, 0.958904109589041]];
- let assets=null,job=null,facadeMat=null,groveMat=null;
+ const rollout=true;
+ const cities=new Set(['karachi','lahore','islamabad','peshawar','quetta','murree']);
+ const speciesByCity={karachi:['broad','palm'],lahore:['broad'],islamabad:['broad','pine'],peshawar:['broad','dry'],quetta:['dry','broad'],murree:['pine','broad']};
+ const speciesPrefix={broad:'margalla-tree',pine:'murree-pine',dry:'dry-broadleaf',palm:'karachi-palm'};
+ let assets=null,job=null,jobKey='',generation=0,facadeMat=null,groveMat=null;
+ const installed=new WeakMap();
  const contains=(id,n)=>enabled&&id==='islamabad'&&n>=start&&n<end;
+ const active=(id,n)=>rollout&&cities.has(id)&&assets?.city===id;
+ const meta=()=>Object.assign({broad:{ratio,anchors}},root.GTRegionalTreeMeta||{});
+ function freePack(pack){
+  if(!pack)return;
+  for(const value of Object.values(pack.trees||{}))for(const t of [value.albedo,value.normal])t?.dispose();
+  for(const t of [pack.facade,pack.regional,pack.canopy])t?.dispose();
+ }
+ function freeMaterials(){
+  if(facadeMat){facadeMat.map?.dispose();facadeMat.roughnessMap?.dispose();facadeMat.emissiveMap?.dispose();facadeMat.dispose();facadeMat=null;}
+  if(groveMat){groveMat.dispose();groveMat=null;}
+ }
  function load(T,id){
-  if(!enabled||id!=='islamabad'||!T?.TextureLoader)return Promise.resolve();
-  if(job)return job;
-  const loader=new T.TextureLoader(),ready={};
+  if(!cities.has(id)||!T?.TextureLoader||+T.REVISION<187)return Promise.resolve();
   const small=root.NFSPlatform?.get?.('quality')==='low'||(root.navigator?.deviceMemory||8)<=4||/Android|iPhone|iPad/i.test(root.navigator?.userAgent||'');
-  const files={tree:small?'margalla-tree-albedo-low.webp':'margalla-tree-albedo.webp',normal:small?'margalla-tree-normal-low.webp':'margalla-tree-normal.webp',facade:'margalla-facade.jpg',canopy:'margalla-canopy.webp'};
-  job=Promise.all(Object.entries(files).map(async([key,file])=>{
+  const key=id+'|'+(small?'low':'full');
+  if(job&&jobKey===key)return job;
+  jobKey=key;const token=++generation,loader=new T.TextureLoader(),ready={city:id,token,trees:{},small};
+  async function map(file,kind){
    try{
     const t=await loader.loadAsync('./assets/benchmark/'+file);
-    t.wrapS=t.wrapT=key==='canopy'?T.RepeatWrapping:T.ClampToEdgeWrapping;t.anisotropy=8;
-    if(key!=='normal')t.colorSpace=T.SRGBColorSpace;
-    t._nfsShared=true;ready[key]=t;
-   }catch(e){console.warn('Benchmark asset unavailable:',file);}
-  })).then(()=>assets=ready);
+    t.wrapS=t.wrapT=kind==='canopy'?T.RepeatWrapping:T.ClampToEdgeWrapping;
+    t.anisotropy=small?2:8;
+    if(kind!=='normal')t.colorSpace=T.SRGBColorSpace;
+    t._nfsShared=true;return t;
+   }catch(e){console.warn('Regional scenery fallback:',file);return null;}
+  }
+  const jobs=speciesByCity[id].map(async kind=>{
+   const m=meta()[kind];
+   // Missing optional botanical source must keep the original native tree.
+   if(!m)return;
+   const prefix=speciesPrefix[kind],suffix=small?'-low':'';
+   const mapLod=(stem,kind)=>map(prefix+'-'+stem+suffix+'.webp',kind).then(t=>t||(!small?map(prefix+'-'+stem+'-low.webp',kind):null));
+   const [albedo,normal]=await Promise.all([mapLod('albedo','albedo'),mapLod('normal','normal')]);
+   if(!albedo){normal?.dispose();return;}
+   ready.trees[kind]={albedo,normal,ratio:m.ratio||m.size?.[1]/m.extent||ratio,anchors:m.anchors||anchors};
+  });
+  jobs.push(map(id==='islamabad'?'margalla-facade.jpg':'regional-facades.jpg','facade').then(t=>{if(id==='islamabad')ready.facade=t;else ready.regional=t}));
+  if(id==='islamabad'||id==='murree'){
+   const canopyFile=id==='murree'&&root.GTRegionalTreeMeta?.pine?.canopy?'murree-canopy.webp':'margalla-canopy.webp';
+   jobs.push(map(canopyFile,'canopy').then(t=>ready.canopy=t));
+  }
+  job=Promise.all(jobs).then(()=>{
+    if(token!==generation){freePack(ready);return null;}
+    freeMaterials();freePack(assets);assets=ready;return assets;
+  });
   return job;
  }
  function tile(base,T,i){
@@ -52,65 +88,78 @@
   g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
   return g;
  }
- function install(T,batch,pools){
-  if(!enabled||!assets?.tree||pools.benchTree0)return false;
-  for(let i=0;i<8;i++){
-   const a=anchors[i],g=new T.PlaneGeometry(1,1);
-   g.translate(.5-a[0],a[1]-.5,0);
-   const mat=new T.MeshStandardMaterial({ map:tile(assets.tree,T,i),
-    normalMap:assets.normal?tile(assets.normal,T,i):null,alphaTest:.37,
-    side:T.DoubleSide,roughness:.94,metalness:0,envMapIntensity:.14});
-   if(mat.normalScale)mat.normalScale.set(.82,.82);
-   mat.alphaToCoverage=true;
-   batch('benchTree'+i,g,200,mat);
-   const m=pools['benchTree'+i];m.castShadow=true;m.receiveShadow=true;
+ function install(T,batch,pools,scene,id){
+  if(!active(id,0))return false;
+  if(installed.get(scene)===assets.token)return true;
+  // Batches remain stable within a city and are explicitly reclaimed when
+  // advancing to another circuit, rather than retaining all texture copies.
+  for(const k of Object.keys(pools))if(/^benchTree|^regionTree|^benchTurf/.test(k)){
+    const m=pools[k];scene.remove(m);m.geometry.dispose();
+    m.material.map?.dispose();m.material.normalMap?.dispose();m.material.dispose();m.dispose?.();delete pools[k];
+  }
+  for(const [kind,tree] of Object.entries(assets.trees))for(let i=0;i<8;i++){
+    const a=tree.anchors[i],g=new T.PlaneGeometry(1,1);
+    g.translate(.5-a[0],a[1]-.5,0);
+    const mat=new T.MeshStandardMaterial({map:tile(tree.albedo,T,i),
+      normalMap:tree.normal?tile(tree.normal,T,i):null,alphaTest:.37,
+      side:T.DoubleSide,roughness:.94,metalness:0,envMapIntensity:.14});
+    if(mat.normalScale)mat.normalScale.set(.82,.82);
+    mat.alphaToCoverage=true;mat.userData._nfsShared=true;
+    const key='regionTree_'+kind+'_'+i;batch(key,g,112,mat);
+    const m=pools[key];m.castShadow=!assets.small;m.receiveShadow=true;
   }
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  root.GTLighting?.foliage(m);
-  batch('benchTurf',grass(T),720,m);
-  return true;
+  root.GTLighting?.foliage(m);batch('benchTurf',grass(T),720,m);
+  installed.set(scene,assets.token);return true;
  }
- function tree(put,eye,frame,x,y,z,h,seed,wide=1){
+ function tree(put,eye,frame,x,y,z,h,seed,wide=1,kind='broad'){
+  const model=assets?.trees?.[kind];if(!model)return false;
   const px=frame.x+x*Math.cos(frame.yaw)+z*Math.sin(frame.yaw);
   const pz=frame.z-x*Math.sin(frame.yaw)+z*Math.cos(frame.yaw);
   const az=Math.atan2((eye?.x||0)-px,(eye?.z??-9)-pz);
   const phase=seed*2.39996323;
   const i=((Math.round((az-phase)*4/Math.PI)%8)+8)%8;
-  const size=h/ratio,variation=.91+((seed>>>5)%19)*.009;
+  const size=h/model.ratio,variation=.91+((seed>>>5)%19)*.009;
   const col=new root.THREE.Color().setScalar(variation);
-  put('benchTree'+i,x,y,z,size*wide,size,1,col,az-frame.yaw);
+  put('regionTree_'+kind+'_'+i,x,y,z,size*wide,size,1,col,az-frame.yaw);
+  return true;
  }
- function groveMaterial(T){
-  if(!assets?.tree)return null;
-  if(!groveMat){groveMat=new T.MeshLambertMaterial({map:assets.tree,vertexColors:true,alphaTest:.38,side:T.DoubleSide});
-   groveMat.alphaToCoverage=true;
+ function groveMaterial(T,id){
+  const kind=id==='murree'?'pine':id==='quetta'||id==='peshawar'?'dry':'broad';
+  const model=assets?.trees?.[kind]||assets?.trees?.broad;if(!model)return null;
+  if(!groveMat){groveMat=new T.MeshLambertMaterial({map:model.albedo,vertexColors:true,alphaTest:.38,side:T.DoubleSide});
+    groveMat.alphaToCoverage=true;groveMat.userData.ratio=model.ratio;groveMat.userData.anchors=model.anchors;
   }
   return groveMat;
  }
- function facade(T){
-  if(!assets?.facade)return null;
-  if(facadeMat)return facadeMat;
-  const im=assets.facade.image,half=im.width*.5, scale=(root.navigator?.deviceMemory||8)<=4||/Android|iPhone/i.test(root.navigator?.userAgent||'')?1:2;
+ function facade(T,id){
+  const im=assets?.city===id?(assets.facade||assets.regional)?.image:null;
+  if(!im)return null;if(facadeMat)return facadeMat;
+  const local=id==='islamabad',cols=local?2:3,cell=im.width/cols,scale=assets.small?1:2;
   function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c;}
   const colour=canvas(512*scale,1024*scale),ctx=colour.getContext('2d');
   ctx.scale(scale,scale);
   const finish=canvas(256,512),f=finish.getContext('2d'),lit=canvas(256,512),l=lit.getContext('2d');
   f.fillStyle='rgb(0,232,5)';f.fillRect(0,0,256,512);l.fillStyle='black';l.fillRect(0,0,256,512);
-  // The source is a generated representative facade artwork, not a map photo.
-  // Every window and balcony is placed before baking the roughness/light masks.
-  const windows=[
-   [[.235,.235,.53,.46]],[[.212,.225,.58,.52]],
-   [[.25,.25,.50,.48]],[[.175,.25,.27,.41],[.56,.25,.27,.41]]
+  const windows=local?[
+   [[.235,.235,.53,.46]],[[.212,.225,.58,.52]],[[.25,.25,.50,.48]],[[.175,.25,.27,.41],[.56,.25,.27,.41]]
+  ]:[
+   [[.18,.25,.65,.46]],[[.30,.26,.40,.50]],[[.33,.27,.35,.40]],
+   [[.33,.25,.34,.17]],[[.24,.22,.51,.52]],[[.18,.29,.25,.45],[.57,.29,.25,.45]]
   ];
+  const primary=({karachi:0,lahore:1,peshawar:2,quetta:3,murree:4})[id]||0;
   for(let row=0;row<8;row++)for(let col=0;col<4;col++){
-   let variant=(row*3+col*7+((row+col)%3))%4;
-   if(row%3===1&&variant===2)variant=0;
-   const x=col*128,y=row*128;ctx.drawImage(im,(variant%2)*half,Math.floor(variant/2)*half,half,half,x,y,128,128);
-   const shade=.10+.04*Math.sin(row*13+col);
-   ctx.fillStyle='rgba(52,48,38,'+shade+')';ctx.fillRect(x,y,128,4);
+   let variant=local?(row*3+col*7+((row+col)%3))%4:((row*3+col*7)%7<5?primary:5);
+   if(local&&row%3===1&&variant===2)variant=0;
+   const x=col*128,y=row*128,flip=((row*9+col*5)%3===1);
+   ctx.save();ctx.translate(x+(flip?128:0),y);ctx.scale(flip?-1:1,1);
+   ctx.drawImage(im,(variant%cols)*cell,Math.floor(variant/cols)*cell,cell,cell,0,0,128,128);ctx.restore();
+   const shade=.09+.045*Math.sin(row*13+col);
+   ctx.fillStyle='rgba(52,48,38,'+shade+')';ctx.fillRect(x,y,128,3);
    for(const [wx,wy,ww,wh] of windows[variant]){
-    f.fillStyle='rgb(0,105,45)';f.fillRect((x+wx*128)*.5,(y+wy*128)*.5,ww*64,wh*64);
-    if((row*11+col*7)%5===1){l.fillStyle='rgb(88,53,26)';l.fillRect((x+wx*128)*.5,(y+wy*128)*.5,ww*64,wh*64);}
+    const xx=flip?1-wx-ww:wx;
+    f.fillStyle='rgb(0,105,45)';f.fillRect((x+xx*128)*.5,(y+wy*128)*.5,ww*64,wh*64);
+    if((row*11+col*7)%6===1){l.fillStyle='rgb(88,53,26)';l.fillRect((x+xx*128)*.5,(y+wy*128)*.5,ww*64,wh*64);}
    }
   }
   function tex(c,srgb){let t=new T.CanvasTexture(c);t.wrapT=t.wrapS=T.RepeatWrapping;t.anisotropy=4;if(srgb)t.colorSpace=T.SRGBColorSpace;return t;}
@@ -146,6 +195,6 @@
     const p=new URLSearchParams(location.search).get('phase');
     return p==='golden'?.66:p==='day'?.35:p==='night'?.82:null;
   }
-  root.GTBenchmark={enabled,start,end,ratio,anchors,contains,load,install,tree,groveMaterial,facade,setNight,startDrive,
-    canopy:()=>assets?.canopy,phaseOverride};
+  root.GTBenchmark={enabled,rollout,start,end,ratio,anchors,contains,active,load,install,tree,groveMaterial,facade,setNight,startDrive,
+    canopy:()=>assets?.canopy,version:id=>assets?.city===id?assets.token:0,phaseOverride};
 })(window);

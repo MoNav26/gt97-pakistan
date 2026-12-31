@@ -474,7 +474,8 @@
     foothills.crop(base);
     const u=horizon.material.uniforms;
     const forestPhoto=root.GTBenchmark?.canopy?.();
-    u.benchForest.value=forestPhoto&&root.GTBenchmark.contains(id,base)?1:0;
+    u.benchForest.value=forestPhoto&&root.GTBenchmark.active(id,base)?1:0;
+    u.forest.value=(id==='islamabad'||(id==='murree'&&u.benchForest.value>.5))?1:0;
     u.forestDetail.value=forestPhoto||pool.detail;
     if(sun) u.sun.value.copy(sun.position).normalize();
     if(scene.fog) {

@@ -419,13 +419,15 @@
     const p=[],uv=[],colors=[],indices=[];
     for(const [x,y,z,h,angle,tint] of trees){
       const conifer=pine||(id==='islamabad'&&tint<=.5);
-      const w=photo?h*.545:h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
+      const w=photo?h*.5/(photo.userData.ratio||root.GTBenchmark.ratio):h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
       for(let i=0;i<2;i++){
         const a=angle+i*Math.PI*.5,dx=w*Math.cos(a),dz=w*Math.sin(a),j=p.length/3;
         if(photo){
           const tile=(Math.floor(tint*8)+i*2)%8,ux=tile%4*.25,uy=tile<4?.5:0;
-          const ht=h/root.GTBenchmark.ratio, floor=y-.041*ht;
-          p.push(x-dx,floor,z-dz,x+dx,floor,z+dz,x+dx,floor+ht,z+dz,x-dx,floor+ht,z-dz);
+          const ht=h/(photo.userData.ratio||root.GTBenchmark.ratio),a=photo.userData.anchors?.[tile]||[.5,.959],floor=y-(1-a[1])*ht;
+          const shift=1-2*a[0];
+          p.push(x+dx*(shift-1),floor,z+dz*(shift-1),x+dx*(shift+1),floor,z+dz*(shift+1),
+            x+dx*(shift+1),floor+ht,z+dz*(shift+1),x+dx*(shift-1),floor+ht,z+dz*(shift-1));
           uv.push(ux,uy,ux+.25,uy,ux+.25,uy+.5,ux,uy+.5);
         }else{
           p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
@@ -488,6 +490,8 @@
   function build(scene,track,T,surface,low) {
     const route=track.route, id=track.stage.id, chunks=new Map();
     const mat=facade(T,id);
+    const photoFacade=root.GTBenchmark?.active(id,0)&&root.GTBenchmark.facade(T,id);
+    const artVersion=root.GTBenchmark?.version?.(id)||0;
     const mod=root.NFSTracks[id];
     const roofs=root.GTBlockModels?.[id];
     const roofMat=new T.MeshStandardMaterial({map:roofSurface(T),vertexColors:true,roughness:.88,side:T.DoubleSide});
@@ -510,13 +514,13 @@
       byChunk.get(chunk).push(index);
     }
     function materialize(chunk) {
-      const batch={p:[],uv:[],col:[],roofP:[],roofC:[],detailP:[],detailC:[]};
+      const batch={p:[],uv:[],col:[],roofP:[],roofC:[],detailP:[],detailC:[]}, photoBatch={p:[],uv:[],col:[]};
       for (const index of byChunk.get(chunk)) {
         const [n,height,...ring]=rows[index];
         const zone=mod.zones.find(z=>n/route.N>=z.startFrac && n/route.N<z.endFrac)?.id;
         if (ring[0]>0 && ['clifton','dodarya','hanna-lake'].includes(zone)) continue;
         if (Math.abs(route.turn[n])>.027 || (route.gap[n] & (ring[0]>0 ? 1 : 2))) continue;
-        const {p,uv,col,roofP,roofC}=batch;
+        const {roofP,roofC}=batch;
         const a=route.heading[n], s=Math.sin(a), c=Math.cos(a);
         // Keep the survey side in the hash. Mirrored lots should not select
         // identical masonry, blind patterns and canopies. Preserve heights.
@@ -528,7 +532,14 @@
         const estimate=area<85 ? 1+hSeed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+hSeed%4 : 2+hSeed%3;
         const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
         const h=height||floors*3.25, y=(bases.get(index)??route.elevation[n])+h;
+        // Keep actual building shape. Corporate tall blocks retain their
+        // modern glazing atlas, period residential/market bays use photos.
+        const modern=(id==='islamabad'&&(zone==='bluearea'||floors>5))||
+          (id==='karachi'&&floors>7)||(id==='lahore'&&zone==='gulberg'&&floors>4);
+        const usePhoto=!!photoFacade&&!modern&&floors<=7;
+        const {p,uv,col}=usePhoto?photoBatch:batch;
         const color=new T.Color(wallPalettes[id][seed%6]);
+        const vertexColor=usePhoto?color.clone().lerp(new T.Color(0xffffff),.72):color;
         const phase=(seed%4)*.25, level=((seed>>2)%8)*.125;
         const coords=[];
         for (let i=0;i<ring.length;i+=2) {
@@ -537,7 +548,7 @@
         }
         function vertex(v,dy,u,t,shade) {
           p.push(v.x,y+dy,v.y); uv.push(u+phase,t+level);
-          col.push(color.r*shade,color.g*shade,color.b*shade);
+          col.push(vertexColor.r*shade,vertexColor.g*shade,vertexColor.b*shade);
         }
         for(let i=0;i<coords.length;i++) {
           const v=coords[i], w=coords[(i+1)%coords.length];
@@ -582,26 +593,26 @@
       const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
       const trees=woods.get(chunk);
       if(trees?.length){
-        const photo=root.GTBenchmark?.contains(id,chunk*40+20)&&root.GTBenchmark.groveMaterial(T);
-        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id,!!photo),photo||leaves);
+        const photo=root.GTBenchmark?.active(id,chunk*40+20)&&root.GTBenchmark.groveMaterial(T,id);
+        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id,photo),photo||leaves);
         grove.name='Hillside canopy';
         grove.visible=false;
         scene.add(grove);
         meshes.push({n:chunk*40+20,mesh:grove});
       }
-      if (!p.length) return;
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-      geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-      geo.computeVertexNormals();
-      const photoFacade=root.GTBenchmark?.contains(id,chunk*40+20)&&root.GTBenchmark.facade(T);
-      const mesh=new T.Mesh(geo,photoFacade||mat);
-      mesh.name='Mapped façades';
-      mesh.receiveShadow=true;
-      mesh.visible=false;
-      scene.add(mesh);
-      meshes.push({n:chunk*40+20,mesh});
+      if(!p.length&&!photoBatch.p.length)return;
+      function walls(data,material,name){
+        if(!data.p.length)return;
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(data.p,3));
+        geo.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));
+        geo.setAttribute('color',new T.Float32BufferAttribute(data.col,3));
+        geo.computeVertexNormals();
+        const mesh=new T.Mesh(geo,material);mesh.name=name;mesh.receiveShadow=true;mesh.visible=false;
+        scene.add(mesh);meshes.push({n:chunk*40+20,mesh});
+      }
+      walls(batch,mat,'Mapped façades');
+      if(photoFacade)walls(photoBatch,photoFacade,'Regional photographic façades');
       if (roofP.length || detailP.length) {
         const roofs=new T.BufferGeometry();
         const allRoof=roofP.concat(detailP);
@@ -616,12 +627,12 @@
         meshes.push({n:chunk*40+20,mesh:tiles,roofCount:roofP.length/3});
       }
     }
-    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface};
+    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface,artVersion};
   }
   function update(scene,track,path,base,behind,low) {
     const surface=root.GTTerrain?.surface?.(scene);
     let pool=pools.get(scene);
-    if(pool && (pool.route!==track.route || pool.surface!==surface || pool.extra!==root.GTInfill?.[track.stage.id])) {
+    if(pool && (pool.route!==track.route || pool.surface!==surface || pool.extra!==root.GTInfill?.[track.stage.id]||pool.artVersion!==(root.GTBenchmark?.version?.(track.stage.id)||0))) {
       for (const group of pool.chunks.values()) for (const {mesh} of group) {scene.remove(mesh); mesh.geometry.dispose();}
       pool.leaves?.map.dispose();pool.leaves?.dispose();
       pool.mat.map.dispose(); pool.mat.emissiveMap.dispose(); pool.mat.roughnessMap.dispose();
