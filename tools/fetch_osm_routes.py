@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 
 OUT_PATH = os.path.join(os.path.dirname(__file__), "osm_routes.json")
-UA = "GrandTrunk97-OSM-TrackBuilder/1.0 (https://github.com/MoNav26/nfs-ii-pakistan)"
+UA = "GrandTrunk97-OSM-TrackBuilder/1.0 (https://github.com/MoNav26/gt97-pakistan)"
 
 # Verified real-world (lat, lon) landmark waypoints forming tight closed driving loops
 # sized for exciting 2-lap arcade races (~4.6–7.4 km real road distance).

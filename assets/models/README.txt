@@ -1,4 +1,4 @@
-NFS II: Pakistan — 3D Car Models (`assets/models/*.glb`)
+Grand Trunk ’97 · GT Pakistan — 3D Car Models (`assets/models/*.glb`)
 
 All 32 roster cars use GLBs normalized by vendor/car-models.js.
 

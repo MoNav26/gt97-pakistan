@@ -1,6 +1,6 @@
-# NFS II: Pakistan — Original 3D Car Style Guide
+# Grand Trunk ’97 · GT Pakistan — Original 3D Car Style Guide
 
-Our own signature look — **1997 Street-Tribute Crisp Stylized Realism** (inspired by classic arcade racers like *Need for Speed II SE* / *Ridge Racer* meets authentic Pakistani road culture), NOT photoreal scans and NOT raw boxes.
+Our own signature look — **1997 Crisp Stylized Realism** (late-1990s arcade racing aesthetics meet authentic Pakistani road culture), NOT photoreal scans and NOT raw boxes.
 
 ## 1. Proportions & Silhouette ("Arcade Readability")
 - **Recognizable real chassis proportions**, subtly accentuated for high-speed chase-cam clarity:

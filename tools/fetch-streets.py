@@ -18,7 +18,7 @@ for city, data in json.loads(src.read_text(encoding="utf8")).items():
     query = (f'[out:json][timeout:40];(way[highway~"^(primary|secondary|tertiary|residential|unclassified|trunk|living_street|primary_link|secondary_link)$"](around:42,{coords});'
              f'way[building](around:110,{coords}););out geom;')
     url = "https://overpass-api.de/api/interpreter?" + urllib.parse.urlencode(dict(data=query))
-    req = urllib.request.Request(url, headers={"User-Agent": "GrandTrunk97-OSM-TrackBuilder/1.0 (https://github.com/MoNav26/nfs-ii-pakistan)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "GrandTrunk97-OSM-TrackBuilder/1.0 (https://github.com/MoNav26/gt97-pakistan)"})
     try:
         with urllib.request.urlopen(req, timeout=70) as response:
             result = json.load(response)

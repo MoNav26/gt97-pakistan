@@ -4,6 +4,8 @@ A browser-based street racer with six Pakistani routes and 32 cars. The local 3D
 
 ## Play
 
+[Play Grand Trunk ’97 · GT Pakistan](https://monav26.github.io/gt97-pakistan/). Independent browser street racer.
+
 Serve this folder with a local static web server and open `index.html` in a WebGL-enabled browser. For example, with Python installed, run `python -m http.server 4187 --bind 127.0.0.1` from this folder and visit [the local game](http://127.0.0.1:4187/). `NFS2PK.html` also links to the game.
 
 Localhost and HTTPS support the offline cache. Open stages and cars while online to cache their models. Opening the HTML directly from disk can block model loading, so the game uses simpler 3D cars if the files are inaccessible. Multiplayer requires network access.
