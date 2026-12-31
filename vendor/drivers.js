@@ -322,26 +322,49 @@ function solve2(a,b,c,target,pole){
 }
 // Measured from the roof surface above each real normalized driver seat.
 const roofCaps={"merc70":1.412,"w123":1.483,"fx":1.341,"potohar":1.32,"khyber":1.201,"swift":1.299,"starlet":1.219,"margalla":1.337,"sunny":1.318,"e30":1.28,"hilux":1.618,"accord":1.34,"audi100":1.404,"pajero":1.759,"mehran":1.418,"lancer":1.371,"bolan":1.649,"corolla":1.39,"civic95":1.368,"civic96":1.365,"baleno99":1.394,"alto2000":1.386,"cuore2000":1.361,"santro2000":1.524,"cultus2000":1.344,"civic01":1.375,"e46":1.342,"w210":1.39,"city03":1.471,"accord03":1.397,"corolla02":1.476,"lancer03":1.361};
+// Pelvis anchors at driver-side seat cushions (metres, normalized car space).
+// Calibrated against the actual source interior surfaces. Cars with baked or
+// absent interior detail use a conservative seat location rather than the roof.
+// Format: seat hip height, longitudinal hip anchor, base seatback rake (radians).
+const seatAnchors={
+ merc70:[.55,-.035,.28],w123:[.59,.045,.30],fx:[.50,-.075,.34],potohar:[.57,-.17,.38],
+ khyber:[.37,-.105,.32],swift:[.41,-.30,.28],starlet:[.37,-.10,.32],margalla:[.41,.015,.26],
+ sunny:[.45,.055,.35],e30:[.42,.012,.38],hilux:[.59,-.19,.25],accord:[.43,-.14,.29],
+ audi100:[.54,-.038,.35],pajero:[.73,-.045,.18],mehran:[.53,-.055,.27],lancer:[.43,-.12,.28],
+ bolan:[.79,.69,.25],corolla:[.46,-.018,.33],civic95:[.43,-.14,.32],civic96:[.44,-.29,.39],
+ baleno99:[.52,-.022,.37],alto2000:[.49,-.075,.22],cuore2000:[.43,-.09,.34],santro2000:[.55,-.12,.24],
+ cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],e46:[.46,-.15,.39],w210:[.45,.045,.24],
+ city03:[.59,.015,.19],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35],lancer03:[.42,-.055,.31]
+};
 function cabinFit(car,d,actor){
  const h=d.hgt||car.dims?.[2]||1.4,w=d.width||car.dims?.[1]||1.65,l=d.len||car.dims?.[0]||4.1;
- const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux','potohar'].includes(car.id);
- const x=-clamp(w*.20,.29,.37);
- const z=l*(car.id==='bolan'?.245:car.id==='hilux'?.035:car.id==='potohar'?.025:car.id==='pajero'?.018:-.012);
- const targetHeight=roof-(high?.065:.055) - Math.max(.28,roof*(high?.42:.30));
- const sitHeight=actor.headTop-actor.hip.y;
- const scale=clamp(targetHeight/Math.max(.65,sitHeight),.72,.98);
- const hipY=roof-.063-sitHeight*scale;
- const radius=.165*scale;
- return {x,y:hipY,z,roof,w,l,scale,radius,footFloor:car.id==='bolan'?.43:high?.31:.235,footReach:car.id==='bolan'?.30:.50,wheelY:hipY+.37*scale,wheelZ:z+.32*scale};
+ const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux','potohar'].includes(car.id),x=-clamp(w*.20,.29,.37);
+ const legacyZ=l*(car.id==='bolan'?.245:car.id==='hilux'?.035:car.id==='potohar'?.025:car.id==='pajero'?.018:-.012),sitHeight=actor.headTop-actor.hip.y;
+ // Keep wheel/dashboard and direct camera calibration independent of avatar height;
+ // the creator's real adult stature is already normalized by addActor().
+ const legacyScale=clamp((roof-(high?.065:.055)-Math.max(.28,roof*(high?.42:.30)))/Math.max(.65,sitHeight),.72,.98),legacyHip=roof-.063-sitHeight*legacyScale;
+ const [anchorY,anchorZ,seatRake]=seatAnchors[car.id]||[high?.61:.46,legacyZ-.08,.29];
+ const scale=1;
+ // Actual seat rake and small vertical adjustment provide headroom without
+ // shrinking the head, arms, torso or feet into a child-sized avatar.
+ const rake=clamp(Math.max(seatRake,Math.acos(clamp((roof-.045-anchorY)/Math.max(.65,sitHeight),0,1))*.72),seatRake,.45);
+ const seatLift=clamp((1.75-actor.actual)*.37,0,.065),seatSlide=clamp((1.75-actor.actual)*.38,-.035,.09);
+ const hipY=Math.min(anchorY+seatLift,roof-.039-sitHeight*(.55+.45*Math.cos(rake)));
+ const z=anchorZ+seatSlide, radius=.165*legacyScale,wheelY=legacyHip+.37*legacyScale;
+ // The mesh's existing separate steering column is retained, but the reach
+ // is calibrated to the true seat position, as on an adjustable street car.
+ const dashWheelZ=legacyZ+.32*legacyScale,wheelZ=Math.min(dashWheelZ,anchorZ+.365);
+ return {x,y:hipY,z,roof,w,l,scale,rake,seatAnchor:{y:anchorY,z:anchorZ},radius,wheelScale:legacyScale,footFloor:car.id==='bolan'?.43:high?.31:.235,footReach:car.id==='bolan'?.30:.50,wheelY,wheelZ,dashWheelZ,viewZ:legacyZ,viewScale:legacyScale};
 }
 function makeWheel(parent,f){
- const T=root.THREE,m=matte(0x27282a,.78,.08),spoke=matte(0x333539,.68,.18);
+ const T=root.THREE,m=matte(0x27282a,.78,.08),spoke=matte(0x333539,.68,.18),ws=f.wheelScale||f.scale;
  const mount=new T.Group(),wheel=new T.Group();mount.position.set(f.x,f.wheelY,f.wheelZ);mount.rotation.x=.22;mount.add(wheel);parent.add(mount);mount.name='Right-hand-drive steering column';
- mesh(wheel,new T.TorusGeometry(f.radius,.019*f.scale,10,40),m,0,0,0);
- mesh(wheel,new T.CylinderGeometry(.070*f.scale,.065*f.scale,.047*f.scale,24),spoke,0,0,0).rotation.x=Math.PI/2;
+ if(f.dashWheelZ-f.wheelZ>.025)segment(parent,new T.Vector3(f.x,f.wheelY,f.wheelZ+.018),new T.Vector3(f.x,f.wheelY-.045,f.dashWheelZ+.03),.038,.033,m,10);
+ mesh(wheel,new T.TorusGeometry(f.radius,.019*ws,10,40),m,0,0,0);
+ mesh(wheel,new T.CylinderGeometry(.070*ws,.065*ws,.047*ws,24),spoke,0,0,0).rotation.x=Math.PI/2;
  for(const angle of [Math.PI*.16,Math.PI*.84,Math.PI*1.5]){
   const a=new T.Vector3(Math.cos(angle)*f.radius*.34,Math.sin(angle)*f.radius*.34,0);
-  const b=new T.Vector3(Math.cos(angle)*f.radius*.90,Math.sin(angle)*f.radius*.90,0);segment(wheel,a,b,.019*f.scale,.014*f.scale,spoke,8);
+  const b=new T.Vector3(Math.cos(angle)*f.radius*.90,Math.sin(angle)*f.radius*.90,0);segment(wheel,a,b,.019*ws,.014*ws,spoke,8);
  }
  return wheel;
 }
@@ -400,7 +423,7 @@ function install(carRoot,car,profile,livery,opponent=false){
  actor.group.scale.setScalar(f.scale);
  actor.group.position.set(f.x-actor.hip.x*f.scale,f.y-actor.hip.y*f.scale,f.z-actor.hip.z*f.scale);
  parent.add(actor.group);hideOldWheel(carRoot);
- actor.wheel=makeWheel(parent,f);actor.parent=parent;actor.gearShift=new root.THREE.Vector3(f.x+.25*f.scale,f.y+.12*f.scale,f.z+.24*f.scale);
+ actor.wheel=makeWheel(parent,f);actor.parent=parent;actor.gearShift=new root.THREE.Vector3(f.x+.25*f.scale,f.y+.12*f.scale,f.viewZ+.24*f.wheelScale);
  carRoot.userData.driver=actor;
  // Factory tint should disclose a human silhouette, not turn the windshield
  // into an opaque mirror. Retain the user-selected heavy tint as a limit.
@@ -448,9 +471,9 @@ function update(actor,v,dt,time,tier='high',force=false){
  actor.wheel.rotation.z=-actor.steer*1.18;
  reset(actor);
  const accel=clamp(Number(v.squat)||0,-.15,.15);
- rotateInActor(actor,b.Abdomen,-.09+accel*.16,0,actor.gforce*.55);
- rotateInActor(actor,b.Torso,-.055+accel*.14,actor.steer*.04,actor.gforce*.50);
- rotateInActor(actor,b.Head,.10+(v.braking?-.08:0),actor.steer*.21+(reduced?0:Math.sin(time*.6)*.025),-actor.gforce*.65);
+ rotateInActor(actor,b.Abdomen,-f.rake*.58+accel*.16,0,actor.gforce*.55);
+ rotateInActor(actor,b.Torso,-f.rake*.42+accel*.14,actor.steer*.04,actor.gforce*.50);
+ rotateInActor(actor,b.Head,f.rake*.82+(v.braking?-.08:0),actor.steer*.21+(reduced?0:Math.sin(time*.6)*.025),-actor.gforce*.65);
  parent.updateMatrixWorld(true);
  const world=(x,y,z)=>parent.localToWorld(new T.Vector3(x,y,z));
  let cockpitOK=true;
@@ -493,7 +516,7 @@ function update(actor,v,dt,time,tier='high',force=false){
     aim(hand,finger,tip);
    }
   }
-  const foot=world(f.x+side*.095*f.scale,Math.max(f.footFloor,f.y-.36*f.scale),f.z+f.footReach*f.scale-(s==='R'&&v.braking?.035:0));
+  const foot=world(f.x+side*.095*f.scale,Math.max(f.footFloor,f.y-.36*f.scale),f.viewZ+f.footReach*f.wheelScale-(s==='R'&&v.braking?.035:0));
   const ankle=b['Foot'+s];solve2(b['UpperLeg'+s],b['LowerLeg'+s],ankle,foot,world(f.x+side*.12*f.scale,f.y+.06*f.scale,f.z+.48*f.scale));
   // Feet retain their cabin-forward orientation instead of inheriting knee pitch.
   ankle.quaternion.copy(ankle.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(actor.group.getWorldQuaternion(new T.Quaternion())).multiply(actor.footRest[s]));ankle.updateMatrixWorld(true);

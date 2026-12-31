@@ -54,7 +54,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveLook()
 function setup(carRoot){
  const T=root.THREE,d=carRoot.userData,a=d.driver,parent=a?.parent||d.sprungBody||carRoot;
  const h=d.hgt||1.42,w=d.width||1.65,l=d.len||4.1,
-       f=a?.fit||{x:-w*.20,z:0,roof:h,wheelY:h*.61,scale:1};
+       f=a?.fit?{...a.fit,z:a.fit.viewZ??a.fit.z,scale:a.fit.viewScale??a.fit.scale}:{x:-w*.20,z:0,roof:h,wheelY:h*.61,scale:1};
  const scale=f.scale||1;
  // Real right-hand seat reference, forward of the head, just above wheel.
  // Leave clearance below roof and between eye and steering rim.
