@@ -321,20 +321,20 @@ function solve2(a,b,c,target,pole){
  aim(a,b,elbow);aim(b,c,end);
 }
 // Measured from the roof surface above each real normalized driver seat.
-const roofCaps={"merc70":1.412,"w123":1.483,"fx":1.341,"potohar":1.32,"khyber":1.201,"swift":1.299,"starlet":1.219,"margalla":1.337,"sunny":1.318,"e30":1.28,"hilux":1.618,"accord":1.34,"audi100":1.404,"pajero":1.759,"mehran":1.418,"lancer":1.371,"bolan":1.649,"corolla":1.39,"civic95":1.368,"civic96":1.365,"baleno99":1.394,"alto2000":1.386,"cuore2000":1.361,"santro2000":1.524,"cultus2000":1.344,"civic01":1.375,"e46":1.342,"w210":1.39,"city03":1.471,"accord03":1.397,"corolla02":1.476,"lancer03":1.361};
+const roofCaps={"merc70":1.412,"w123":1.483,"fx":1.341,"potohar":1.66,"khyber":1.201,"swift":1.299,"starlet":1.219,"margalla":1.337,"sunny":1.318,"e30":1.346,"hilux":1.618,"accord":1.34,"audi100":1.404,"pajero":1.759,"mehran":1.418,"lancer":1.323,"bolan":1.649,"corolla":1.39,"civic95":1.368,"civic96":1.365,"baleno99":1.394,"alto2000":1.386,"cuore2000":1.361,"santro2000":1.524,"cultus2000":1.344,"civic01":1.375,"e46":1.39,"w210":1.423,"city03":1.505,"accord03":1.397,"corolla02":1.476,"lancer03":1.43};
 // Pelvis anchors at driver-side seat cushions (metres, normalized car space).
 // Calibrated against the actual source interior surfaces. Cars with baked or
 // absent interior detail use a conservative seat location rather than the roof.
 // Format: seat hip height, longitudinal hip anchor, base seatback rake (radians).
 const seatAnchors={
- merc70:[.55,-.035,.28],w123:[.59,.045,.30],fx:[.50,-.075,.34],potohar:[.57,-.17,.38],
+ merc70:[.55,-.035,.28],w123:[.59,.045,.30],fx:[.50,-.075,.34],potohar:[.64,-.06,.24],
  khyber:[.37,-.105,.32],swift:[.41,-.30,.28],starlet:[.37,-.10,.32],margalla:[.41,.015,.26],
- sunny:[.45,.055,.35],e30:[.42,.012,.38],hilux:[.59,-.19,.25],accord:[.43,-.14,.29],
- audi100:[.54,-.038,.35],pajero:[.73,-.045,.18],mehran:[.53,-.055,.27],lancer:[.43,-.12,.28],
+ sunny:[.45,.055,.35],e30:[.44,-.13,.30],hilux:[.59,-.19,.25],accord:[.45,-.12,.30],
+ audi100:[.54,-.038,.35],pajero:[.73,-.045,.18],mehran:[.53,-.055,.27],lancer:[.43,-.12,.29],
  bolan:[.79,.69,.25],corolla:[.46,-.018,.33],civic95:[.43,-.14,.32],civic96:[.44,-.29,.39],
  baleno99:[.52,-.022,.37],alto2000:[.49,-.075,.22],cuore2000:[.43,-.09,.34],santro2000:[.55,-.12,.24],
- cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],e46:[.46,-.15,.39],w210:[.45,.045,.24],
- city03:[.59,.015,.19],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35],lancer03:[.42,-.055,.31]
+ cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],e46:[.45,-.16,.34],w210:[.49,-.13,.27],
+ city03:[.56,-.09,.25],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35],lancer03:[.47,-.12,.28]
 };
 function cabinFit(car,d,actor){
  const h=d.hgt||car.dims?.[2]||1.4,w=d.width||car.dims?.[1]||1.65,l=d.len||car.dims?.[0]||4.1;

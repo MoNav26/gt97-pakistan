@@ -2,6 +2,14 @@ Grand Trunk ’97 · GT Pakistan — 3D Car Models (`assets/models/*.glb`)
 
 All 32 roster cars use GLBs normalized by vendor/car-models.js.
 
+Original replacements (v86.5, 2026-12-31)
+- e30-original.glb: Original period compact sport saloon from the repository’s procedural Blender E30 builder, with no badges.
+- city03-original.glb: Independently designed tall compact hatchback, generated from hand-authored dimensions and loft stations, with no badges.
+Rebuild with Blender 4.5 LTS in background mode: `blender --background --python tools/blender/build_e30.py` and `blender --background --python tools/blender/build_city03.py`.
+- lancer-original.glb, accord-original.glb, potohar-original.glb: Original compact sport sedan, period saloon, and off-road SUV from the local procedural builders.
+- lancer03-original.glb, e46-original.glb, w210-original.glb: Three independent period sedans from distinct local station recipes in `tools/blender/build_original_sedans.py`. Build with `blender --background --python tools/blender/build_lancer.py`, `build_accord.py`, `build_potohar.py` and `build_original_sedans.py` in the same folder.
+All eight use our local `nfs_style_lib.py`; no imported third-party mesh or textures. The game preserves the roster/handling identifiers and supplies the animated driver steering and single live rearview mirror. The earlier imported assets for these eight slots were withdrawn because their claimed permissions did not establish reliable authorization for underlying commercial-game-derived or otherwise insufficiently authorized geometry. The former source files and prior attribution are preserved only in the repository’s existing history, not shipped in the current release.
+
 Original 1990 Suzukis (v75)
 Run npm ci and node tools/build-suzukis.mjs from the project root.
 The script builds both files from local geometry and compresses them with gltfpack.
@@ -22,7 +30,6 @@ Previous versions of these cars through v74
 
 Community Pack (from pedrosoandre/carros):
 - civic96.glb (Civic EK)
-- e30.glb     (BMW E30)
 - pajero.glb  (Mitsubishi Pajero)
 
 Sketchfab Era-Matched Additions (aligned & optimized in Blender 4.5.10 LTS):
@@ -34,12 +41,8 @@ Sketchfab Era-Matched Additions (aligned & optimized in Blender 4.5.10 LTS):
                  https://sketchfab.com/3d-models/suzuki-khyber-swift-mk1-game-ready-3d-model-243f5cdc81854979921af4c00609e4a0
 - starlet.glb  : "Low poly 89 Toyota Starlet Turbo S" by ANDRIESvdHEIDE (@ANDRIESvdHEIDE) — CC Attribution
                  https://sketchfab.com/3d-models/low-poly-89-toyota-starlet-turbo-s-f04c1b2d6459497e8923d3b6c3e3b6a
-- accord.glb   : "1994 Honda Accord Sedan [Low-Poly]" by claries (@R1peer) — CC Attribution
-                 https://sketchfab.com/3d-models/1994-honda-accord-sedan-low-poly-737402664a4949e4ac41640a56fadc3c
 - bolan.glb    : "Suzuki Carry Minivan" by ProPolyModels (@ProPolyModels) — CC Attribution
                  https://sketchfab.com/3d-models/suzuki-carry-minivan-5c0007c0c6ed4d298b8c80646efa09d2
-- potohar.glb  : "Suzuki santana" by Configcars (@maxipub) — CC Attribution
-                 https://sketchfab.com/3d-models/suzuki-santana-27e918a9c3e1497d8febdd47bba7268c
 - merc70.glb   : "Mercedes- Benz W114 coupe 1969" by Nieve5677 (@niev) — CC Attribution
                  https://sketchfab.com/3d-models/mercedes-benz-w114-coupe-1969-c1fb7c4bdf9c4a30b95bbc48601eb9a1
 - w123.glb     : "Mercedes- Benz W123 sedan 1975" by Nieve5677 (@niev) — CC Attribution
@@ -50,8 +53,6 @@ Sketchfab Era-Matched Additions (aligned & optimized in Blender 4.5.10 LTS):
                  https://sketchfab.com/3d-models/2004-nissan-tsuru-6f6f6c22b2d44745ac4e94368a94017b
 - audi100.glb  : "Audi 100 C3 (1985) — Low Poly 3D Model" by Yuriy Melnikov (@melnikov.yuriy) — CC Attribution
                  https://sketchfab.com/3d-models/audi-100-c3-1985-low-poly-3d-model-824a625302d94b5d841c93e522ff4edc
-- lancer.glb   : "1995 Mitsubishi Lancer Evolution III GSR Edition" by Ddiaz Design (@ddiaz-design) — CC BY-NC-SA
-                 https://sketchfab.com/3d-models/1995-mitsubishi-lancer-evolution-iii-gsr-edition-edaa8c9958604592ba95312cba01cab2
 - civic95.glb  : "1993 Honda Civic Hatchback" (EG) by kingtinee (@kingtinee) — CC Attribution
                  https://sketchfab.com/3d-models/1993-honda-civic-hatchback-18e956bcf53b4f1191a9fb6b5b70efe2
 - corolla.glb  : "Toyota Corolla 1995 White" (AE100/101) by LEON elenaisakova248 (@elenaisakova248) — CC Attribution
@@ -70,31 +71,19 @@ Sketchfab Era-Matched Additions (aligned & optimized in Blender 4.5.10 LTS):
                    https://sketchfab.com/3d-models/2001-honda-civic-ex-sedan-c85044cb3e294bd5a1043a20afd3e263
 - corolla02.glb  : "2005 Toyota Corolla X Assista Package" by OUTPISTON (@outpiston) — CC BY-NC-SA
                    https://sketchfab.com/3d-models/2005-toyota-corolla-x-assista-package-4b0a4d146d334f2ba81b36ae16aea3e6
-- city03.glb     : "2003 Honda Jazz" by ImperialBlue3D (@ImperialBlue3D) — CC Attribution
-                   https://sketchfab.com/3d-models/2003-honda-jazz-937f42a249fd4aa7970ca461b33d89b7
-- lancer03.glb   : "2006 Mitsubishi Lancer Evolution IX MR" by Ddiaz Design (@ddiaz-design) — CC BY-NC-SA
-                   https://sketchfab.com/3d-models/2006-mitsubishi-lancer-evolution-ix-mr-f0509bed976d453c92dfcd83a5ac14e5
 - baleno99.glb   : "Suzuki Esteem 1998" by temp0.crazy (@temp0.crazy) — CC Attribution
                    https://sketchfab.com/3d-models/suzuki-esteem-1998-d0ef65285179484191b75602d67804a1
 - accord03.glb   : "Honda Accord Sedan UK 2003" by Nieve5677 (@niev) — CC Attribution
                    https://sketchfab.com/3d-models/honda-accord-sedan-uk-2003-baa08e5aea7a4f638d98db2050c21112
-- e46.glb        : "Low Poly Car - BMW E46 1998" by roh3d (@roh3d) — CC Attribution
-                   https://sketchfab.com/3d-models/low-poly-car-bmw-e46-1998-d9bfd8126e754164b48ded833c017bbf
-- w210.glb       : "2002 Mercedes-Benz E320 W210 4Matic Sedan" by Ddiaz Design (@ddiaz-design) — CC BY-NC-SA
-                   https://sketchfab.com/3d-models/2002-mercedes-benz-e320-w210-4matic-sedan-5ddd3b440cf0496782948d765b8ef0c4
 
 Wave 2 Fidelity Upgrade (v51 — 13 cars upgraded + lossless meshopt across all 33 GLBs):
 - mehran.glb     : "Maruti 800 Type 3" by @som049411 — CC Attribution
 - fx.glb         : "Suzuki Maruti 800 with HQ interior 1986" by Nieve5677 (@niev) — CC Attribution
-- accord.glb     : "Honda Accord 1993" (CB7) — UV-safe simplified via meshoptimizer
 - starlet.glb    : "Toyota Starlet KP61" — upgraded from low-poly box
 - pajero.glb     : "Mitsubishi Pajero 1998 4x4" — cyclorama stripped, glass & interior intact
-- e30.glb        : "1988 BMW M3 Evolution II E30" by Ddiaz Design (@ddiaz-design) — CC BY-NC-SA
-- e46.glb        : "2003 BMW M3 E46 Coupe" by Ddiaz Design (@ddiaz-design) — CC BY-NC-SA
 - corolla.glb    : "Toyota Corolla 1996 EU" by mgarageltd. — CC Attribution
 - audi100.glb    : "Audi 100 C4" by Nieve5677 (@niev) — CC Attribution
 - civic01.glb    : "Honda Civic Mk7 Sedan 2001" by Nieve5677 (@niev) — CC Attribution
-- city03.glb     : "Honda Jazz 1.4 DSi SE Sport '01" — upgraded w/ dedicated carpaint
 - cuore2000.glb  : "1998 Daihatsu Mira 3-door L700" by Game_mode (@Game_mode) — CC BY-NC
 
 Pedestrian Character Models (`assets/models/people/*.glb`):

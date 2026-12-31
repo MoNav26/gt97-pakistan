@@ -12,7 +12,7 @@ Signature cues:
 Run headlessly:
     blender --background --python tools/blender/build_e30.py
 Exports:
-    assets/models/e30.glb
+    assets/models/e30-original.glb
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ SPEC: Dict[str, Any] = {
     "id": "e30",
     "name": "BMW 320i E30 1990",
     "dims": [4.32, 1.65, 1.38],
-    "plate_text": "LHR-90",
+    "plate_text": "GT97",
     "plate_city": "LHR",
     "plate_style": "white",
     # Iconic E30 Brilliant Red (Zinnoberrot/Brillantrot tribute)
@@ -53,6 +53,8 @@ SPEC: Dict[str, Any] = {
     "subsurf_level": 1,
     "bumper_style": "body",
     "body_style": "sedan",
+    "open_cabin_floor": True, "runtime_steering": True, "runtime_rearview": True,
+    "seat_anchor": (.45,-.13,.30),
     # 13 multi-station lofted cross-sections (rear -> front): crisp boxy 3-box shark-nose rake
     "stations": [
         # Upright square E30 rear tail
@@ -242,8 +244,7 @@ def _add_e30_signature_trim(mats: Dict[str, Any]) -> Dict[str, Any]:
             st_x = kx + ((si / 4.0) * 2.0 - 1.0) * (kw * 0.30)
             lib._add_beveled_box_bm(trim_bm, (st_x, ky, kz + 0.005), (0.008, kh - 0.032, 0.014), bevel=0.001)
 
-    # Roundel badge sitting right above the twin kidneys
-    lib._add_cylinder_bm(chrome_bm, (0.0, ky + kh * 0.5 + 0.036, z_f + 0.014), 0.028, 0.028, 0.010, segments=14, axis="z")
+    # No manufacturer roundel or badge on this independently generated mesh.
 
     # 2) Signature E30 amber corner turn signals recessed cleanly into the front bumper
     bump_z = z_f + float(fcfg["bumper_depth"]) * 0.88
@@ -276,7 +277,7 @@ def _add_e30_signature_trim(mats: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def build(out_glb: str | None = None, preview_dir: str | None = r"C:\scratch\previews") -> Dict[str, Any]:
+def build(out_glb: str | None = None, preview_dir: str | None = None) -> Dict[str, Any]:
     """Build BMW 320i E30 (1990) and export standardized `.glb`."""
     lib.reset_scene()
     car_id = str(SPEC["id"])
@@ -327,7 +328,7 @@ def build(out_glb: str | None = None, preview_dir: str | None = r"C:\scratch\pre
     lib._join_objects(cal_objs, "Brakes_Static", sharp_angle_deg=40.0)
 
     if out_glb is None:
-        out_glb = str(_HERE.parents[1] / "assets" / "models" / f"{car_id}.glb")
+        out_glb = str(_HERE.parents[1] / "assets" / "models" / f"{car_id}-original.glb")
     return lib.finalize_and_export(car_id, dims, out_glb, preview_dir=preview_dir)
 
 

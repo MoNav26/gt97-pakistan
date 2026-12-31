@@ -44,7 +44,7 @@ SPEC: Dict[str, Any] = {
     "id": "potohar",
     "name": "Suzuki Potohar 1988",
     "dims": [3.42, 1.46, 1.68],
-    "plate_text": "QTA-88",
+    "plate_text": "GT97",
     "plate_city": "QTA",
     "plate_style": "white",
     # Heritage Potohar / SJ410 forest teal-green (recolored by Garage swatches)
@@ -64,6 +64,8 @@ SPEC: Dict[str, Any] = {
     "subsurf_level": 1,
     "bumper_style": "matte",
     "body_style": "suv",
+    "open_cabin_floor": True, "runtime_steering": True, "runtime_rearview": True,
+    "seat_anchor": (0.64, -0.06, 0.24),
     # 13 stations sorted rear -> front (z span -1.52..+1.58 + spare tire & bumpers -> ~3.42 m)
     "stations": [
         # Flat upright rear tailgate face
@@ -125,7 +127,7 @@ SPEC: Dict[str, Any] = {
         "air_dam": False,
         "fog_lamps": False,
         "plate_y": 0.44,
-        "emblem_chrome": True,
+        "emblem_chrome": False,
     },
     "rear": {
         "taillight_style": "cluster",
@@ -173,92 +175,12 @@ SPEC: Dict[str, Any] = {
 }
 
 
-def _add_potohar_signature_trim(mats: Dict[str, Any]) -> Any:
-    """Add SJ410 cowl louvers, exposed door hinges, sill rocker guard & compact front nudge bar."""
-    import bmesh
+def build(out_glb=None,preview_dir=None):
+    # First-party car geometry; no imported mesh or manufacturer badges.
+    out_glb=out_glb or str(_THIS_DIR.parents[1]/"assets"/"models"/"potohar-original.glb")
+    SPEC["rear"]["exhaust_count"]=1
+    from nfs_style_lib import build_car_from_spec
+    return build_car_from_spec(SPEC,out_glb=out_glb,preview_dir=preview_dir)
 
-    bm = bmesh.new()
-    # 1) Twin side hood cowl vent louvers just forward of the windshield
-    for sx in (-1.0, 1.0):
-        for dy in (0.0, 0.026):
-            _add_beveled_box_bm(bm, (sx * 0.565, 0.962 - dy, 0.58), (0.095, 0.012, 0.085), bevel=0.002)
-
-    # 2) Exposed exterior steel door hinges (upper & lower) along front door seam
-    for sx in (-1.0, 1.0):
-        for hy in (0.64, 0.88):
-            _add_beveled_box_bm(bm, (sx * 0.660, hy, 0.36), (0.026, 0.048, 0.058), bevel=0.004)
-
-    # 3) Rocker sill side protection bars between front & rear fender flares
-    for sx in (-1.0, 1.0):
-        _add_beveled_box_bm(bm, (sx * 0.652, 0.33, 0.04), (0.042, 0.095, 1.18), bevel=0.008)
-
-    # 4) Classic compact matte-black tubular front bullbar / grille guard (matches SJ410 ref)
-    z_bar = 1.725
-    # Left & right vertical uprights from front bumper up to headlamp level
-    for sx in (-1.0, 1.0):
-        _add_strut_bm(bm, (sx * 0.31, 0.44, 1.65), (sx * 0.31, 0.47, z_bar), 0.028, 0.028, bevel=0.004)
-        _add_strut_bm(bm, (sx * 0.31, 0.47, z_bar), (sx * 0.31, 0.82, z_bar), 0.028, 0.028, bevel=0.004)
-        _add_strut_bm(bm, (sx * 0.54, 0.56, z_bar - 0.015), (sx * 0.54, 0.80, z_bar - 0.015), 0.022, 0.022, bevel=0.003)
-    # Upper & lower horizontal crossbars spanning across the vertical slatted grille
-    _add_strut_bm(bm, (-0.54, 0.80, z_bar - 0.015), (0.54, 0.80, z_bar - 0.015), 0.026, 0.026, bevel=0.004)
-    _add_strut_bm(bm, (-0.54, 0.56, z_bar - 0.015), (0.54, 0.56, z_bar - 0.015), 0.026, 0.026, bevel=0.004)
-    return _finish_bmesh_object(bm, "Potohar_Signature_Trim", mats["Trim_Matte"], sharp_angle_deg=38.0)
-
-
-def build(out_glb: str | None = None, preview_dir: str | None = "scratch/previews") -> Dict[str, Any]:
-    if not _HAS_BPY:
-        raise RuntimeError("build_potohar.py must be run inside Blender (`blender --background --python ...`).")
-
-    reset_scene()
-    car_id = str(SPEC["id"])
-    dims = SPEC["dims"]
-    mats = make_materials(SPEC)
-
-    body = build_sculpted_body(SPEC, mats)
-    front = build_fascia_front(SPEC, mats)
-    rear = build_fascia_rear(SPEC, mats)
-    acc = build_accessories(SPEC, mats)
-    sig_trim = _add_potohar_signature_trim(mats)
-
-    body_parts = body["body_objs"] + front["body_objs"] + rear["body_objs"] + acc["body_objs"]
-    _join_objects(body_parts, "Body_Paint", sharp_angle_deg=40.0)
-
-    trim_parts = (
-        body["trim_objs"]
-        + [front["trim"], rear["trim"], sig_trim]
-        + front["trim_objs"]
-        + rear["trim_objs"]
-        + acc["trim_objs"]
-    )
-    _join_objects(trim_parts, "Trim_Matte", sharp_angle_deg=38.0)
-
-    chrome_parts = [front["chrome"], rear["chrome"]] + front["chrome_objs"] + rear["chrome_objs"] + acc["chrome_objs"]
-    _join_objects(chrome_parts, "Chrome_Trim", sharp_angle_deg=42.0)
-
-    _join_objects([front["amber"], rear["amber"]], "Amber_Signals", sharp_angle_deg=42.0)
-
-    wheel_r = float(SPEC["wheel_r"])
-    wheel_w = float(SPEC["wheel_w"])
-    track_h = float(SPEC["wheel_track_half"])
-    wz_f = float(SPEC["wheel_z_front"])
-    wz_r = float(SPEC["wheel_z_rear"])
-    w_style = str(SPEC["wheel_style"])
-
-    cal_objs = []
-    for wname, wpos in (
-        ("Wheel_FL", (track_h, wheel_r, wz_f)),
-        ("Wheel_FR", (-track_h, wheel_r, wz_f)),
-        ("Wheel_RL", (track_h, wheel_r, wz_r)),
-        ("Wheel_RR", (-track_h, wheel_r, wz_r)),
-    ):
-        _, cal = build_wheel(wname, wpos, wheel_r, wheel_w, w_style, mats)
-        cal_objs.append(cal)
-    _join_objects(cal_objs, "Brakes_Static", sharp_angle_deg=40.0)
-
-    if out_glb is None:
-        out_glb = str(Path(__file__).resolve().parents[2] / "assets" / "models" / f"{car_id}.glb")
-    return finalize_and_export(car_id, dims, out_glb, preview_dir=preview_dir)
-
-
-if __name__ == "__main__":
+if __name__=="__main__":
     build()

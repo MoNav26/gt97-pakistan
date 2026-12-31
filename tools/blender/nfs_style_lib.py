@@ -879,6 +879,7 @@ def _hull_half_profile(
     wheel_cy: float,
     arch_flare: float,
     is_cabin_zone: bool,
+    open_cabin_floor: bool = False,
 ) -> List[Tuple[float, float, float]]:
     """Return 8-point +X half cross-section `(x, y, crease_weight)` from bottom centerline to top centerline."""
     z = float(st["z"])
@@ -920,8 +921,8 @@ def _hull_half_profile(
             (w_mid + flare_x, y_mid, 0.12),                            # 4: sculpted door/fender bulge
             (w_belt + flare_x * 0.28, y_shoulder, 0.42),               # 5: upper shoulder crease
             (w_belt * 0.97, y_belt, max(0.58, crease_base)),           # 6: crisp beltline sill
-            (w_belt * 0.80, sill_y, 0.45),                             # 7: interior window ledge
-            (0.0, sill_y - 0.03, 0.0),                                 # 8: cabin deck center
+            (w_belt * 0.80, y_bot + 0.09 if open_cabin_floor else sill_y, 0.45), # 7: real cabin footwell/ledge
+            (0.0, y_bot + 0.08 if open_cabin_floor else sill_y - 0.03, 0.0),  # 8: cabin floor/deck
         ]
     else:
         hood_mid_y = _lerp(y_belt, y_top, 0.55) + crown * 0.55
@@ -969,7 +970,7 @@ def build_sculpted_body(spec: Dict[str, Any], mats: Dict[str, "bpy.types.Materia
         z = float(st["z"])
         # Open cabin zone strictly inside [cab_z_min, cab_z_max] (endpoints close into cowl/deck)
         in_cab = (cab_z_min + 0.015) < z < (cab_z_max - 0.015)
-        prof = _hull_half_profile(st, wheel_zs, arch_r, wheel_r, arch_flare, in_cab)
+        prof = _hull_half_profile(st, wheel_zs, arch_r, wheel_r, arch_flare, in_cab, bool(spec.get("open_cabin_floor",False)))
         r_verts: List["bmesh.types.BMVert"] = []
         r_cr: List[float] = []
         for x, y, cr in prof:
@@ -1417,23 +1418,43 @@ def _build_greenhouse(
     # Instrument cluster binnacle + steering wheel (Pakistan is RHD -> -X!)
     drv_x = (-cab_w * 0.27) if rhd else (cab_w * 0.27)
     _add_beveled_box_bm(int_bm, (drv_x, dash_y + 0.11, dash_z + 0.03), (0.30, 0.09, 0.20), bevel=0.02)
-    # Steering wheel rim approximated as 12-seg torus ring
+    # Original replacements have a dedicated source steering mesh so the
+    # game can swap it for its animated right-hand-drive wheel, not double it.
+    steering_bm = bmesh.new() if spec.get("runtime_steering",False) else int_bm
     sw_cx, sw_cy, sw_cz = drv_x, dash_y + 0.05, dash_z - 0.20
     sw_r = 0.145
-    for k in range(12):
-        a0 = 2.0 * math.pi * k / 12.0
-        a1 = 2.0 * math.pi * (k + 1) / 12.0
+    for k in range(16 if spec.get("runtime_steering",False) else 12):
+        n = 16 if spec.get("runtime_steering",False) else 12
+        a0 = 2.0 * math.pi * k / n
+        a1 = 2.0 * math.pi * (k + 1) / n
         p0 = (sw_cx + math.cos(a0) * sw_r, sw_cy + math.sin(a0) * sw_r * 0.90, sw_cz + math.sin(a0) * sw_r * 0.42)
         p1 = (sw_cx + math.cos(a1) * sw_r, sw_cy + math.sin(a1) * sw_r * 0.90, sw_cz + math.sin(a1) * sw_r * 0.42)
-        _add_strut_bm(int_bm, p0, p1, 0.022, 0.022, bevel=0.002)
+        _add_strut_bm(steering_bm, p0, p1, 0.022, 0.022, bevel=0.002)
+    if spec.get("runtime_steering",False):
+        _add_beveled_box_bm(steering_bm, (sw_cx,sw_cy,sw_cz), (.12,.08,.045),bevel=.014)
+        _finish_bmesh_object(steering_bm, "SteeringWheel", mats["Interior_Dark"], sharp_angle_deg=42.0)
 
-    # Front seats + headrests
+    # Front seats + headrests. Anchored, upholstered adult seats with actual
+    # cushion geometry in the two first-party replacements.
     seat_z = _lerp(float(s_rear_base["z"]), float(s_front_base["z"]), 0.56)
     seat_y_top = float(s_front_base["y_belt"]) + 0.02
     for sx in (-1.0, 1.0):
         stx = sx * cab_w * 0.25
-        _add_beveled_box_bm(int_bm, (stx, seat_y_top - 0.18, seat_z), (cab_w * 0.30, 0.40, 0.11), rot_x=-0.20, bevel=0.025)
-        _add_beveled_box_bm(int_bm, (stx, seat_y_top + 0.08, seat_z - 0.06), (cab_w * 0.15, 0.14, 0.08), bevel=0.02)
+        if spec.get("seat_anchor"):
+            hip_y,hip_z,rake = spec["seat_anchor"]
+            # Cushion top is just below pelvis; backrest follows seatback rake.
+            _add_beveled_box_bm(int_bm, (stx,hip_y-.105,hip_z+.11), (.43,.13,.46), bevel=.045,bevel_segments=3)
+            _add_beveled_box_bm(int_bm, (stx,hip_y+.18,hip_z-.14), (.43,.48,.13), rot_x=-rake,bevel=.045,bevel_segments=3)
+            _add_beveled_box_bm(int_bm, (stx,hip_y+.53,hip_z-.24), (.23,.15,.11), bevel=.033,bevel_segments=3)
+            # Subtle bolsters, seating rails and center console.
+            for side in (-1,1):
+                _add_beveled_box_bm(int_bm,(stx+side*.176,hip_y-.06,hip_z+.10),(.085,.12,.40),bevel=.035,bevel_segments=2)
+        else:
+            _add_beveled_box_bm(int_bm, (stx, seat_y_top - 0.18, seat_z), (cab_w * 0.30, 0.40, 0.11), rot_x=-0.20, bevel=0.025)
+            _add_beveled_box_bm(int_bm, (stx, seat_y_top + 0.08, seat_z - 0.06), (cab_w * 0.15, 0.14, 0.08), bevel=0.02)
+    if spec.get("seat_anchor"):
+        hip_y,hip_z,_=spec["seat_anchor"]
+        _add_beveled_box_bm(int_bm,(0,hip_y-.03,hip_z+.25),(.18,.18,.68),bevel=.035,bevel_segments=2)
 
     # Rear bench top + twin headrests
     rseat_z = _lerp(float(s_rear_base["z"]), float(s_front_base["z"]), 0.24)
@@ -1445,7 +1466,7 @@ def _build_greenhouse(
     # Full dark interior floor tub + rear parcel shelf / cargo deck (closes hollow view through Glass_Rear)
     cab_span_z = max(0.3, float(s_front_base["z"]) - float(s_rear_base["z"]) - 0.06)
     cab_mid_z = (float(s_front_base["z"]) + float(s_rear_base["z"])) * 0.5
-    tub_y = min(float(s_rear_base["y_belt"]), float(s_front_base["y_belt"])) - 0.22
+    tub_y = 0.225 if spec.get("open_cabin_floor",False) else min(float(s_rear_base["y_belt"]), float(s_front_base["y_belt"])) - 0.22
     _add_beveled_box_bm(int_bm, (0.0, tub_y, cab_mid_z), (cab_w * 0.94, 0.06, cab_span_z), bevel=0.01)
     shelf_z0 = float(s_rear_base["z"]) + 0.02
     shelf_z1 = max(shelf_z0 + 0.08, rseat_z - 0.02)
@@ -1459,10 +1480,11 @@ def _build_greenhouse(
     _add_beveled_box_bm(int_bm, (0.0, tub_y + 0.09, shelf_z0 + 0.03), (cab_w * 0.92, 0.20, 0.06), bevel=0.01)
 
     # Center rear-view mirror suspended from windshield header
-    rm_y = float(s_roof_f["y_top"]) - 0.10
-    rm_z = float(s_roof_f["z"]) - 0.08
-    _add_strut_bm(int_bm, (0.0, rm_y + 0.06, rm_z + 0.02), (0.0, rm_y, rm_z - 0.01), 0.016, 0.016, bevel=0.0)
-    _add_beveled_box_bm(int_bm, (0.0, rm_y, rm_z - 0.02), (0.14, 0.045, 0.020), bevel=0.004)
+    if not spec.get("runtime_rearview",False):
+        rm_y = float(s_roof_f["y_top"]) - 0.10
+        rm_z = float(s_roof_f["z"]) - 0.08
+        _add_strut_bm(int_bm, (0.0, rm_y + 0.06, rm_z + 0.02), (0.0, rm_y, rm_z - 0.01), 0.016, 0.016, bevel=0.0)
+        _add_beveled_box_bm(int_bm, (0.0, rm_y, rm_z - 0.02), (0.14, 0.045, 0.020), bevel=0.004)
 
     int_obj = _finish_bmesh_object(int_bm, "Interior", mats["Interior_Dark"], sharp_angle_deg=42.0)
 
@@ -1890,10 +1912,15 @@ def build_fascia_rear(spec: Dict[str, Any], mats: Dict[str, "bpy.types.Material"
 
     # Chrome exhaust tip(s) (hollow look with dark inner bore)
     for e_i in range(max(1, exh_count)):
-        ex = exh_x + e_i * (exh_r * 2.8)
+        positions=rcfg.get("exhaust_positions")
+        ex = positions[e_i] if positions else exh_x + e_i * (exh_r * 2.8)
         ey = max(0.18, b_y - b_h * 0.52)
         ez = z_r - b_d * 0.72
-        _add_cylinder_bm(chrome_bm, (ex, ey, ez), exh_r, exh_r, 0.15, segments=12, axis="z")
+        # Named first-party tips give the runtime an exact physical NOS anchor.
+        tip_bm=bmesh.new() if spec.get("runtime_rearview",False) else chrome_bm
+        _add_cylinder_bm(tip_bm, (ex, ey, ez), exh_r, exh_r, 0.15, segments=12, axis="z")
+        if tip_bm is not chrome_bm:
+            _finish_bmesh_object(tip_bm, f"ExhaustTip_{e_i+1}",mats["Chrome_Trim"],sharp_angle_deg=42.0)
         _add_cylinder_bm(trim_bm, (ex, ey, ez - 0.072), exh_r * 0.76, exh_r * 0.76, 0.020, segments=10, axis="z")
 
     # Rear regional Pakistani license plate (`Plate_Rear`) + recessed dark surround

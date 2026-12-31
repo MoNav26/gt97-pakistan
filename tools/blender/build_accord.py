@@ -9,7 +9,7 @@ trim, dual chrome exhaust tips, and subtle rectangular bumper fog lamps.
 Run headlessly:
     blender --background --python tools/blender/build_accord.py
 Exports:
-    assets/models/accord.glb
+    assets/models/accord-original.glb
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ SPEC: Dict[str, Any] = {
     "id": "accord",
     "name": "Honda Accord CB7 1990",
     "dims": [4.68, 1.72, 1.38],
-    "plate_text": "ICT-90",
+    "plate_text": "GT97",
     "plate_city": "ICT",
     "plate_style": "white",
     # Classic CB7 Bordeaux Red / Burgundy showroom finish (Garages recolor dynamically)
@@ -50,6 +50,8 @@ SPEC: Dict[str, Any] = {
     "subsurf_level": 1,
     "bumper_style": "body",
     "body_style": "sedan",
+    "open_cabin_floor": True, "runtime_steering": True, "runtime_rearview": True,
+    "seat_anchor": (0.45, -0.12, 0.3),
     # 13 multi-station lofted cross-sections (rear -> front): low cowl, wide taut GT saloon
     "stations": [
         # Rear bumper valance plane
@@ -163,7 +165,7 @@ SPEC: Dict[str, Any] = {
         "fog_lamps": True,
         "fog_style": "rect",
         "plate_y": 0.300,
-        "emblem_chrome": True,
+        "emblem_chrome": False,
     },
     "rear": {
         "taillight_style": "bar",
@@ -208,172 +210,22 @@ SPEC: Dict[str, Any] = {
 }
 
 
-def _add_accord_signature_trim(mats: Dict[str, Any]) -> Dict[str, List[Any]]:
-    """Add CB7 chrome greenhouse window surrounds, chrome grille frame, and black bumper impact strips."""
-    import bmesh
+def build(out_glb=None,preview_dir=None):
+    # First-party car geometry; no imported mesh or manufacturer badges.
+    out_glb=out_glb or str(_HERE.parents[1]/"assets"/"models"/"accord-original.glb")
+    # The game roster is the 4.32 m slot. Shorten only the longitudinal stations
+    # and wheelbase; preserve adult cabin height and width from the original recipe.
+    import copy
+    spec=copy.deepcopy(SPEC); k=4.32/float(spec["dims"][0]);spec["dims"][0]=4.32
+    for section in spec["stations"]:section["z"]*=k
+    for key in ("wheel_z_front","wheel_z_rear"):spec[key]*=k
+    for key in ("b_z",):
+        if key in spec["pillars"]:spec["pillars"][key]*=k
+    for key in ("mirror_z","fuel_z"):
+        if key in spec["accessories"]:spec["accessories"][key]*=k
+    if "handle_zs" in spec["accessories"]:spec["accessories"]["handle_zs"]=[v*k for v in spec["accessories"]["handle_zs"]]
+    spec["rear"]["exhaust_count"]=1
+    return lib.build_car_from_spec(spec,out_glb=out_glb,preview_dir=preview_dir)
 
-    chrome_bm = bmesh.new()
-    trim_bm = bmesh.new()
-
-    raw_st = sorted(SPEC["stations"], key=lambda s: float(s["z"]))
-    cab_start, cab_end = lib._default_cabin_bounds(raw_st)
-    cab_st = raw_st[cab_start : cab_end + 1]
-    roof_st = [s for s in cab_st if float(s["y_top"]) - float(s["y_belt"]) > 0.18] or cab_st
-
-    s_rear_base = cab_st[0]
-    s_front_base = cab_st[-1]
-    s_roof_r = roof_st[0]
-    s_roof_f = roof_st[-1]
-
-    # 1) Full chrome window trim frame (beltline sill + upper roof arch + A/C outer edges)
-    for sx in (-1.0, 1.0):
-        # Upper chrome roof-rail trim along side windows
-        for k in range(len(roof_st) - 1):
-            r0, r1 = roof_st[k], roof_st[k + 1]
-            lib._add_strut_bm(
-                chrome_bm,
-                (sx * (float(r0["w_top"]) + 0.008), float(r0["y_top"]) - 0.024, float(r0["z"])),
-                (sx * (float(r1["w_top"]) + 0.008), float(r1["y_top"]) - 0.024, float(r1["z"])),
-                0.015,
-                0.014,
-                bevel=0.002,
-            )
-        # Lower chrome beltline window molding
-        for k in range(len(cab_st) - 1):
-            c0, c1 = cab_st[k], cab_st[k + 1]
-            lib._add_strut_bm(
-                chrome_bm,
-                (sx * (float(c0["w_belt"]) - 0.002), float(c0["y_belt"]) + 0.010, float(c0["z"])),
-                (sx * (float(c1["w_belt"]) - 0.002), float(c1["y_belt"]) + 0.010, float(c1["z"])),
-                0.016,
-                0.013,
-                bevel=0.002,
-            )
-        # Outer chrome A-pillar edge accent
-        lib._add_strut_bm(
-            chrome_bm,
-            (sx * (float(s_front_base["w_belt"]) - 0.002), float(s_front_base["y_belt"]) + 0.008, float(s_front_base["z"]) - 0.02),
-            (sx * (float(s_roof_f["w_top"]) + 0.008), float(s_roof_f["y_top"]) - 0.024, float(s_roof_f["z"]) - 0.02),
-            0.014,
-            0.014,
-            bevel=0.002,
-        )
-        # Outer chrome C-pillar window edge accent (swept CB7 kick)
-        lib._add_strut_bm(
-            chrome_bm,
-            (sx * (float(s_rear_base["w_belt"]) - 0.002), float(s_rear_base["y_belt"]) + 0.008, float(s_rear_base["z"]) + 0.03),
-            (sx * (float(s_roof_r["w_top"]) + 0.008), float(s_roof_r["y_top"]) - 0.024, float(s_roof_r["z"]) + 0.02),
-            0.015,
-            0.014,
-            bevel=0.002,
-        )
-
-    # 2) Signature thin chrome frame around the CB7 horizontal grille
-    z_f = float(raw_st[-1]["z"]) + 0.012
-    fcfg = SPEC["front"]
-    gr_w = float(fcfg["grille_w"])
-    gr_h = float(fcfg["grille_h"])
-    gr_y = float(fcfg["grille_y"])
-    for sy in (-1.0, 1.0):
-        lib._add_beveled_box_bm(
-            chrome_bm,
-            (0.0, gr_y + sy * gr_h * 0.50, z_f + 0.014),
-            (gr_w + 0.020, 0.010, 0.016),
-            bevel=0.002,
-        )
-    for sx in (-1.0, 1.0):
-        lib._add_beveled_box_bm(
-            chrome_bm,
-            (sx * (gr_w * 0.50 + 0.004), gr_y, z_f + 0.014),
-            (0.012, gr_h + 0.010, 0.016),
-            bevel=0.002,
-        )
-
-    # 3) Matte black mid-bumper impact strips wrapping front & rear bumpers (iconic CB7 detail!)
-    z_f_bump = z_f + float(fcfg["bumper_depth"]) * 0.86
-    w_f_bump = float(raw_st[-1]["w_belt"]) * 2.0 + 0.056
-    lib._add_beveled_box_bm(trim_bm, (0.0, float(fcfg["bumper_y"]) + 0.048, z_f_bump), (w_f_bump, 0.032, 0.020), bevel=0.004)
-    for sx in (-1.0, 1.0):
-        lib._add_beveled_box_bm(
-            trim_bm,
-            (sx * (w_f_bump * 0.5 - 0.008), float(fcfg["bumper_y"]) + 0.048, z_f - 0.13),
-            (0.020, 0.032, 0.31),
-            bevel=0.003,
-        )
-
-    rcfg = SPEC["rear"]
-    z_r = float(raw_st[0]["z"]) - 0.012
-    z_r_bump = z_r - float(rcfg["bumper_depth"]) * 0.86
-    w_r_bump = float(raw_st[0]["w_belt"]) * 2.0 + 0.056
-    lib._add_beveled_box_bm(trim_bm, (0.0, float(rcfg["bumper_y"]) + 0.048, z_r_bump), (w_r_bump, 0.032, 0.020), bevel=0.004)
-    for sx in (-1.0, 1.0):
-        lib._add_beveled_box_bm(
-            trim_bm,
-            (sx * (w_r_bump * 0.5 - 0.008), float(rcfg["bumper_y"]) + 0.048, z_r + 0.13),
-            (0.020, 0.032, 0.31),
-            bevel=0.003,
-        )
-
-    return {
-        "chrome_objs": [lib._finish_bmesh_object(chrome_bm, "Accord_Chrome_Window_Trim", mats["Chrome_Trim"], sharp_angle_deg=42.0)],
-        "trim_objs": [lib._finish_bmesh_object(trim_bm, "Accord_Bumper_Moldings", mats["Trim_Matte"], sharp_angle_deg=38.0)],
-    }
-
-
-def build(out_glb: str | None = None, preview_dir: str | None = "scratch/previews") -> Dict[str, Any]:
-    """Build Honda Accord CB7 and export standardized `.glb`."""
-    lib.reset_scene()
-    car_id = str(SPEC["id"])
-    dims = SPEC["dims"]
-    mats = lib.make_materials(SPEC)
-
-    body = lib.build_sculpted_body(SPEC, mats)
-    front = lib.build_fascia_front(SPEC, mats)
-    rear = lib.build_fascia_rear(SPEC, mats)
-    acc = lib.build_accessories(SPEC, mats)
-    sig = _add_accord_signature_trim(mats)
-
-    lib._join_objects(
-        body["body_objs"] + front["body_objs"] + rear["body_objs"] + acc["body_objs"],
-        "Body_Paint",
-        sharp_angle_deg=40.0,
-    )
-    lib._join_objects(
-        body["trim_objs"] + [front["trim"], rear["trim"]] + front["trim_objs"] + rear["trim_objs"] + acc["trim_objs"] + sig["trim_objs"],
-        "Trim_Matte",
-        sharp_angle_deg=38.0,
-    )
-    lib._join_objects(
-        [front["chrome"], rear["chrome"]] + front["chrome_objs"] + rear["chrome_objs"] + acc["chrome_objs"] + sig["chrome_objs"],
-        "Chrome_Trim",
-        sharp_angle_deg=42.0,
-    )
-    lib._join_objects(
-        [front["amber"], rear["amber"]],
-        "Amber_Signals",
-        sharp_angle_deg=42.0,
-    )
-
-    wheel_r = float(SPEC["wheel_r"])
-    wheel_w = float(SPEC["wheel_w"])
-    track_h = float(SPEC["wheel_track_half"])
-    wz_f = float(SPEC["wheel_z_front"])
-    wz_r = float(SPEC["wheel_z_rear"])
-    cal_objs = []
-    for wname, wpos in (
-        ("Wheel_FL", (track_h, wheel_r, wz_f)),
-        ("Wheel_FR", (-track_h, wheel_r, wz_f)),
-        ("Wheel_RL", (track_h, wheel_r, wz_r)),
-        ("Wheel_RR", (-track_h, wheel_r, wz_r)),
-    ):
-        _, cal = lib.build_wheel(wname, wpos, wheel_r, wheel_w, str(SPEC["wheel_style"]), mats)
-        cal_objs.append(cal)
-    lib._join_objects(cal_objs, "Brakes_Static", sharp_angle_deg=40.0)
-
-    if out_glb is None:
-        out_glb = str(_HERE.parents[1] / "assets" / "models" / f"{car_id}.glb")
-    return lib.finalize_and_export(car_id, dims, out_glb, preview_dir=preview_dir)
-
-
-if __name__ == "__main__":
+if __name__=="__main__":
     build()

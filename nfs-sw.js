@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v86.4`;
+const CACHE_NAME = `${CACHE_PREFIX}v86.5`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -30,6 +30,7 @@ const SHELL = [
   './vendor/three-shaders.js',
   './vendor/three-postfx.js',
   './vendor/car-models.js',
+  './assets/models/e30-original.glb','./assets/models/city03-original.glb','./assets/models/lancer-original.glb','./assets/models/lancer03-original.glb','./assets/models/e46-original.glb','./assets/models/w210-original.glb','./assets/models/accord-original.glb','./assets/models/potohar-original.glb',
   './vendor/three-showroom.js',
   './vendor/nfs-platform.js',
   './vendor/nfs-audio-ext.js',

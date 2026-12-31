@@ -15,13 +15,13 @@ THREE.TextureLoader.prototype.load = function (url, done) { done(new THREE.Textu
 const loader = new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 function triangleCount(root) {
   let count = 0;
-  root.traverse(o => {
+  root.traverseVisible(o => {
     if (o.isMesh) count += (o.geometry.index || o.geometry.attributes.position).count / 3;
   });
   return count;
 }
 
-function verifyWheels(id, model, wheels, scene) {
+function verifyWheels(id, model, wheels, scene, removedFactoryMirror=0) {
   assert.equal(wheels.length,4,id+' should have exactly four pivots');
   assert.equal(wheels.filter(w=>w.userData.front).length,2,id+' front axle');
   const corners=new Set(), moving=new Set();
@@ -54,14 +54,14 @@ function verifyWheels(id, model, wheels, scene) {
     assert.ok(new THREE.Box3().setFromObject(o,true).min.y>.05,id+' static tread on '+o.name);
   });
   if (['fx','mehran','swift','civic95','accord','lancer03'].includes(id)) {
-    assert.equal(triangleCount(model),triangleCount(scene),id+' lost or duplicated triangles');
+    assert.equal(triangleCount(model),triangleCount(scene)-removedFactoryMirror,id+' lost or duplicated non-mirror triangles');
   }
 }
 async function run() {
   const html=fs.readFileSync('index.html','utf8');
   const roster=require('node:vm').runInNewContext(html.match(/window\.NFS_CARS\s*=\s*(\[[\s\S]*?\n\]);/)[1]);
   for (const spec of roster) {
-    const id=spec.id, f=id+'.glb';
+    const id=spec.id, f=id+(['e30','city03','lancer','lancer03','e46','w210','accord','potohar'].includes(id)?'-original':'')+'.glb';
     const data=fs.readFileSync('assets/models/'+f);
     const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
     NFSCarModels.registerExternalModel(id,scene);
@@ -76,7 +76,7 @@ async function run() {
     assert.ok(appearance.userData.cabinGlow.intensity>baseIntensity,id+' pulse did not react');
     NFSCarModels.updateAppearance(appearance,0,1,true);
     assert.ok(Math.abs(appearance.userData.cabinGlow.intensity-.36)<1e-4,id+' reduced motion not steady');
-    const isolated=['accord','cultus2000','pajero','w123','sunny','corolla'].includes(id);
+    const isolated=['accord','cultus2000','pajero','w123','sunny','corolla','e30','city03','lancer','lancer03','e46','w210','potohar'].includes(id);
     const livery=isolated?{rimColor:'#ffaa00',rimFinish:'polished',bodyFinish:'matte'}:undefined;
     const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race',livery});
     if(isolated){
@@ -99,7 +99,7 @@ async function run() {
     const bounds=new THREE.Box3().setFromObject(gridModel,true);
     assert.equal(triangleCount(gridModel),triangleCount(model),id+' batching lost triangles');
     assert.ok(Math.abs(bounds.min.y)<.001 && Math.abs(bounds.min.x+bounds.max.x)<.001,id+' grid bounds');
-    verifyWheels(id,gridModel,grid.userData.wheels,scene);
+    verifyWheels(id,gridModel,grid.userData.wheels,scene,grid.userData.factoryMirrorRemoved||0);
     let batches=0;
     gridModel.traverseVisible(part=>{
       if(!part.isMesh)return;
@@ -199,7 +199,7 @@ async function run() {
         assert.ok(size.x<size.y*.5, 'baked steering was not undone');
       }
     }
-    verifyWheels(id,model,wheels,scene);
+    verifyWheels(id,model,wheels,scene,car.userData.factoryMirrorRemoved||0);
     if (!process.argv.includes('--silhouettes')) continue;
     const lines=Array.from({length:6},()=>Array(39).fill(' '));
     const v=new THREE.Vector3();

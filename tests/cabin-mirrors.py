@@ -9,7 +9,7 @@ root=Path(__file__).resolve().parents[1]
 (root/'scratch').mkdir(exist_ok=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
-expected=set('merc70 fx khyber sunny e30 audi100 pajero mehran lancer bolan corolla civic96 baleno99 cuore2000 civic01 e46 w210 city03 accord03 corolla02 lancer03'.split())
+expected=set('merc70 fx khyber sunny audi100 pajero mehran bolan corolla civic96 baleno99 cuore2000 civic01 accord03 corolla02'.split())
 with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root))) as sv:
  threading.Thread(target=sv.serve_forever,daemon=True).start()
  with sync_playwright() as pw:
