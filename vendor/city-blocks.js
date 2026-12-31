@@ -520,6 +520,12 @@
         const zone=mod.zones.find(z=>n/route.N>=z.startFrac && n/route.N<z.endFrac)?.id;
         if (ring[0]>0 && ['clifton','dodarya','hanna-lake'].includes(zone)) continue;
         if (Math.abs(route.turn[n])>.027 || (route.gap[n] & (ring[0]>0 ? 1 : 2))) continue;
+        if(route.layout==='authentic'){
+          const side=ring[0]>0?1:-1, limit=(side>0?route.left:route.right)[n];
+          // Layout revisions must never relocate roadside buildings into
+          // another leg of the road on a hairpin or tighter switchback.
+          if(ring.some((v,i)=>i%2===0&&(v*side<17||v*side>limit-2)))continue;
+        }
         const {roofP,roofC}=batch;
         const a=route.heading[n], s=Math.sin(a), c=Math.cos(a);
         // Keep the survey side in the hash. Mirrored lots should not select

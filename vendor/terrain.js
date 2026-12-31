@@ -71,6 +71,7 @@
   };
   const pools = new WeakMap();
   const clamp = (x,lo=0,hi=1) => Math.max(lo,Math.min(x,hi));
+  const mixTerrain=(a,b,t)=>a+(b-a)*t;
   function smooth(from,to,v) {
     const f=clamp((v-from)/(to-from));
     return f*f*(3-2*f);
@@ -126,7 +127,7 @@
   // several kilometres away fit inside the existing 1000 m camera far plane.
   // Scale the vertical component by exactly the same factor to retain the
   // apparent elevation angle. The skirt hides near cells behind road terrain.
-  function makeHorizon(T,id,low,detail) {
+  function makeHorizon(T,id,low,detail,authentic=false) {
     const dem=atlas[id], values=atob(dem.data);
     const stride=low && dem.half>32 ? 2 : 1;
     const half=dem.half/stride, width=2*half+1;
@@ -160,7 +161,7 @@
     const geo=makeGeometry(T,pos,rgb,index);
     geo.computeVertexNormals();
     const uniforms={
-      sun:{value:new T.Vector3(.5,.6,.4).normalize()},
+      sun:{value:new T.Vector3(.5,.6,.4).normalize()},authentic:{value:authentic?1:0},
       haze:{value:new T.Color(0x9eabb8)},
       weather:{value:0},night:{value:0},
       exaggeration:{value:settings[id][3]},
@@ -174,6 +175,7 @@
       uniforms, vertexColors:true, side:T.DoubleSide,
       vertexShader:`
         uniform vec3 sun;
+        uniform float authentic;
         uniform float exaggeration;
         uniform float radius;
         uniform float relief;
@@ -206,6 +208,9 @@
           float above=smoothstep(32.,550.,position.y+modelMatrix[3].y);
           air=.20+.52*sqrt(remote)+.13*(1.-lift)-relief*(.045+.155*above);
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+          // Distance-compressed panoramas are background only. They must
+          // not occlude actual uncompressed valley and ridge geometry.
+          if(authentic>.5)gl_Position.z=gl_Position.w*.9997;
         }
       `,
       fragmentShader:`
@@ -286,9 +291,31 @@
   // Stamp the route into a world-locked elevation grid. At a switchback the
   // lower branch wins inside the pavement reserve, even if both legs project
   // onto a single grid cell. This avoids folded strips on hairpins.
+  const demCache=new WeakMap();
+  function sampleAuthentic(route,id,x,z) {
+    const dem=root.GTAuthenticDEM?.[id];
+    if(!dem||route.layout!=='authentic')return null;
+    let values=demCache.get(dem);
+    if(!values){
+      const bytes=atob(dem.data);values=new Int16Array(bytes.length/2);
+      for(let i=0;i<values.length;i++)values[i]=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
+      demCache.set(dem,values);
+    }
+    const u=(-x+route.originE-dem.x0)/dem.step,v=(z+route.originN-dem.z0)/dem.step;
+    if(u<0||v<0||u>=dem.width-1||v>=dem.height-1)return null;
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+    const at=(xx,zz)=>values[clamp(zz,0,dem.height-1)*dem.width+clamp(xx,0,dem.width-1)]*.1;
+    // Catmull-Rom interpolation preserves the original data points; clamp
+    // cubic overshoot to the local envelope so no artificial spikes appear.
+    const spline=(a,b,c,d,t)=>.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+    const row=k=>spline(at(i-1,k),at(i,k),at(i+1,k),at(i+2,k),a);
+    const corners=[at(i,j),at(i+1,j),at(i,j+1),at(i+1,j+1)];
+    return clamp(spline(row(j-1),row(j),row(j+1),row(j+2),b),Math.min(...corners),Math.max(...corners));
+  }
   function makeFoothills(T,track,low,centre,detail) {
     const {route,stage:{id}}=track, {N,elevation,heading,east,north}=route;
-    const cell=low?17:11, span=low?220:300;
+    const authentic=route.layout==='authentic'&&root.GTAuthenticDEM?.[id];
+    const cell=authentic?(low?19:12):(low?17:11), span=authentic?(low?500:680):(low?220:300);
     const range=Math.ceil(span/cell), radius=range+3;
     const minX=-Math.max(...east)-radius*cell, minZ=Math.min(...north)-radius*cell;
     const width=Math.ceil((-Math.min(...east)-minX)/cell)+radius+1;
@@ -333,7 +360,12 @@
       const a=i+j*width, k=nearest[a], x=minX+i*cell, z=minZ+j*cell, v=a*3;
       pos[v]=x-centre.x;
       pos[v+2]=z-centre.z;
-      if(k<0) {pos[v+1]=-300;continue;}
+      if(k<0) {
+        const dem=authentic?sampleAuthentic(route,id,x,z):null;
+        pos[v+1]=dem===null?-300:dem-centre.y;
+        if(dem!==null)color(rgb,v,.45+.2*noise(x/125,z/125),.95);
+        continue;
+      }
       const d=Math.sqrt(distance[a]);
       // Route sampling uses lateral = dz*sin(heading) - deast*cos(heading).
       // In this grid x = -east. Keep the water on the same bank around bends.
@@ -358,14 +390,25 @@
       }
       const lift=smooth(start,start+(wet ? 86 : 86-natural[k]*19),d);
       let y=elevation[k]-2.2+lift*h;
-      if(d<start) y=Math.min(y,ceiling[a]-3);
+      if(authentic){
+        const dem=sampleAuthentic(route,id,x,z);
+        if(dem!==null){
+          const blend=smooth(wet?125:26,wet?200:100,d);
+          const relief=(grit-.5)*2.1+(ridge-.5)*2.5+(broad-.5)*1.6;
+          y=mixTerrain(elevation[k]-2.8,dem+relief,blend);
+        }
+      }
+      if(d<start) {
+        const cap=authentic&&!Number.isFinite(ceiling[a])?elevation[k]-3:ceiling[a]-3;
+        y=Math.min(y,cap);
+      }
       // The route defines the local substrate only. Sink the edge of the
       // patch beneath the far field where distant map relief takes over.
-      y-=smooth(span*.62,span*.86,d)*(Math.max(0,h)+22);
+      if(!authentic)y-=smooth(span*.62,span*.86,d)*(Math.max(0,h)+22);
       pos[v+1]=y-centre.y;
       const shade=channels*natural[k];
       color(rgb,v,clamp(.09+grit*.34+.43*ridge+.18*broad-shade*.37),
-        (.78+.40*hash(i,j))*(1-shade*.33));
+        (authentic?(.88+.20*noise(x/40,z/40)):(.78+.40*hash(i,j)))*(1-shade*.33));
     }
     // Local slope exposure adds occlusion to gullies and cooler vegetation
     // to sheltered faces. The baked colours cost no per-frame shader work.
@@ -397,6 +440,7 @@
     // the city palette. Otherwise the limestone makes Murree ochre and the
     // aerial grass turns shaded parts of the Margallas almost black.
     if(detail.isDataTexture) mat.color.multiplyScalar(1.55);
+    else if(authentic&&wooded) mat.color.setRGB(2.4,4.2,2.6);
     else if(wooded) mat.color.setRGB(3.6,6.65,id==='murree'?8.4:10.8);
     else if(desert) mat.color.setRGB(4.22,5.0,6.1);
     else mat.color.multiplyScalar(3.65);
@@ -410,7 +454,35 @@
       if (Math.abs(lastX-gx)<3 && Math.abs(lastZ-gz)<3) return;
       const u=clamp(gx-radius,0,width-1-radius*2);
       const v=clamp(gz-radius,0,height-1-radius*2);
-      gridIndices(visible,u,v,width,radius*2,radius*2);
+      if(!authentic)gridIndices(visible,u,v,width,radius*2,radius*2);
+      else {
+        // Near ring uses native grid spacing; outer ring uses 2x spacing.
+        // The transition cells split their shared edge to match all fine
+        // vertices, avoiding the T-junction cracks of naive LOD meshes.
+        const size=radius*2, inset=Math.floor(radius*.5/2)*2;
+        const lo=inset, hi=size-inset;
+        let used=0;
+        const idx=(i,j)=>(v+j)*width+u+i;
+        const tri=(a,b,c)=>{visible[used++]=a;visible[used++]=b;visible[used++]=c};
+        for(let j=0;j<size;j+=2)for(let i=0;i<size;i+=2){
+          if(i>=lo&&i<hi&&j>=lo&&j<hi){
+            for(let jj=0;jj<2;jj++)for(let ii=0;ii<2;ii++){
+              const a=idx(i+ii,j+jj),b=a+width;
+              tri(a,b,a+1);tri(a+1,b,b+1);
+            }
+          }else{
+            const a=idx(i,j),b=idx(i,j+2),c=idx(i+2,j+2),d=idx(i+2,j), mid=idx(i+1,j+1);
+            const edgeL=i===hi&&j>=lo&&j<hi,edgeR=i+2===lo&&j>=lo&&j<hi,
+              edgeB=j+2===lo&&i>=lo&&i<hi,edgeT=j===hi&&i>=lo&&i<hi;
+            if(!edgeL&&!edgeR&&!edgeB&&!edgeT){tri(a,b,d);tri(d,b,c);}
+            else{
+              const border=[a,...(edgeL?[idx(i,j+1)]:[]),b,...(edgeB?[idx(i+1,j+2)]:[]),c,...(edgeR?[idx(i+2,j+1)]:[]),d,...(edgeT?[idx(i+1,j)]:[])];
+              for(let k=0;k<border.length;k++)tri(border[k],border[(k+1)%border.length],mid);
+            }
+          }
+        }
+        geo.setDrawRange(0,used);
+      }
       geo.index.needsUpdate=true;
       lastX=gx;lastZ=gz;
     }
@@ -452,11 +524,12 @@
     if(!pool) {
       const mean=v=>v.reduce((a,b)=>a+b,0)/v.length;
       const centre={x:-mean(route.east),y:mean(route.elevation),z:mean(route.north)};
-      const photo=root.Districts?.surfaceMap?.(id,'slope');
+      const authentic=route.layout==='authentic';
+      const photo=authentic&&(id==='murree'||id==='islamabad')?(root.GTBenchmark?.canopy?.()||root.Districts?.surfaceMap?.(id,'slope')):root.Districts?.surfaceMap?.(id,'slope');
       const detail=photo?.clone() || terrainGrain(T,id);
       if(photo) detail.repeat.set(2.8,2.8);
       const foothills=makeFoothills(T,track,low,centre,detail);
-      const horizon=makeHorizon(T,id,low,detail);
+      const horizon=makeHorizon(T,id,low,detail,authentic);
       const group=new T.Group();
       group.name='Terrain · '+id;
       group.add(foothills.mesh,horizon);
@@ -485,5 +558,5 @@
     }
     u.night.value=clamp(nightFactor||0);
   }
-  root.GTTerrain={update,dispose,surface:scene=>pools.get(scene)?.foothills.surface};
+  root.GTTerrain={update,dispose,surface:scene=>pools.get(scene)?.foothills.surface,sampleAuthentic};
 })(window);

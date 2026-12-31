@@ -1946,6 +1946,9 @@
       disposeObj(S.cityRing);
       S.cityRing = null;
     }
+    // Historic skyline instances were anchored to the arcade deformation.
+    // Do not show floating legacy towers on the survey-aligned circuit.
+    if(stage.layout==='authentic')return;
     const infill=window.GTInfill?.[stage.id];
     const route=infill && window.GTRouteGeometry?.get(stage);
     const anchored=infill?.skyline?.length && route?.N===infill.N && route.start===infill.start;
@@ -2093,9 +2096,13 @@
 
   function applyStage(stage) {
     const key = stage.id || 'default';
-    if (S.stageKey === key) return;
+    const layout=stage.layout||'arcade';
+    if (S.stageKey === key) {
+      if(S.stageLayout!==layout){S.stageLayout=layout;buildSkyline(stage);}
+      return;
+    }
     let pack;
-    S.stageKey = key;
+    S.stageKey = key;S.stageLayout=layout;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
       // Refresh once after the stage pack resolves, including return visits to cached cities.

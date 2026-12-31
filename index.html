@@ -7699,6 +7699,14 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span id="stageDiff" class="badge">Easy</span>
             </div>
 
+            <div id="routeLayoutBox" style="margin:4px 0 9px">
+              <label for="routeLayout" class="eyebrow" style="display:block;margin-bottom:5px">Circuit layout</label>
+              <select id="routeLayout" class="mp-select" style="width:100%;color:#e8eaf1;background:#111d30;">
+                <option value="arcade">Arcade · original circuit</option>
+                <option value="authentic">Authentic · GPS &amp; terrain preview</option>
+              </select>
+              <small id="routeLayoutNote" style="display:block;color:#b7c8d7;margin-top:5px;line-height:1.25"></small>
+            </div>
             <div class="stage-stats">
               <div class="stage-stat"><span>Length</span><b id="stageLength">4.2 km</b></div>
               <div class="stage-stat"><span>Laps</span><b id="stageLaps">3</b></div>
@@ -8111,6 +8119,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <div class="record-filters">
               <label>Drivers<select id="recordScope"><option value="current">This profile</option><option value="all">All local profiles</option></select></label>
               <label>Circuit<select id="recordTrack"><option value="">All tracks</option></select></label>
+              <label>Layout<select id="recordLayout"><option value="">Both layouts</option><option value="arcade">Arcade</option><option value="authentic">Authentic</option></select></label>
               <label>Mode<select id="recordMode"><option value="">All modes</option></select></label>
               <label>Sort<select id="recordSort"><option value="recent">Newest first</option><option value="lap">Fastest lap</option><option value="total">Fastest total (finished)</option><option value="position">Best finish position</option></select></label>
               <label>Race length<select id="recordLaps"><option value="">All lengths</option><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="4">4 laps</option><option value="5">5 laps</option></select></label>
@@ -14166,16 +14175,18 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
-<script src="./vendor/route-geometry.js?v=81"></script>
+<script src="./assets/terrain-pipeline/authentic-dem.js?v=84.1-lab"></script>
+<script src="./assets/terrain-pipeline/authentic-paths.js?v=84.1-lab"></script>
+<script src="./vendor/route-geometry.js?v=84.1-lab"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=84.0"></script>
-<script src="./vendor/city-blocks.js?v=84.0"></script>
+<script src="./vendor/terrain.js?v=84.1-lab"></script>
+<script src="./vendor/city-blocks.js?v=84.1-lab"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=78"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/three-race.js?v=84.0"></script>
+<script src="./vendor/three-race.js?v=84.1-lab"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -14343,7 +14354,7 @@ window.NFS_CAR_PHOTOS = {};
       difficulty: 'racer', laps: 2, traffic: true, mirror: true, music: true, sfx: true,
       volume: 0.8, musicVol: 0.8, sfxVol: 0.9, ambVol: 0.75,
       camera: 'chase', quality: 'auto', scheme: 'wheel', assist: true,
-      invertSteer: false, sensitivity: 1.0, reducedMotion: false, colorblind: false
+      invertSteer: false, sensitivity: 1.0, reducedMotion: false, colorblind: false, routeLayout: 'arcade'
     },
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
     carId: 'mehran', color: 2,
@@ -14633,6 +14644,13 @@ window.NFS_CAR_PHOTOS = {};
   const findCar = id => CARS.find(c => c.id === id) || CARS[0];
 
   /* ---------------- track generation ---------------- */
+  function supportsAuthentic(stage){return !!window.GTAuthenticDEM?.[stage?.id]&&!!window.GTAuthenticPaths?.[stage?.id];}
+  function layoutStage(stage,mode,requested){
+    if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
+    const next={...stage,layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
+  }
+  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':window.GTRouteGeometry?.get(stage)?'-osm1':'');}
+  function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
   function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
     const N = route?.N || clamp(Math.round(stage.lengthKm * 620), 1800, 4300);
@@ -14718,7 +14736,7 @@ window.NFS_CAR_PHOTOS = {};
     const track = {
       stage, N, length: N * SEG_LEN, segments,
       route, metresPerSegment: route?.step || 1,
-      recordKey: route ? stage.id + '-osm1' : stage.id,
+      recordKey: routeRecordKey(stage),
       screen: new Array(N).fill(null),
       props: 0
     };
@@ -15069,7 +15087,7 @@ window.NFS_CAR_PHOTOS = {};
     return mode==='time'?1:mode==='checkpoint'?2:mode==='knockout'?3:0;
   }
   function medalCount(stage) {
-    return cityGoals.filter(([k])=>save.medals[stage.id]?.[k]).length;
+    return cityGoals.filter(([k])=>save.medals[medalKey(stage)]?.[k]).length;
   }
   function awardMedal(pos) {
     if (race.mode==='multiplayer') return 0;
@@ -15079,7 +15097,7 @@ window.NFS_CAR_PHOTOS = {};
       race.checkpoint.passed===race.laps*4, pos===1
     ][i];
     if (!success) return 0;
-    const earned=save.medals[race.stage.id] ||= {};
+    const earned=save.medals[medalKey(race.stage)] ||= {};
     const [key,title]=cityGoals[i];
     if (earned[key]) return 0;
     earned[key]=true;
@@ -15091,7 +15109,7 @@ window.NFS_CAR_PHOTOS = {};
     // Release Garage WebGL context before racing so Android only ever holds 1 active WebGL context!
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.release) window.NFSThreeShowroom.release();
     const car = CARS[carIdx];
-    const stage = STAGES[stageIdx];
+    const stage = layoutStage(STAGES[stageIdx],mode,mpOpts?.layout);
     if (!car || !stage) return;
     gameMode = mode;
     selectedCarIdx = carIdx; selectedStageIdx = stageIdx;
@@ -17080,20 +17098,21 @@ window.NFS_CAR_PHOTOS = {};
         }catch(e){}
       }
     }
-    const track=$('recordTrack').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
-    let rows=all.filter(r=>(!track||r.track===track)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
+    const track=$('recordTrack').value,layout=$('recordLayout').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
+    const layoutOf=r=>r.route?.endsWith('-authentic1')?'authentic':'arcade';
+    let rows=all.filter(r=>(!track||r.track===track)&&(!layout||layoutOf(r)===layout)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
     if(sort==='lap')rows=rows.filter(r=>r.bestLap!==null).sort((a,b)=>a.bestLap-b.bestLap||b.when-a.when);
     else if(sort==='total')rows=rows.filter(r=>r.status==='Finished').sort((a,b)=>a.total-b.total||b.when-a.when);
     else if(sort==='position')rows=rows.filter(r=>r.status==='Finished'&&r.field>1&&r.position!==null).sort((a,b)=>a.position-b.position||a.total-b.total||b.when-a.when);
     else rows.sort((a,b)=>b.when-a.when);
     const max=Math.max(0,Math.ceil(rows.length/recordPageSize)-1);
     recordPageIndex=clamp(recordPageIndex,0,max);
-    $('recordSummary').textContent=rows.length+' matching · '+all.length+' saved runs. '+(sort==='recent'?'History begins with this update.':'Filter by circuit, mode and lap count for comparable results.');
+    $('recordSummary').textContent=rows.length+' matching · '+all.length+' saved runs. '+(sort==='recent'?'History begins with this update.':'Filter by circuit, layout, mode and lap count for comparable results.');
     $('recordRows').innerHTML=rows.slice(recordPageIndex*recordPageSize,(recordPageIndex+1)*recordPageSize).map((r,i)=>{
       const stage=STAGES.find(s=>s.id===r.track), car=findCar(r.car), model=window.NFSModelCode?.(car)||shortName(car);
       const d=new Date(r.when);
       const pos=r.position===null||r.field<2?'—':r.position+'/'+r.field;
-      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
+      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+(layoutOf(r)==='authentic'?'Authentic':'Arcade')+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
        '<div class="record-detail"><b>'+escapeName(r.driver)+' · '+escapeName(model)+(r.profile?' · '+escapeName(r.profile):'')+'</b><small>'+escapeName(r.status)+' · '+escapeName(String(r.difficulty||'racer'))+' · '+pos+' · '+escapeName(isNaN(d.getTime())?'':d.toLocaleString())+'</small></div>'+
        '<div class="record-time"><b>'+fmtTime(r.bestLap)+'</b><small>BEST LAP</small></div><div class="record-time"><b>'+fmtTime(r.total)+'</b><small>TOTAL</small></div></article>';
     }).join('')||'<p class="record-note">No matching runs yet. Your first race will appear here automatically.</p>';
@@ -17727,9 +17746,9 @@ window.NFS_CAR_PHOTOS = {};
     list.innerHTML = STAGES.map((s, i) => (
       `<button class="stage-card${i === selectedStageIdx ? ' on' : ''}" type="button" data-stage="${i}" role="option" aria-selected="${i === selectedStageIdx}">
         <span class="sc-stamp">${provinceShort(s.province)}</span>
-        <span class="sc-city">${s.city} <small class="stage-stars">${"★".repeat(medalCount(s))}</small></span>
+        <span class="sc-city">${s.city} <small class="stage-stars">${"★".repeat(medalCount(layoutStage(s,gameMode)))}</small></span>
         <span class="sc-name">${s.name}</span>
-        <span class="sc-meta">${timeWord(s.timeLabel)} · ${s.lengthKm.toFixed(1)} km · ${diffName(s.difficulty)}</span>
+        <span class="sc-meta">${timeWord(s.timeLabel)} · ${layoutStage(s,gameMode).lengthKm.toFixed(1)} km · ${diffName(s.difficulty)}</span>
       </button>`)).join('');
     revealSelection(list);
     updateStageDetail();
@@ -17742,7 +17761,11 @@ window.NFS_CAR_PHOTOS = {};
     sfx('click');
   }
   function updateStageDetail() {
-    const s = STAGES[selectedStageIdx];
+    const rawStage = STAGES[selectedStageIdx], s=layoutStage(rawStage,gameMode);
+    const selector=$('routeLayout'),supported=supportsAuthentic(rawStage)&&gameMode!=='multiplayer';
+    if(selector.options?.[1])selector.options[1].disabled=!supported;
+    selector.value=s.layout==='authentic'?'authentic':'arcade';
+    $('routeLayoutNote').textContent=supported?'Separate lap records, ghosts and medals.':'Authentic terrain is being prepared for this circuit.';
     $('stageName').textContent = s.name;
     $('stageProvince').textContent = provinceShort(s.province);
     $('stageTime').textContent = timeWord(s.timeLabel);
@@ -17751,12 +17774,12 @@ window.NFS_CAR_PHOTOS = {};
     $('stageDiff').textContent = diffName(s.difficulty);
     $('stageBlurb').textContent = s.blurb;
     const goal=medalIndex(gameMode), car=CARS[selectedCarIdx];
-    const earned=save.medals[s.id] || {};
+    const earned=save.medals[medalKey(s)] || {};
     const objective=goal===1 ? 'Lap under ' + fmtTime(qualifyingTime(s,car)) : cityGoals[goal][2];
     $('stageGoal').innerHTML='<div class="medal-rack">'+cityGoals.map(([key,label],i)=>
       '<span class="'+(earned[key]?'won ':'')+(i===goal?'target':'')+'">'+(earned[key]?'★ ':'')+label+'</span>').join('')+
       '</div><strong>'+objective+'</strong><small>'+(earned[cityGoals[goal][0]]?'Medal earned':'New medal  +'+fmtPrice(medalCount(s)===3?20000:5000))+
-      ' · Best '+fmtTime(save.best[s.id+(window.GTRouteGeometry?.get(s)?'-osm1':'')]?.lap)+'</small>';
+      ' · Best '+fmtTime(save.best[routeRecordKey(s)]?.lap)+'</small>';
     $('stageFeatures').innerHTML = (s.features || []).map(f => `<li>${f}</li>`).join('');
     const crumb = document.querySelector('#stageScreen .screen-crumb');
     if (crumb) crumb.textContent = gameMode === 'champ'
@@ -17772,7 +17795,7 @@ window.NFS_CAR_PHOTOS = {};
     if (!cv || currentScreen !== 'stageScreen') return;
     if (!sizeCanvas(cv)) return;
     const c = cv.getContext('2d');
-    drawTrackMap(c, STAGES[selectedStageIdx], cv.clientWidth, cv.clientHeight, true);
+    drawTrackMap(c, layoutStage(STAGES[selectedStageIdx],gameMode), cv.clientWidth, cv.clientHeight, true);
     // clear the decorative twin so the map isn't doubled
     const twin = $('stageMap');
     if (twin) {
@@ -18527,7 +18550,7 @@ window.NFS_CAR_PHOTOS = {};
     const stageIdx = (gameMode === 'champ' && save.champ.active) ? Math.min(save.champ.round, STAGES.length - 1) : selectedStageIdx;
     const stage = STAGES[stageIdx];
     startRace(gameMode, selectedCarIdx, stageIdx);
-    race.stageShown = stage;
+    race.stageShown = race.stage;
   }
 
   function restartRace() {
@@ -18536,7 +18559,7 @@ window.NFS_CAR_PHOTOS = {};
     const { mode } = race;
     const carIdx = CARS.findIndex(c => c.id === race.car.id);
     const stageIdx = STAGES.findIndex(s => s.id === race.stage.id);
-    startRace(mode, carIdx < 0 ? selectedCarIdx : carIdx, stageIdx < 0 ? selectedStageIdx : stageIdx);
+    startRace(mode, carIdx < 0 ? selectedCarIdx : carIdx, stageIdx < 0 ? selectedStageIdx : stageIdx,{layout:race.stage.layout||'arcade'});
   }
 
   function nextStageFromResults() {
@@ -18908,7 +18931,7 @@ window.NFS_CAR_PHOTOS = {};
     $('recordsBack')?.addEventListener('click', () => { sfx('click'); showScreen('mainMenu'); });
     $('recordTabHistory')?.addEventListener('click',()=>recordsTab('history'));
     $('recordTabProfiles')?.addEventListener('click',()=>recordsTab('profiles'));
-    for(const id of ['recordScope','recordTrack','recordMode','recordSort','recordLaps'])$(id)?.addEventListener('change',()=>{recordPageIndex=0;renderRecords();});
+    for(const id of ['recordScope','recordTrack','recordLayout','recordMode','recordSort','recordLaps'])$(id)?.addEventListener('change',()=>{recordPageIndex=0;renderRecords();});
     $('recordPrev')?.addEventListener('click',()=>{recordPageIndex--;renderRecords();});
     $('recordNext')?.addEventListener('click',()=>{recordPageIndex++;renderRecords();});
     $('profileSwitch')?.addEventListener('click',()=>activateProfile(profiles[+$('profileSelect').value]?.id));
@@ -18996,6 +19019,9 @@ window.NFS_CAR_PHOTOS = {};
 
     $('stageBack').addEventListener('click', () => { sfx('click'); goGarage(gameMode, 'menu'); });
     $('stageGo').addEventListener('click', () => { sfx('click'); startSelectedRace(); });
+    $('routeLayout').addEventListener('change',e=>{
+      save.settings.routeLayout=e.target.value==='authentic'?'authentic':'arcade';persist();renderStageList();drawStageScreenMap();
+    });
     $('stageList').addEventListener('click', e => {
       const b = e.target.closest('[data-stage]'); if (!b) return;
       selectStage(+b.dataset.stage);

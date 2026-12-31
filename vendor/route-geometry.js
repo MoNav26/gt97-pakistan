@@ -16,7 +16,11 @@
   }
   function get(stage) {
     const id = stage.id;
-    if (cache.has(id)) return cache.get(id);
+    const fit=root.GTAuthenticPaths?.[id];
+    const authentic=stage.layout==='authentic'&&!!root.GTAuthenticDEM?.[id]&&!!fit;
+    const key=id+(authentic?':authentic':'');
+    if (cache.has(key)) return cache.get(key);
+    const arcade=authentic?get({id}):null;
     const src = root.GTRoutesData?.[id];
     if (!src) return null;
     const distances = [0], bearings = [];
@@ -38,7 +42,7 @@
       heights[i] = (src[3*j+2]*(1-t) + src[(3*j+5)%src.length]*t)/10;
     }
     // Filtering bearing changes preserves the winding of switchbacks across ±pi.
-    const bends = smooth(raw.map((h,i) => angle(h-raw[(i+N-1)%N])), 14);
+    const bends = smooth(raw.map((h,i) => angle(h-raw[(i+N-1)%N])), authentic ? 8 : 14);
     const bearing = array();
     let correctionX=0, correctionZ=0;
     for (let i=0; i<N; i++) {
@@ -63,8 +67,8 @@
     }
     // OSRM often returns to its first waypoint on the opposite carriageway.
     // Put the grid on a nearby straight, with room for the full field.
-    let start=0, score=Infinity;
-    for (let j=0; j<N; j+=4) {
+    let start=arcade?.start??0, score=Infinity;
+    for (let j=0; !authentic && j<N; j+=4) {
       let cost=.00015*Math.min(j,N-j);
       for (let k=-14; k<46; k++) {
         const i=(j+N+k)%N;
@@ -76,19 +80,44 @@
       const copy=a.slice();
       for (let i=0; i<N; i++) a[i]=copy[(i+start)%N];
     }
+    let routeStep=step,originE=0,originN=0;
+    if(authentic){
+      // The offline solver fits the GPS centreline while enforcing local
+      // curvature and separation. Redundant backtracking turns are rounded
+      // rather than displacing entire neighbourhoods.
+      originE=fit.east[0];originN=fit.north[0];
+      let perimeter=0;
+      for(let i=0;i<N;i++){
+        east[i]=fit.east[i]-originE;north[i]=fit.north[i]-originN;
+        heights[i]=fit.elevation[i];
+        const j=(i+1)%N,dx=fit.east[j]-fit.east[i],dz=fit.north[j]-fit.north[i];
+        bearing[i]=Math.atan2(dx,dz);perimeter+=Math.hypot(dx,dz);
+      }
+      routeStep=perimeter/N;
+    }
     const heading = bearing.map((h,i) => h-angle(h-bearing[(i+N-1)%N])*.5);
     const turn = heading.map((h,i) => angle(heading[(i+1)%N]-h));
-    const elevation = smooth(heights, id==='murree' ? 43 : 24);
+    const elevation = smooth(heights, authentic ? 12 : id==='murree' ? 43 : 24);
     // Limit sustained grades on the mountain descent for chase-camera clearance.
-    const peak = Math.max(...elevation.map((h,i) => Math.abs(h-elevation[(i+1)%N])/step));
-    if (peak>.16) for (let i=0; i<N; i++) elevation[i]*=.16/peak;
-    const pitch = elevation.map((_,i) => -Math.atan2(elevation[(i+1)%N]-elevation[(i+N-1)%N],2*step));
+    const peak = Math.max(...elevation.map((h,i) => Math.abs(h-elevation[(i+1)%N])/routeStep));
+    const gradeLimit=authentic?.22:.16;
+    if(authentic){
+      // Constrain local cliffs without globally shrinking the mountain.
+      // Alternating Lipschitz envelopes retain the broad surveyed relief.
+      const upper=elevation.slice(),lower=elevation.slice(),limit=gradeLimit*routeStep;
+      for(let pass=0;pass<3;pass++){
+        for(let i=0;i<N;i++){const j=(i+N-1)%N;upper[i]=Math.min(upper[i],upper[j]+limit);lower[i]=Math.max(lower[i],lower[j]-limit);}
+        for(let i=N-1;i>=0;i--){const j=(i+1)%N;upper[i]=Math.min(upper[i],upper[j]+limit);lower[i]=Math.max(lower[i],lower[j]-limit);}
+      }
+      const graded=smooth(upper.map((u,i)=>(u+lower[i])*.5),4);
+      elevation.set(graded);
+    }else if (peak>gradeLimit) for (let i=0; i<N; i++) elevation[i]*=gradeLimit/peak;
+    const pitch = elevation.map((_,i) => -Math.atan2(elevation[(i+1)%N]-elevation[(i+N-1)%N],2*routeStep));
     const map = [];
     let x=0,z=0;
     for (let i=0; i<N; i++) {
-      east[i]=x; north[i]=z;
-      if (i%8===0) map.push([x,-z]);
-      x+=step*Math.sin(bearing[i]); z+=step*Math.cos(bearing[i]);
+      if(!authentic){east[i]=x; north[i]=z;x+=step*Math.sin(bearing[i]); z+=step*Math.cos(bearing[i]);}
+      if(i%8===0)map.push([east[i],-north[i]]);
     }
     map.push([0,0]);
     // Clearance to the next visible leg, measured along each roadside normal.
@@ -128,8 +157,8 @@
         break;
       }
     }
-    const route = {N,step,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap};
-    cache.set(id,route);
+    const route = {N,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN};
+    cache.set(key,route);
     return route;
   }
   function sample(route,base,pct,buf,behind) {
