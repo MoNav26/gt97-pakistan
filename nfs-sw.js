@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v86.5`;
+const CACHE_NAME = `${CACHE_PREFIX}v86.6`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -16,6 +16,7 @@ const SHELL = [
   ...(legacy ? ['./vendor/three.min.js','./vendor/meshopt_decoder.js','./vendor/GLTFLoader.js'] : ['./vendor/gt-engine.js']),
   ...['karachi','lahore','islamabad','peshawar','quetta','murree'].map(id=>'./vendor/infill/'+id+'.js'),
   './index.html',
+  './credits.html',
   './NFS2PK.html',
   './manifest.webmanifest',
   './assets/app-icon.svg',
@@ -75,6 +76,7 @@ const gamePath = path => {
   const base = GAME_ROOT.pathname.endsWith('/') ? GAME_ROOT.pathname : `${GAME_ROOT.pathname}/`;
   return path === GAME_ROOT.pathname ||
     path === `${base}index.html` ||
+    path === `${base}credits.html` ||
     path === `${base}NFS2PK.html` ||
     path === `${base}manifest.webmanifest` ||
     path.startsWith(`${base}vendor/`) ||

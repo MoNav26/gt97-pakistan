@@ -90,7 +90,7 @@ To rebuild the checked-in engine use Node 22, `npm ci` and `npm run build`. The 
 
 ## Reference photography
 
-Studio reference photographs are by **PakWheels.com**, used here for a non-commercial fan tribute and credited in the showroom card. They remain the property of their respective owners. Cars for which no clean reference was available use the in-engine 3D model.
+The showroom renders all 32 cars in live 3D. Former PakWheels reference photographs are no longer embedded or shown in the active game; listing pages were consulted for dimensions and shapes. This is not permission to redistribute photographs.
 
 ## Street data
 
@@ -157,7 +157,8 @@ Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics 
 
 - [Poly Haven CC0](https://polyhaven.com/license) HDR skies include [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), [Kloofendal 43d Clear](https://polyhaven.com/a/kloofendal_43d_clear_puresky) and [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky).
 
-- [Car model sources and licensing](assets/models/README.txt)
+- [Asset credits and per-file licensing register](credits.html) (current distribution)
+- [Car model sources and provenance](assets/models/README.txt) (includes historical records)
 - The original routes, building outlines and cross streets are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM and Overpass. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
 
 - **Game engine, physics, AI, race flow, 3D car art, scenery and effects** — Lead
@@ -165,4 +166,4 @@ Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics 
 - **Synthesised audio and city radio** — Audio
 - **Car roster, stage data and copy** — Content
 
-Independent fan project. No affiliation with Electronic Arts or any vehicle manufacturer.
+Independent, noncommercial game project. Not affiliated with or endorsed by any vehicle manufacturer or other game publisher.
