@@ -693,6 +693,41 @@
     return tex;
   }
 
+  // Offline mapped street/area labels use identification boards, not
+  // invented destination arrows. Shared textures keep the local signs cheap.
+  function makeMappedSignTex(primary,secondary){
+    const T=window.THREE,key='mapped|'+primary+'|'+secondary;
+    if(S.billboardCache.has(key))return S.billboardCache.get(key);
+    const cv=document.createElement('canvas');cv.width=512;cv.height=128;
+    const c=cv.getContext('2d');c.scale(2/3,.5);
+    c.fillStyle='#07543e';c.fillRect(0,0,768,256);
+    c.strokeStyle='#e1dfce';c.lineWidth=8;c.strokeRect(12,12,744,232);
+    c.fillStyle='#f8f5e9';c.textAlign='center';c.textBaseline='middle';
+    c.font='bold 77px "Arial Narrow", Arial, sans-serif';
+    c.fillText(String(primary).toUpperCase(),384,92,710);
+    c.fillStyle='#e8e5cc';c.font='bold 36px Arial, sans-serif';
+    c.fillText(String(secondary).toUpperCase(),384,183,708);
+    const tex=new T.CanvasTexture(cv);
+    if('colorSpace' in tex)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.SRGBEncoding;
+    tex.anisotropy=8;S.billboardCache.set(key,tex);return tex;
+  }
+  function buildMappedSign(kind,location){
+    const T=window.THREE,g=new T.Group(),tall=/billboard|overheadbanner/i.test(kind);
+    const w=tall?5.35:3.7,h=tall?1.82:1.35,y=tall?4.4:3.05;
+    const pole=new T.MeshLambertMaterial({color:0x4c5657});
+    for(const x of [-w*.34,w*.34]){
+      const p=new T.Mesh(new T.BoxGeometry(.15,y,.15),pole);p.position.set(x,y*.5,0);g.add(p);
+    }
+    const board=new T.Mesh(new T.BoxGeometry(w+.12,h+.12,.14),pole);board.position.set(0,y,0);g.add(board);
+    const face=new T.MeshBasicMaterial({map:makeMappedSignTex(location.primary,location.secondary)});
+    for(const side of [-1,1]){
+      const m=new T.Mesh(new T.PlaneGeometry(w,h),face);m.position.set(0,y,side*.079);
+      m.rotation.y=side<0?Math.PI:0;g.add(m);
+    }
+    g.userData.kind=kind;g.userData.geoSign={road:location.road,primary:location.primary,near:location.near};
+    return g;
+  }
+
   function makePakistanFlagTex() {
     const cv = document.createElement('canvas');
     cv.width = 320; cv.height = 200;
@@ -742,7 +777,8 @@
     const bannerTop = gs.bannerBg || gs.bgTop || gs.secondaryColor || gs.bgHex || '#10141c';
     const bannerBot = gs.bgBot || gs.bannerBg || gs.secondaryColor || gs.primary || '#10141c';
     const titleText = gs.title || gs.topText || gs.textTop || 'START  ·  FINISH';
-    const subText = gs.subtitle || gs.bottomText || gs.textBottom || (typeof gs.subText === 'string' && !gs.subText.startsWith('#') ? gs.subText : '');
+    const mapped=window.GTGeoSignage?.get(stage.id,stage.layout,0,1);
+    const subText = mapped ? mapped.primary+' · '+mapped.city : gs.subtitle || gs.bottomText || gs.textBottom || (typeof gs.subText === 'string' && !gs.subText.startsWith('#') ? gs.subText : '');
     const textCol = gs.text || gs.textColor || gs.bannerText || '#f5ecd4';
     const subCol = gs.subColor || (typeof gs.subText === 'string' && gs.subText.startsWith('#') ? gs.subText : accentCol);
     const checkA = gs.checkA || '#eee6d4';
@@ -977,8 +1013,12 @@
     return true;
   }
 
-  function buildModProp(mod, kind, seed, zone, side, stage) {
+  function buildModProp(mod, kind, seed, zone, side, stage, station, N) {
     const THREE = window.THREE;
+    if(stage&&Number.isFinite(station)&&N>0&&/^(sign|billboard|overheadbanner|neonsign)$/i.test(kind)){
+      const mapped=window.GTGeoSignage?.get(stage.id,stage.layout,station,N);
+      if(mapped)return buildMappedSign(kind,mapped);
+    }
     if (window.NFSEnvModels?.getProp) {
       const glb = window.NFSEnvModels.getProp(stage && stage.id, kind, seed);
       if (glb) {
@@ -2248,7 +2288,7 @@
     }
     S.lastNightFac = -1;
     const z0 = mod && mod.zones && mod.zones[0];
-    S.currentZone = z0 ? { id: z0.id, name: z0.name, subtitle: z0.subtitle || '', accent: z0.accent || '' } : null;
+    S.currentZone = z0 ? (window.GTGeoSignage?.zone(stage,0,1,z0)||{ id: z0.id, name: z0.name, subtitle: z0.subtitle || '', accent: z0.accent || '' }) : null;
 
     buildSkyline(stage);
     if (S.gantryGroup) { S.scene.remove(S.gantryGroup); disposeObj(S.gantryGroup); }
@@ -2661,16 +2701,7 @@
     if (S.overlayCanvas) S.overlayCanvas.style.display = 'block';
 
     if (camMode === 'hood') {
-      const carCol = p.color || '#d8d4c8';
-      const shade = (window.NFSArt && window.NFSArt.shade) || (c => c);
-      const hood = ctx.createLinearGradient(0, H * 0.80, 0, H);
-      hood.addColorStop(0, shade(carCol, 0.92)); hood.addColorStop(0.55, shade(carCol, 0.66)); hood.addColorStop(1, shade(carCol, 0.36));
-      ctx.fillStyle = hood;
-      ctx.beginPath();
-      ctx.moveTo(-20, H); ctx.lineTo(W * 0.04, H * 0.94); ctx.quadraticCurveTo(W * 0.5, H * 0.81, W * 0.96, H * 0.94); ctx.lineTo(W + 20, H); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(W * 0.5, H * 0.83); ctx.lineTo(W * 0.5, H); ctx.stroke();
-
+      // The 3D car/interior now supplies the bonnet and dashboard. Rain remains an eye-level effect.
       const raining = stage.weather === 'rain' || S.lastRainAmt > 0.2;
       const wipeCycle = raining ? (Math.sin(now * 0.0052) * 0.5 + 0.5) : 0;
       if (raining) {
@@ -3059,6 +3090,21 @@
     const elevation=hood ? 1.22+extra*.38 : (close?1.87:2.78)+extra*.89+wreck*.24-travel*.18;
     const shake=dt>0 && !reduced ? Math.min(.092,fx.impact*.09+fx.rough*.024) : 0;
     const sx=Math.cos(now*.035)*shake*(.78-.30*fx.rough), sy=Math.sin(now*.051)*shake*(.66+.28*fx.rough);
+    if(hood&&!race.cameraShot&&S.playerGroup&&window.GTDriverCockpit){
+      const seat=window.GTDriverCockpit.cameraEye(S.playerGroup),eye=seat.eye,forward=seat.forward;
+      // Camera rides the measured seat with body suspension; a steady gaze
+      // anticipates bends rather than following every body roll/spin.
+      const focus=26,nod=reduced?0:plunge*.55-fx.brake*.005;
+      camera.position.copy(eye);camera.position.x+=sx*.19;camera.position.y+=sy*.18;
+      camera.lookAt(eye.x+(rig.pan*.68+forward.x*.25)*focus,eye.y+(rig.pitch*.72+forward.y*.28+nod-(seat.gaze??.124))*focus,eye.z+focus);
+      camera.rotateZ(rig.roll*.38);
+      const vfov=74+Math.max(0,1-camera.aspect)*21;
+      const target=Math.min(85,vfov+travel*3+rig.boost*1.8+fx.flow*.6);
+      const next=reset?target:camera.fov+(target-camera.fov)*slow;
+      if(camera.near!==.028||Math.abs(next-camera.fov)>.012){camera.near=.028;camera.fov=next;camera.updateProjectionMatrix();}
+      return;
+    }
+    if(camera.near!==.2){camera.near=.2;camera.updateProjectionMatrix();}
     const viewX=hood ? x : rig.x - rig.pan*back*.68;
     const rebound=reduced?0:plunge-rig.surge;
     const cy=elevation+back*Math.tan(grade)+sy+(p.bounce||0)*(hood? .015:.005)
@@ -3172,7 +3218,7 @@
     }
     const map=new T.CanvasTexture(canvas);
     map._nfsOwned=true;
-    const wakes=batch('Wheel spray',260,map), marks=batch('Skid trails',128+16*5,contactMap(T));
+    const wakes=batch('Wheel spray',272,map), marks=batch('Skid trails',128+16*5,contactMap(T));
     marks.mesh.geometry.attributes.uv.setUsage(T.DynamicDrawUsage);
     wakes.mesh.renderOrder=3;
     marks.mesh.renderOrder=1;
@@ -3289,16 +3335,20 @@
     // A short jet along the exhaust axis, depth tested against the bumper.
     // Reuse the warmed spray atlas instead of rasterizing a new canvas
     // gradient on the first high-rpm shift. Radiance feeds the HDR pass.
-    const outlet=S.playerGroup.userData.exhaustLocal;
-    if (p.backfire>0 && outlet && S.playerGroup.visible) {
-      const chassis=S.playerGroup.userData.sprungBody || S.playerGroup;
+    const data=S.playerGroup.userData;
+    const outlets=data.exhaustOutlets || (data.exhaustLocal?[data.exhaustLocal]:[]);
+    if (p.backfire>0 && outlets.length && S.playerGroup.visible) {
+      const chassis=data.sprungBody || S.playerGroup;
       const energy=Math.min(1,p.backfire/.16);
       const pulse=.85+.15*Math.sin(race.time*117);
-      for(let n=0;n<4;n++) {
-        const t=n/3, reach=t*pulse*(.08+.34*energy);
-        const tip=S.tmpVec.set(outlet[0],outlet[1]+.06*reach,outlet[2]-reach);
+      // Each real opening gets its own jet. 256 wake particles + up to 16
+      // exhaust quads share the existing batch, including the E46 quad pipes.
+      for(const outlet of outlets) for(let n=0;n<4 && wakes.count<wakes.pos.count/4;n++) {
+        const t=n/3, reach=.009+t*pulse*(.08+.34*energy);
+        const tip=S.tmpVec.set(outlet[0],outlet[1]+.02*reach,outlet[2]-reach);
         chassis.localToWorld(tip);
-        const size=(.105+.072*energy)*(1-.55*t), j=wakes.count++*4;
+        const radius=outlet[3]||.035;
+        const size=(radius*.95+.018*energy)*(1+.35*t), j=wakes.count++*4;
         for(let k=0;k<4;k++) {
           const x=(k&1?size:-size);
           wakes.pos.setXYZ(j+k,tip.x+x*cos,tip.y+(k>=2?size:-size),tip.z-x*sin);
@@ -3555,7 +3605,7 @@
     const l=p.livery||{};
     const pKey = p.car.id + '|' + (p.color || '') + '|v' + pVer+'|'+(window.NFSCarModels.appearanceKey?.(l)||[l.bodyFinish,l.rimColor,l.rimFinish].join('/'));
     if (pKey !== S.playerKey) {
-      if (S.playerGroup) { S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
+      if (S.playerGroup) { window.GTDriverCockpit?.setActive(S.playerGroup,false);S.scene.remove(S.playerGroup); disposeObj(S.playerGroup); }
       S.playerGroup = window.NFSCarModels.buildCar(p.car, p.color, { detail: 'race', isPlayer: true, projectedContact: true, livery:p.livery,driver:true });
       mountSuspension(S.playerGroup);
       mountFinish(S.playerGroup);
@@ -3603,7 +3653,10 @@
     const bm = S.playerGroup.userData.brakeMats;
     if (bm) for (const lens of bm) lens.emissiveIntensity = braking ? 3.4 : 0.48;
     const pBlink = (p.respawnGhost || 0) > 0 && Math.floor(race.time * 12) % 2 === 0;
-    S.playerGroup.visible = camMode !== 'hood' && !pBlink;
+    const seatView=camMode==='hood'&&!race.cameraShot;
+    window.GTDriverCockpit?.setActive(S.playerGroup,seatView,p);
+    if(seatView)window.GTDriverCockpit?.updateGauges(S.playerGroup,p,race.time);
+    S.playerGroup.visible = seatView || !pBlink;
 
     // Spin wheels proportionally to speed * dt!
     const wr = S.playerGroup.userData.wheelR || 0.33;
@@ -3813,7 +3866,7 @@
 
       const curZ = getZoneForFrac(S.stageMod, baseIdx / Math.max(1, track.N));
       if (curZ) {
-        S.currentZone = { id: curZ.id, name: curZ.name, subtitle: curZ.subtitle || '', accent: curZ.accent || '' };
+        S.currentZone = window.GTGeoSignage?.zone(race.stage,baseIdx,track.N,curZ)||{ id: curZ.id, name: curZ.name, subtitle: curZ.subtitle || '', accent: curZ.accent || '' };
       }
 
       const LAMP_STEP = 14;
@@ -3905,7 +3958,7 @@
               // The district batch owns this plot. Keep overhead banners and
               // wires, but never drop another ground prop through a kiosk.
               if (lots?.sites[ws*2+(side>0?1:0)] && !/bunting|overheadbanner|wire/i.test(kind)) return null;
-              const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj);
+              const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj, ws, track.N);
               optimizeProp(obj);
               obj.userData.assignedWs = ws;
               obj.userData.side = side;

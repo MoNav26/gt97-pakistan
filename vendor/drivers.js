@@ -58,7 +58,7 @@ function load(key){
  }).catch(e=>{console.warn('Driver model unavailable',key,e);return null;}).finally(()=>pending.delete(key));
  pending.set(key,job);return job;
 }
-function preload(profile){return Promise.all([modelFor(normalize(profile)),'q_man_casual','q_man_casual2','q_woman_casual','q_woman_formal'].filter((x,i,a)=>a.indexOf(x)===i).map(load));}
+function preload(profile){return Promise.all([...([modelFor(normalize(profile)),'q_man_casual','q_man_casual2','q_woman_casual','q_woman_formal'].filter((x,i,a)=>a.indexOf(x)===i).map(load)),root.GTAnatomy?.preload()]);}
 // Source skin and fabric meshes duplicate vertices at UV/normal seams.
  // Blend coincident normals only within a broad crease angle, keeping the
  // silhouette, hard hair ridges and material seams intact.
@@ -95,7 +95,11 @@ function paintMesh(o,p,region){
  if(m.color)m.color.set(color);
  if(m.roughness!==undefined)m.roughness=isSkin?.73:isHair?.82:eye?.47:.88;
  if(m.metalness!==undefined)m.metalness=0;
+ if(region!=='head'&&!isSkin&&root.GTAnatomy){
+  m.bumpMap=root.GTAnatomy.getDetail('fabric');m.bumpScale=.0009;m.roughness=.92;
+ }
  if(isSkin&&/darker/.test(n))m.color.multiplyScalar(.74);
+ if(region==='body'&&isSkin&&root.GTAnatomy?.has(p)){m.color.multiplyScalar(.79);m.bumpMap=root.GTAnatomy.getDetail('skin');m.bumpScale=.00032;}
  o.material=m;o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;
  if(region==='head' && o.geometry?.attributes?.position && (isSkin||eye||isHair)){
   const original=o.geometry,geo=original.clone();geo._nfsShared=false;geo.userData={...geo.userData,_nfsShared:false};
@@ -140,13 +144,20 @@ function basis(actor){
  return actor;
 }
 function pos(b){return b.getWorldPosition(new root.THREE.Vector3());}
-function addActor(profile){
+function addActor(profile,{low=false}={}){
  const T=root.THREE,p=normalize(profile),src=models.get(modelFor(p));if(!src)return null;
  const raw=cloneRig(src),group=new T.Group(),normal=new T.Group();group.name='GT97 seated driver';
  group.add(normal);normal.add(raw);group.updateMatrixWorld(true);
  const bounds=new T.Box3().setFromObject(raw,true),height=bounds.max.y-bounds.min.y;
  const nominal=p.body==='feminine'?1.65:1.75,actual=nominal+(p.height-50)*.0026;
- normal.scale.setScalar(actual/Math.max(.01,height));normal.position.y=-bounds.min.y*normal.scale.y;
+ const detailed=root.GTAnatomy?.has(p),headScale=actual/nominal;
+ let baseScale=actual/Math.max(.01,height);
+ if(detailed){let h=null;raw.traverse(o=>{if(o.isBone&&o.name==='Head')h=o;});
+  if(h){const boneY=h.getWorldPosition(new T.Vector3()).y-bounds.min.y;const cap=(p.body==='feminine'?.143:.155)*headScale;
+   baseScale=(actual-cap-.040*headScale)/Math.max(.5,boneY);
+  }
+ }
+ normal.scale.setScalar(baseScale);normal.position.y=-bounds.min.y*normal.scale.y;
  let headParts=[];
  raw.traverse(o=>{
   if(!o.isMesh)return;
@@ -163,6 +174,11 @@ function addActor(profile){
  // Measure the actual head skin and hair bounds in normalized actor space.
  for(const o of headParts)actor.headBox.union(new T.Box3().setFromObject(o,true));
  actor.headBox.min.copy(group.worldToLocal(actor.headBox.min));actor.headBox.max.copy(group.worldToLocal(actor.headBox.max));
+ if(detailed&&root.GTAnatomy.attachHead(actor,{scale:headScale,lift:.040*headScale,low})){
+  // Hidden old stylized head bounds must not affect the measured roof fit.
+  for(const o of headParts){o.parent?.remove(o);if(!o.geometry?._nfsShared&&!o.geometry?.userData?._nfsShared)o.geometry?.dispose();o.material?.dispose();}
+ }
+ if(actor.anatomy&&!low)root.GTAnatomy.attachHands(actor,{scale:headScale,low});
  actor.headTop=actor.headBox.max.y;
  addClothes(actor);addAccessories(actor);group.updateMatrixWorld(true);actor.headTop=Math.max(actor.headTop,new T.Box3().setFromObject(group,true).max.y);
  return actor;
@@ -181,21 +197,55 @@ function segment(parent,a,b,r1,r2,mat,n=12){
 }
 function addClothes(a){
  if(a.profile.outfit!=='kurta'&&!(a.profile.body==='feminine'&&a.profile.outfit==='smart'))return;
- const T=root.THREE,mat=matte(a.profile.shirt),cuff=matte(new T.Color(a.profile.shirt).multiplyScalar(.78));
- const group=a.group;
- // Fitted long sleeves cut at the wrist, leaving fingers free for the wheel.
- for(const s of ['L','R']){
-  const b=a.bones['UpperArm'+s],e=a.bones['LowerArm'+s],w=a.bones['Hand'+s];if(!b||!e||!w)continue;
-  let start=group.worldToLocal(pos(b)),elbow=group.worldToLocal(pos(e)),end=group.worldToLocal(pos(w));
-  let v=elbow.clone().sub(start);
-  const upper=segment(group,start.clone().addScaledVector(v,-.06),elbow,.075,.057,mat,14);attachBone(a,b,upper);
-  const lower=segment(group,elbow,end.clone().lerp(elbow,.07),.058,.044,mat,14);attachBone(a,e,lower);
-  const band=segment(group,end.clone().lerp(elbow,.14),end.clone().lerp(elbow,.035),.047,.045,cuff,14);attachBone(a,e,band);
+ const T=root.THREE,group=a.group,garment=new T.Color(a.profile.shirt),skin=new T.Color(a.profile.skin);
+ group.updateMatrixWorld(true);
+ // Extend the existing anatomically posed arm mesh into a cloth sleeve;
+ // no detached upper-arm cylinders or square shoulders. The armature's
+ // actual forearm flexes through the same weighted geometry.
+ group.traverse(o=>{
+  if(!o.isSkinnedMesh||!/skin/i.test(o.material?.name||'')||!/body/i.test(o.parent?.name||''))return;
+  let geo=o.geometry;
+  if(geo._nfsShared||geo.userData?._nfsShared){geo=geo.clone();geo._nfsShared=false;geo.userData={...geo.userData,_nfsShared:false};o.geometry=geo;}
+  const posAttr=geo.attributes.position,colors=new Float32Array(posAttr.count*3),v=new T.Vector3(),wrist=Math.abs(group.worldToLocal(pos(a.bones.HandL)).x),shoulder=Math.abs(group.worldToLocal(pos(a.bones.UpperArmL)).x);
+  for(let i=0;i<posAttr.count;i++){
+   o.getVertexPosition(i,v);group.worldToLocal(o.localToWorld(v));
+   const lateral=Math.abs(v.x),fabric=lateral>=shoulder*.78&&lateral<=wrist-.015;
+   const col=fabric?garment:skin;let tone=fabric?.94+.035*Math.sin(v.x*168+v.y*42):.72;
+   colors.set([col.r*tone,col.g*tone,col.b*tone],i*3);
+  }
+  geo.setAttribute('color',new T.BufferAttribute(colors,3));o.material.color.set(0xffffff);o.material.vertexColors=true;
+  if(root.GTAnatomy){o.material.bumpMap=root.GTAnatomy.getDetail('fabric');o.material.bumpScale=.0007;}
+  o.material.roughness=.89;o.material.needsUpdate=true;
+ });
+ if(a.profile.outfit==='kurta'){
+  const cloth=matte(a.profile.shirt,.92),seam=matte(new T.Color(a.profile.shirt).multiplyScalar(.77),.95);
+  if(root.GTAnatomy){cloth.bumpMap=root.GTAnatomy.getDetail('fabric');cloth.bumpScale=.0012;seam.bumpMap=cloth.bumpMap;seam.bumpScale=.001;}
+  cloth.side=T.DoubleSide;
+  const center=a.hip,top=a.hip.y+.135,bottom=a.hip.y-.31,
+    width=a.profile.body==='feminine'?.172:.192,depth=a.profile.body==='feminine'?.111:.123;
+  const pos=[],uv=[],ix=[],delta=[],rows=13,cols=38;
+  for(let j=0;j<=rows;j++){
+   const v=j/rows;
+   for(let i=0;i<=cols;i++){
+    const u=i/cols,ang=u*Math.PI*2,fold=.0055*Math.sin(ang*9+v*4.2)*v+.003*Math.sin(ang*15-v*4)*v;
+    let x=center.x+Math.sin(ang)*(width*(.70+.40*v)+fold),z=center.z+Math.cos(ang)*(depth*(.91+.29*v)+fold),y=top-(top-bottom)*v;
+    // Side slit, subtle drape hem, sit-fold forward when installed.
+    y+=.013*Math.sin(ang*4)*Math.pow(v,4);
+    pos.push(x,y,z);uv.push(u*2,v);
+    const lift=.25*v*v,forward=.26*v*v*Math.max(0,Math.cos(ang));
+    delta.push(0,lift,forward);
+    if(i&&j){const k=j*(cols+1)+i;ix.push(k,k-1,k-cols-2,k,k-cols-2,k-cols-1);}
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();
+  geo.morphAttributes.position=[new T.Float32BufferAttribute(delta,3)];geo.morphTargetsRelative=true;
+  const tunic=mesh(group,geo,cloth,0,0,0);tunic.name='Draped kurta hem';tunic.updateMorphTargets();tunic.morphTargetInfluences[0]=0;attachBone(a,a.bones.Hips,tunic);a.kurtaHem=tunic;
  }
 }
 function addAccessories(a){
  const T=root.THREE,p=a.profile,g=a.group,b=a.headBox,head=a.bones.Head,ctr=b.getCenter(new T.Vector3()),sz=b.getSize(new T.Vector3());
- const faceY=b.min.y+sz.y*.57,eyeZ=b.max.z-.032,midX=ctr.x;
+ const faceY=a.anatomy?a.anatomy.localCenter.y+a.anatomy.meta.eyeL[1]*a.anatomy.scale:b.min.y+sz.y*.57,
+ eyeZ=a.anatomy?a.anatomy.localCenter.z+(a.anatomy.meta.eyeL[2]+a.anatomy.meta.eyeRadius)*a.anatomy.scale+.005:b.max.z-.032,midX=ctr.x;
  const frame=matte(0x292724,.38,.32);
  if(p.eyewear!=='none'){
   const glass=new T.MeshStandardMaterial({color:p.eyewear==='aviator'?0x3d4d36:0xc7e2e1,roughness:.15,metalness:.18,transparent:true,opacity:p.eyewear==='aviator'?.62:.18,depthWrite:false});
@@ -223,7 +273,7 @@ function addAccessories(a){
    scarf.rotation.y=Math.PI;attachBone(a,head,scarf);
   }
  }
- if(p.facialHair!=='none'){
+ if(!a.anatomy&&p.facialHair!=='none'){
   const hair=matte(p.hair,.93),y=b.min.y+sz.y*.26,z=b.max.z-.037;
   if(p.facialHair==='moustache'){
    for(const s of [-1,1]){let m=mesh(g,new T.SphereGeometry(1,12,8),hair,midX+s*.018,y+.037,z,.024,.009,.009);m.rotation.z=s*-.19;attachBone(a,head,m);}
@@ -344,9 +394,9 @@ function splitAtlasWindows(carRoot,car,livery){
 }
 function install(carRoot,car,profile,livery,opponent=false){
  if(!carRoot||carRoot.userData.driver)return carRoot?.userData.driver||null;
- const p=normalize(profile),actor=addActor(p);if(!actor)return null;
+ const p=normalize(profile),actor=addActor(p,{low:opponent});if(!actor)return null;
  const f=cabinFit(car,carRoot.userData,actor),parent=carRoot.userData.sprungBody||carRoot;
- actor.fit=f;actor.root=carRoot;actor.opponent=opponent;splitAtlasWindows(carRoot,car,livery);
+ actor.fit=f;actor.root=carRoot;actor.opponent=opponent;if(actor.kurtaHem?.morphTargetInfluences)actor.kurtaHem.morphTargetInfluences[0]=.9;splitAtlasWindows(carRoot,car,livery);
  actor.group.scale.setScalar(f.scale);
  actor.group.position.set(f.x-actor.hip.x*f.scale,f.y-actor.hip.y*f.scale,f.z-actor.hip.z*f.scale);
  parent.add(actor.group);hideOldWheel(carRoot);
@@ -394,6 +444,7 @@ function update(actor,v,dt,time,tier='high',force=false){
  const informal=easy&&actor.profile.drivingStyle!=='sport'?(.58+.42*(.5+.5*Math.sin(time*.23+(actor.opponent?2.8:0)))):0;
  actor.relax=(actor.relax||0)+(informal-(actor.relax||0))*(1-Math.exp(-dt*(easy?2.4:8)));
  const leftRelax=Math.max(actor.relax,shiftWeight);
+ root.GTAnatomy?.poseHands(actor,.90-leftRelax*.68,.9);
  actor.wheel.rotation.z=-actor.steer*1.18;
  reset(actor);
  const accel=clamp(Number(v.squat)||0,-.15,.15);

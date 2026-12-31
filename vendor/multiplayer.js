@@ -338,6 +338,7 @@
           steer: Number(msg.steer) || 0,
           drift: Number(msg.drift) || 0,
           braking: !!msg.braking,
+          nitroActive: !!msg.nitroActive,
           finished: !!msg.finished,
           finishTime: msg.finishTime == null ? null : Number(msg.finishTime),
           eliminated: !!msg.eliminated,
@@ -600,6 +601,7 @@
       steer: Math.round((p.steer || 0) * 100) / 100,
       drift: Math.round((p.drift || 0) * 100) / 100,
       braking: !!p.braking,
+      nitroActive: !!p.nitroActive,
       finished: !!p.finished,
       finishTime: p.finishTime == null ? null : Math.round(p.finishTime * 1000) / 1000,
       eliminated: !!p.eliminated

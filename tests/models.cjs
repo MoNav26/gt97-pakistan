@@ -224,21 +224,39 @@ async function run() {
   await people.preload();
   assert.equal(people.readyCount(),people.totalModels);
   people.warm(street);
-  const rigs=street.children[0].children.slice();
-  assert.equal(rigs.length,16);
+  // Browser-only contact shadows are absent in this Node harness. Four
+  // legacy GLBs are warmed; the near anatomical body pool is created lazily.
+  const warmRigs=street.children[0].children.slice();
+  assert.equal(warmRigs.length,4);
   const skeletons=new Set();
   let groups=0;
-  for (const rig of rigs) rig.traverse(m=>{
+  for (const rig of warmRigs) rig.traverse(m=>{
     if (m.isSkinnedMesh) { skeletons.add(m.skeleton); groups++; }
   });
-  assert.ok(skeletons.size>=rigs.length && skeletons.size<=groups);
+  assert.ok(skeletons.size>=warmRigs.length && skeletons.size<=groups);
+  const walkers=Array.from({length:16},(_,i)=>({female:i%4===0,height:1.6+(i%3)*.04,
+    skin:'#a97656',hair:'#25201d',kameez:'#b8ad98',shalwar:'#c6bdaa',shoe:'#33302b',
+    hat:'none',role:'walker',stride:1.1,phase:i*.2}));
+  let closeRigs;
   for (let f=0; f<24; f++) {
-    people.beginFrame(street);
-    for (let i=0;i<16;i++) {
-      assert.equal(people.place({female:i%4===0,height:1.6},i,0,1,0,.4,.7,.4,i*137+f,'murree'), i%4!==0 && (i*137+f)%5>=2);
+    people.beginFrame(street,'high');
+    for (let i=0;i<walkers.length;i++) {
+      const placed=people.place(walkers[i],i,0,1,0,.4,.7,.4,i*137+f,'murree');
+      if(i<7)assert.equal(placed,true,'near pool includes both male and female pedestrians');
     }
     people.endFrame();
-    rigs.forEach((rig,i)=>assert.equal(street.children[0].children[i],rig));
+    const stats=people.crowdStats();
+    assert.equal(stats.near,7);
+    assert.ok(stats.nearTotal<=9 && stats.legacy<=8,'crowd pool remained bounded');
+    warmRigs.forEach((rig,i)=>assert.equal(street.children[0].children[i],rig));
+    if(!closeRigs)closeRigs=walkers.slice(0,7).map(p=>p.actor.group);
+    else walkers.slice(0,7).forEach((p,i)=>assert.equal(p.actor.group,closeRigs[i],'near rig replaced on successive frame'));
+  }
+  for(const [tier,cap] of [['med',4],['low',2]]) {
+    people.beginFrame(street,tier);
+    for(let i=0;i<walkers.length;i++)people.place(walkers[i],i,0,1,0,.7,.5,.4,i*137,'murree');
+    people.endFrame();
+    assert.equal(people.crowdStats().near,cap,tier+' anatomical pedestrian budget');
   }
   people.dispose();
   assert.equal(street.children.length,0);

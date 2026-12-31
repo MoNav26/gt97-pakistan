@@ -103,7 +103,7 @@ function prepare(){
 async function rebuild(){
  const token=++version,chosen=root.GTDrivers.normalize(profile);
  $('driverStatus').textContent='Preparing character...';
- await root.GTDrivers.load(root.GTDrivers.modelFor(chosen));
+ await Promise.all([root.GTDrivers.load(root.GTDrivers.modelFor(chosen)),root.GTAnatomy?.preload()]);
  if(!active||token!==version)return;
  if(!prepare())return;
  if(actor)root.GTDrivers.dispose(actor);
@@ -121,8 +121,8 @@ function draw(now){
  if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.updateProjectionMatrix();
  const t=now*.001,ay=auto?Math.sin(t*.28)*.36:yaw,portrait=mode==='portrait',top=actor.actual;
- const radius=portrait?1.05:Math.max(2.9,2.55/camera.aspect);
- const lookY=portrait?actor.headOffset.y+.08:top*.50;
+ const radius=portrait?.68:Math.max(2.9,2.55/camera.aspect);
+ const lookY=portrait?actor.headOffset.y+.035:top*.50;
  camera.position.set(Math.sin(ay)*radius,lookY+(portrait?.09:.40)+pitch*radius,Math.cos(ay)*radius);
  camera.lookAt(0,lookY,0);
  root.GTDrivers.idlePose(actor,root.NFSPlatform?.reducedMotion?0:t);

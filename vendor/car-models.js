@@ -1670,12 +1670,14 @@
     }
 
     // Chrome exhaust tip(s)
-    const exhCount = isSport ? 2 : 1;
+    const exhCount = isSport ? 2 : 1, exhaustOutlets=[];
     for (let e = 0; e < exhCount; e++) {
+      const x=W * 0.30 + e * 0.095, y=bumpY - 0.085, z=-L / 2 - 0.165;
       const exh = new THREE.Mesh(getCylGeo(0.038, 0.038, 0.16, 10), mats.chrome);
       exh.rotation.x = Math.PI / 2;
-      exh.position.set(W * 0.30 + e * 0.095, bumpY - 0.085, -L / 2 - 0.085);
+      exh.position.set(x,y,z+.08);
       g.add(exh);
+      exhaustOutlets.push([x,y,z,.038]);
     }
 
     // Classic 90s whip radio antenna, fender side repeaters, fuel flap & rear CHMSL stop bar
@@ -1741,7 +1743,8 @@
       headCones,
       wheels,
       wheelR: wr,
-      exhaustLocal: [W * 0.30, bumpY - 0.085, -L / 2 - 0.16],
+      exhaustLocal: exhaustOutlets[0].slice(0,3),
+      exhaustOutlets,
       width: W,
       len: L,
       hgt: H
@@ -2226,6 +2229,39 @@
     }
   }
 
+  // Rear aperture centres (x,y,z in car-local metres, radius) measured on
+  // the normalized shipped GLBs, before suspension, wheel spin or camera.
+  // A fifth flag identifies a shell without an actual rear outlet: add a
+  // discreet physical tip at that measured bumper cutout/underside.
+  const EXHAUST_APERTURES={
+    fx:[[ -.375,.245,-1.610,.030,1]], mehran:[[-.375,.280,-1.563,.025]],
+    khyber:[[.425,.245,-1.810,.030,1]], bolan:[[-.350,.355,-1.600,.030,1]],
+    starlet:[[.460,.200,-1.855,.035]], potohar:[[.450,.325,-1.580,.030,1]],
+    hilux:[[-.435,.405,-2.390,.035,1]], margalla:[[.425,.140,-2.045,.030]],
+    swift:[[.425,.140,-1.869,.030]], civic95:[[-.415,.335,-2.150,.035,1]],
+    civic96:[[-.415,.275,-2.170,.040]], corolla:[[.475,.310,-1.954,.035]],
+    sunny:[[-.420,.335,-2.130,.035,1]], lancer:[[.520,.365,-2.096,.030],[.455,.365,-2.096,.030]],
+    pajero:[[.575,.525,-1.754,.038]], merc70:[[.505,.415,-2.292,.025],[.440,.415,-2.292,.025]],
+    accord:[[-.420,.260,-2.124,.040]], e30:[[.461,.240,-2.137,.029],[.395,.240,-2.137,.029]],
+    w123:[[.450,.370,-2.300,.030,1]], audi100:[[.495,.365,-2.334,.025],[.425,.365,-2.334,.025]],
+    alto2000:[[-.330,.175,-1.742,.025]], cultus2000:[[-.350,.150,-1.780,.025,1]],
+    cuore2000:[[-.445,.255,-1.660,.028,1]], santro2000:[[-.350,.300,-1.750,.030,1]],
+    baleno99:[[-.438,.268,-2.029,.037]], city03:[[-.420,.190,-1.848,.020]],
+    corolla02:[[-.537,.276,-2.122,.027]], civic01:[[.305,.260,-2.026,.040]],
+    lancer03:[[-.489,.274,-2.178,.045]], accord03:[[-.482,.304,-2.223,.035]],
+    w210:[[.500,.280,-2.330,.030,1]], e46:[[.335,.305,-2.162,.030],[.255,.305,-2.162,.030],[-.245,.305,-2.162,.030],[-.330,.305,-2.162,.030]]
+  };
+  let exhaustTipMaterial;
+  function fitExhaustTip(root,outlet) {
+    // One small shared lathed mesh, with a recessed mouth and rounded lip.
+    const T=window.THREE,key='gt-tailpipe-hollow';
+    if(!GEO_CACHE.has(key))GEO_CACHE.set(key,markShared(new T.LatheGeometry(
+      [[0,.68],[.72,.68],[.72,.06],[.84,0],[1,.06],[1,.94],[.88,1]].map(([x,y])=>new T.Vector2(x,y)),12)));
+    if(!exhaustTipMaterial)exhaustTipMaterial=markShared(new T.MeshStandardMaterial({color:0x70777e,metalness:.78,roughness:.35,side:T.DoubleSide}));
+    const [x,y,z,r]=outlet,tip=new T.Mesh(GEO_CACHE.get(key),exhaustTipMaterial);
+    tip.name='GT97 tailpipe';tip.position.set(x,y,z);tip.scale.set(r,.16,r);tip.rotation.x=Math.PI/2;
+    root.add(tip);
+  }
   function normalizeExternalCar(rawScene, car, colorHex, opts) {
     const THREE = window.THREE;
     opts = opts || {};
@@ -2770,6 +2806,7 @@
     const shMats = hasDoc ? getSharedMats() : null;
     let brakeMats = nativeBrakeMats;
     let headMats = nativeHeadMats;
+    const exhaustOutlets=[];
     if (!skipFakeOverlays) {
       const headMat = new THREE.MeshStandardMaterial({ color: 0xfff5da, emissive: 0xffe3a8, emissiveIntensity: 0.7, roughness: 0.12 });
       const brakeMat = new THREE.MeshStandardMaterial({ color: 0xc92020, emissive: 0xff2820, emissiveIntensity: 0.55, roughness: 0.18 });
@@ -2802,10 +2839,12 @@
       const glbSport = /^(civic95|civic96|lancer|e30|audi100)$/.test(String(car && car.id || ''));
       const exhCount = glbSport ? 2 : 1;
       for (let e = 0; e < exhCount; e++) {
+        const x=targetW * .30+e*.09,y=.30,z=-targetL/2-.15;
         const exh = new THREE.Mesh(getCylGeo(0.036, 0.036, 0.16, 10), chrMat);
         exh.rotation.x = Math.PI / 2;
-        exh.position.set(targetW * 0.30 + e * 0.09, 0.30, -targetL / 2 - 0.07);
+        exh.position.set(x,y,z+.08);
         root.add(exh);
+        exhaustOutlets.push([x,y,z,.036]);
       }
       // Recessed matte-black underbody floor pan to prevent light leaks under open-bottom GLBs
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
@@ -2847,13 +2886,18 @@
       ? addSoftHeadBeams(root, targetW * 0.34, Math.max(0.55, size.y * 0.42), targetL / 2, 10.5)
       : [];
 
+    for(const outlet of EXHAUST_APERTURES[carIdStr]||[]) {
+      exhaustOutlets.push(outlet.slice(0,4));
+      if(outlet[4])fitExhaustTip(root,outlet);
+    }
     root.userData = {
       brakeMats,
       headMats,
       headCones,
       wheels,
       wheelR: wheels[0]?.userData.radius || Math.max(0.22, targetH * 0.22),
-      exhaustLocal: [targetW * 0.30, 0.35, -targetL / 2 - 0.16],
+      exhaustLocal: exhaustOutlets[0]?.slice(0,3),
+      exhaustOutlets,
       width: size.x || targetW,
       len: targetL,
       hgt: size.y || targetH,

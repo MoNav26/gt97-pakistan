@@ -5233,6 +5233,15 @@ body.touch-device .car-view-tabs button { min-width: 42px; min-height: 30px; }
   box-shadow: 0 0 16px rgba(64, 214, 255, 0.45);
 }
 
+.hud-nos-heat { display:flex; align-items:center; gap:5px; margin-top:3px; color:#c4cddb; font-size:8px; font-weight:700; letter-spacing:.05em; white-space:nowrap; }
+.hud-nos-heat-track { flex:1; min-width:20px; height:4px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; }
+.hud-nos-heat-track i { display:block; height:100%; width:0%; border-radius:2px; background:#e4a53c; transition:width .08s linear; }
+.hud-nitro-wrap.hot { border-color:#eea84e; }
+.hud-nitro-wrap.hot .hud-nos-heat { color:#ffc675; }
+.hud-nitro-wrap.blown { border-color:#ff7467; box-shadow:0 0 10px rgba(255,91,69,.28); }
+.hud-nitro-wrap.blown .hud-nos-heat { color:#ff988b; }
+.hud-nitro-wrap.blown .hud-nos-heat-track i { background:#f16c57; }
+
 /* Gamepad connected indicator */
 .hud-pad-hint {
   position: fixed;
@@ -7890,7 +7899,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <div class="opt-row" role="group" aria-label="Camera">
                 <button type="button" class="opt-btn on" data-opt="camera" data-value="chase" value="chase">Chase</button>
                 <button type="button" class="opt-btn" data-opt="camera" data-value="close" value="close">Close</button>
-                <button type="button" class="opt-btn" data-opt="camera" data-value="hood" value="hood">Hood</button>
+                <button type="button" class="opt-btn" data-opt="camera" data-value="hood" value="hood">Driver Seat</button>
               </div>
               <div class="toggle-row">
                 <span>Traffic</span>
@@ -8164,7 +8173,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           <div class="credits-plate">
             <p class="credit-quote">“Chai first. Then the quarter mile.”</p>
             <p class="urdu-credit" lang="ur" dir="rtl">پاکستان کی سڑکوں کے نام</p>
-            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine and audio. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Pedestrian models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0) and Quaternius (CC0). Route data, crossings and buildings © OpenStreetMap contributors (ODbL, via OSRM and Overpass) with Open-Meteo SRTM elevation. Additional city footprints from Overture Maps including OpenStreetMap contributors, Google Open Buildings and Microsoft (ODbL 1.0). Block heights adapted from DLR World Settlement Footprint 3D (CC BY 4.0). Settlement extent adapted from DLR World Settlement Footprint Evolution (CC BY 4.0), 1997.</p>
+            <p class="legal">Grand Trunk '97 — GT Pakistan. Original browser engine and audio. 3D car models credited under Sketchfab CC BY / CC BY-NC / CC BY-NC-SA and community licenses in <code>assets/models/README.txt</code> (PROJEKTSANSSTUDIOS, sujoypaul5, Saad Khalid, ANDRIESvdHEIDE, BML Palms Authority, claries, ProPolyModels, Configcars, Nieve5677, David_Holiday, zairiqzairiq, zairiqzairiqpixarcarsbfdi, OUTPISTON, Yuriy Melnikov, Ddiaz Design, kingtinee, LEON, Game_mode, Prasad_bhushi, ImperialBlue3D, temp0.crazy, roh3d, pedrosoandre/carros). Character models: ALVID GD (@ALVIDGD, Sketchfab CC BY 4.0), Quaternius (CC0), and adapted MakeHuman Community anatomy (CC0). Route data, geographic signage, crossings and buildings © OpenStreetMap contributors (ODbL, via OSRM and Overpass). Authentic elevation from AWS Terrain Tiles (USGS SRTM/GMTED2010, NOAA ETOPO1) and Open-Meteo elevation. Additional city footprints from Overture Maps including OpenStreetMap contributors, Google Open Buildings and Microsoft (ODbL 1.0). Block heights adapted from DLR World Settlement Footprint 3D (CC BY 4.0). Settlement extent adapted from DLR World Settlement Footprint Evolution (CC BY 4.0), 1997.</p>
           </div>
 
           <div class="credits-actions">
@@ -8327,6 +8336,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     <div id="hudNitroWrap" class="hud-nitro-wrap" aria-label="Nitro boost">
       <div class="hud-nitro-head"><span>NOS</span><span id="hudNitroVal">0%</span></div>
       <div class="hud-nitro-bar"><i id="hudNitroFill" class="hud-nitro-fill"></i></div>
+      <div class="hud-nos-heat" aria-label="NOS engine heat"><span id="hudNitroHeatLabel">HEAT 0%</span><div class="hud-nos-heat-track"><i id="hudNitroHeatFill"></i></div></div>
     </div>
 
     <div id="zonePopup" class="zone-popup" aria-live="polite">
@@ -14265,7 +14275,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/light-transport.js?v=83.0"></script>
 <script src="./vendor/three-shaders.js?v=82.1"></script>
 <script src="./vendor/three-postfx.js?v=83.0"></script>
-<script src="./vendor/car-models.js?v=84.0"></script>
+<script src="./vendor/car-models.js?v=86.1-lab"></script>
 <script src="./vendor/three-showroom.js?v=82.3"></script>
 <script src="./vendor/tracks/karachi.js?v=81.6"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -14276,15 +14286,18 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/nfs-platform.js?v=82.4"></script>
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
-<script src="./vendor/multiplayer.js?v=76"></script>
+<script src="./vendor/multiplayer.js?v=86.1-lab"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
 <script src="./vendor/margalla-benchmark.js?v=84.0"></script>
-<script src="./vendor/districts.js?v=85.0"></script>
-<script src="./vendor/people-models.js?v=82.1"></script>
-<script src="./vendor/drivers.js?v=84.0"></script>
-<script src="./vendor/driver-creator.js?v=84.0"></script>
-<script src="./vendor/street-life.js?v=81.6"></script>
+<script src="./vendor/geo-signage.js?v=86.1-lab"></script>
+<script src="./vendor/districts.js?v=86.1-lab"></script>
+<script src="./vendor/people-models.js?v=86.1-lab"></script>
+<script src="./vendor/realistic-people.js?v=86.1-lab"></script>
+<script src="./vendor/drivers.js?v=86.1-lab"></script>
+<script src="./vendor/driver-cockpit.js?v=86.1-lab"></script>
+<script src="./vendor/driver-creator.js?v=86.1-lab"></script>
+<script src="./vendor/street-life.js?v=86.1-lab"></script>
 <script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
@@ -14299,7 +14312,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/three-race.js?v=85.0"></script>
+<script src="./vendor/three-race.js?v=86.1-lab"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -15042,11 +15055,39 @@ window.NFS_CAR_PHOTOS = {};
       upgrades[key]=Math.max(0,level-gap);
     }
     const eff=getEffectiveCar(car,upgrades);
-    return {upgrades,eff,nitro:0,nitroMax:eff.nitroCap,nitroActive:false};
+    return {upgrades,eff,nitro:0,nitroMax:eff.nitroCap,nitroActive:false,nosHeat:0,nosDamage:0,nosLock:0,nosTripped:false,nosSpent:0,nosFailures:0};
   }
   function rollingCharge(speed,eff) {
     return clamp((speed-12)/48,0,1)*2.65*eff.nitroRate;
   }
+  // Fictional race-game thermal budget. Player and bots spend the same
+  // reservoir and suffer the same temporary engine damage. A quick burst
+  // is safe; sustained boost or stacking bursts without cooling can trip it.
+  function stepNitro(v,eff,requested,dt) {
+    const was=!!v.nitroActive, previous=clamp(v.nosHeat||0,0,1);
+    v.nosHeat=previous;v.nosDamage=clamp(v.nosDamage||0,0,.48);
+    v.nosLock=Math.max(0,(v.nosLock||0)-dt);
+    if(v.nosTripped&&v.nosLock<=0&&previous<=.38)v.nosTripped=false;
+    v.nitroActive=!!requested&&!v.nosTripped&&v.nosLock<=0&&(was?v.nitro>0:v.nitro>=16);
+    if(v.nitroActive){
+      const spent=Math.min(v.nitro,26*dt);
+      v.nitro=Math.max(0,v.nitro-spent);v.nosSpent=(v.nosSpent||0)+spent;
+      v.nosHeat=Math.min(1,previous+(spent/26)*(.292+.028*((eff.nitroPower||1)-1)));
+      if(v.nosHeat>=1){
+        // Power falls, not an instant wreck: the driver can finish the race.
+        v.nosTripped=true;v.nosLock=5.4;v.nosDamage=Math.min(.48,v.nosDamage+.24);
+        v.nosFailures=(v.nosFailures||0)+1;v.nitroActive=false;
+        return 'blow';
+      }
+      if(previous<.67&&v.nosHeat>=.67)return 'hot';
+    }else v.nosHeat=Math.max(0,previous-.128*dt);
+    if(!v.nitroActive&&!v.nosTripped&&v.nosHeat<.30)
+      v.nosDamage=Math.max(0,v.nosDamage-.0125*dt);
+    return '';
+  }
+  const nosPower=v=>1-(v.nosDamage||0);
+  const nosSpeed=v=>1-.72*(v.nosDamage||0);
+
   function roadGrip(rain,dust) {
     return (1 - (rain > .25 ? rain*.18 : 0)) * (1 - (dust > .25 ? dust*.10 : 0));
   }
@@ -15336,7 +15377,7 @@ window.NFS_CAR_PHOTOS = {};
       steer: 0, drift: 0, offroad: false, bounce: 0,
       squat: 0, lean: 0, bodyYaw: 0,
       gear: 1, rpm: 0.15, collisionCd: 0, hitCount: 0, damage: 0, wreckTimer: 0, respawnGhost: 0, potholeCd: 0, potholeBounce: 0, potholeMsgCd: 0, skid: 0,
-      nitro: 0, nitroMax: eff.nitroCap, nitroActive: false,
+      nitro: 0, nitroMax: eff.nitroCap, nitroActive: false, nosHeat:0,nosDamage:0,nosLock:0,nosTripped:false,nosSpent:0,nosFailures:0,
       driftCharge: 0, driftBoostTimer: 0, driftBoostPower: 0, driftBoosts: 0,
       draftCharge: 0, slingshotTimer: 0, draftSlingshots: 0,
       nearMissCount: 0, potholeDodges: 0, takedowns: 0, driftScore: 0, cleanLap: true, cleanLaps: 0,
@@ -15648,10 +15689,12 @@ window.NFS_CAR_PHOTOS = {};
       if (list && list.length) {
         const frac = (race.player.z % race.track.length) / race.track.length;
         zone = list.find(z => frac >= z.startFrac && frac < z.endFrac) || list[list.length - 1];
+        zone = window.GTGeoSignage?.zone?.(race.stage, Math.floor(frac * race.track.N), race.track.N, zone) || zone;
       }
     }
-    if (zone && zone.id && zone.id !== race.lastZoneId) {
-      race.lastZoneId = zone.id;
+    const shownId = zone?.displayId || zone?.id;
+    if (zone && zone.id && shownId !== race.lastZoneId) {
+      race.lastZoneId = shownId;
       race.zonePopupTimer = 3.6;
       const zp = $('zonePopup'), zn = $('zonePopupName'), zs = $('zonePopupSub');
       if (zp && zn) {
@@ -16051,6 +16094,7 @@ window.NFS_CAR_PHOTOS = {};
     p.collisionCd = Math.max(0, p.collisionCd - dt);
     p.respawnGhost = Math.max(0, (p.respawnGhost || 0) - dt);
     if ((p.wreckTimer || 0) > 0) {
+      stepNitro(p,eff,false,dt);
       p.wreckTimer -= dt;
       p.speed = damp(p.speed, 0, 4.2, dt);
       p.bodyYaw = damp(p.bodyYaw, Math.sin(race.time * 16) * 0.45, 8, dt);
@@ -16090,8 +16134,14 @@ window.NFS_CAR_PHOTOS = {};
 
     // Nitro boost logic
     const wasNitro = p.nitroActive;
-    p.nitroActive = wantNitro && (wasNitro ? p.nitro>0 : p.nitro>=16) && p.speed > 18 && !brake;
-    if (touchNitroLatched && ((wasNitro && p.nitro<=.01) || brake)) setTouchNitro(false);
+    const nosEvent=stepNitro(p,eff,wantNitro&&p.speed>18&&!brake,dt);
+    if(nosEvent==='hot')showSubMsg('NOS HOT · RELEASE TO COOL',1.4);
+    if(nosEvent==='blow'){
+      p.backfire=Math.max(p.backfire||0,.22);
+      showMsg('NOS OVERHEAT · ENGINE POWER CUT',2.0,2);
+      try{window.NFSPlatform?.haptic?.('nitro',.55);}catch(e){}
+    }
+    if (touchNitroLatched && ((wasNitro && p.nitro<=.01) || brake || nosEvent==='blow')) setTouchNitro(false);
     // Slipstream drafting works behind rivals AND big traffic (even during NOS!)
     let isDrafting = false;
     if (p.speed > 55) {
@@ -16158,7 +16208,6 @@ window.NFS_CAR_PHOTOS = {};
     p.driftBoostTimer = Math.max(0, (p.driftBoostTimer || 0) - dt);
 
     if (p.nitroActive) {
-      p.nitro = Math.max(0, p.nitro - 26 * dt);
       p.backfire = Math.max(p.backfire || 0, 0.12);
       if (!wasNitro) {
         try { window.NFSAudioExt?.event?.('nitro', 0.9); } catch (e) {}
@@ -16178,7 +16227,7 @@ window.NFS_CAR_PHOTOS = {};
 
     const driftBoostExtra = p.driftBoostTimer > 0 ? (p.driftBoostPower || 14) : 0;
     const draftExtra = p.slingshotTimer > 0 ? 10 : 0;
-    const topCap = eff.topSpeed * (p.nitroActive ? (1 + 0.20 * (eff.nitroPower || 1)) : 1) + driftBoostExtra + draftExtra;
+    const topCap = (eff.topSpeed * (p.nitroActive ? (1 + 0.20 * (eff.nitroPower || 1)) : 1) + driftBoostExtra + draftExtra)*nosSpeed(p);
     const speedPct = clamp(p.speed / topCap, 0, 1.3);
     p.skid = (hand && p.speed > 36) ? clamp((p.speed - 36) / 85, 0, 1)
       : (p.offroad && p.speed > 25 ? 0.38 : (wet > 0.5 && Math.abs(p.steer) > 0.75 && p.speed > 95 ? 0.35 : 0));
@@ -16192,6 +16241,7 @@ window.NFS_CAR_PHOTOS = {};
       demand = a * (hand ? .80 : 1) * boostMul;
     }
     if (p.driftBoostTimer > 0) demand += 16;
+    demand*=nosPower(p);
     const axles = driveForces(p, demand, surfaceGrip,
       Math.abs(p.steer)*.67 + Math.abs(seg.curve)*.09, brake, hand, dt);
     p.speed += axles.accel * dt;
@@ -16445,7 +16495,7 @@ window.NFS_CAR_PHOTOS = {};
     const wet = clamp(race.fx.rain || 0, 0, 1), dust = clamp(race.fx.dust || 0, 0, 1);
     const skill = r.skill || .9;
     const spec=r.eff || r.car;
-    const cap = Math.min(spec.topSpeed * 1.08, pTop * (1 + (skill-.90)*.42));
+    const cap = Math.min(spec.topSpeed * 1.08, pTop * (1 + (skill-.90)*.42))*nosSpeed(r);
     // Spread small pace corrections over ~150 m. A single pass should not
     // immediately give the car just overtaken a top speed advantage.
     const lead = (aiProgress(r)-playerProgress()) * scale;
@@ -16589,7 +16639,7 @@ window.NFS_CAR_PHOTOS = {};
     // Boost only on a free straight. Never multiply a corner or traffic limit.
     r.boostClear=!blocked && !apex && r.pace>=speedLimit-.01 && Math.abs(best.x-r.x)<.16;
     if(r.boostClear && r.nitroActive)r.pace*=1+.10*spec.nitroPower;
-    r.cap = cap;
+    r.cap = cap;r.nosPlanSpeed=nosSpeed(r);
     // Last-resort evasive braking only if a blocked lane leaves no safe option.
     r.decel = 3.6*Math.min(14,best.brake);
     planRivalBash(r,apex,wet,dust);
@@ -16616,7 +16666,7 @@ window.NFS_CAR_PHOTOS = {};
     r.eliminated = !!s.eliminated;
     r.lap = clamp(s.lap|0,0,race.laps);
     r.speed = clamp(s.speed,0,420);
-    r.braking = s.braking;
+    r.braking = s.braking;r.nitroActive=!!s.nitroActive&&age<.55&&!r.finished;
     const units = r.speed/3.6*SEG_LEN/race.track.metresPerSegment;
     const z = clamp(s.z + (r.finished ? 0 : Math.min(.12,age)*units),0,length-.001);
     r.z = fresh || r.finished || age>=.12 || Math.abs(z-r.z)>2400 ? z :
@@ -16651,6 +16701,7 @@ window.NFS_CAR_PHOTOS = {};
       r.respawnGhost = Math.max(0, (r.respawnGhost || 0) - dt);
       r.lastHitByPlayer = Math.max(0, (r.lastHitByPlayer || 0) - dt);
       if ((r.wreckTimer || 0) > 0) {
+        stepNitro(r,r.eff||r.car,false,dt);
         stopBash(r);
         r.wreckTimer -= dt;
         r.speed = damp(r.speed, 0, 4.0, dt);
@@ -16676,20 +16727,30 @@ window.NFS_CAR_PHOTOS = {};
         r.planIn = r.pace<r.speed-6 ? .048 : .085;
       }
       const spec=r.eff || r.car;
+      r.backfire=Math.max(0,(r.backfire||0)-dt);
       const wasBoosting=r.nitroActive;
-      if(r.boostClear && r.speed>r.cap*.65 && r.nitro>=48 && !(r.burst>0))r.burst=1.25;
-      r.nitroActive=r.boostClear && r.burst>0 && r.nitro>0;
+      const risky=r.personality==='aggressive'||r.personality==='chaotic'||r.personality==='lateBraker';
+      const chaseGap=(playerProgress()-aiProgress(r))*track.metresPerSegment/SEG_LEN;
+      const chasing=chaseGap>7&&chaseGap<85&&Math.abs(race.player.x)<.90&&race.player.speed>35;
+      if(r.boostClear && r.speed>r.cap*.65 && r.nitro>=48 && !(r.burst>0) && !r.nosTripped &&
+         (r.nosHeat||0)<(risky?.76:.46)){
+        // Bold rivals may risk a long boost when passing/chasing; cooler
+        // personalities use the original short burst. All burn real charge.
+        r.burst=risky&&chasing&&r.nitro>=85?3.6:1.25;
+      }
+      const nosEvent=stepNitro(r,spec,r.boostClear&&r.burst>0&&r.speed>18,dt);
       r.burst=r.nitroActive ? Math.max(0,r.burst-dt) : 0;
-      r.nitro=clamp(r.nitro+dt*(r.nitroActive?-26:rollingCharge(r.speed,spec)),0,r.nitroMax);
-      if(wasBoosting!==r.nitroActive)r.planIn=0;
-      const target = r.pace;
+      if(!r.nitroActive)r.nitro=clamp(r.nitro+dt*rollingCharge(r.speed,spec),0,r.nitroMax);
+      if(nosEvent==='blow')r.backfire=Math.max(r.backfire||0,.22);
+      if(wasBoosting!==r.nitroActive||nosEvent==='blow')r.planIn=0;
+      const target = r.pace*Math.min(1,nosSpeed(r)/Math.max(.01,r.nosPlanSpeed||nosSpeed(r)));
       const prevRx = r.x;
       const laneRate = clamp(r.speed/38,0,1)*(r.personality==='smooth'?1.04:1.25);
       const wiggle = r.personality==='chaotic' ? .054*Math.sin(race.time*2.7+r.wobble) : 0;
       const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
       const rPct = clamp(r.speed / Math.max(40, r.cap), 0, 1.25);
       const demand = target > r.speed
-        ? motorPull(r,spec,rPct) * (r.nitroActive?1.42*spec.nitroPower:1)
+        ? motorPull(r,spec,rPct) * (r.nitroActive?1.42*spec.nitroPower:1)*nosPower(r)
         : 0;
       r.braking = target < r.speed - 4;
       const axles = driveForces(r, demand, surface, Math.min(.67,Math.abs(desired-r.x)*32) +
@@ -17939,11 +18000,14 @@ window.NFS_CAR_PHOTOS = {};
 
   const ROUTE_CACHE = new Map();
   function routePoints(stage) {
-    if (ROUTE_CACHE.has(stage.id)) return ROUTE_CACHE.get(stage.id);
+    // Geometry exports map points as [east, -north]; look up the real layout
+    // before any legacy fallback so a previous arcade map cannot mask it.
     const route = window.GTRouteGeometry?.get(stage);
     if (route) return route.map;
+    const key=stage.id+':'+(stage.layout||'arcade');
+    if (ROUTE_CACHE.has(key)) return ROUTE_CACHE.get(key);
     if (Array.isArray(stage.gpsMap) && stage.gpsMap.length > 10) {
-      ROUTE_CACHE.set(stage.id, stage.gpsMap);
+      ROUTE_CACHE.set(key, stage.gpsMap);
       return stage.gpsMap;
     }
     const recipe = stage.road;
@@ -17986,7 +18050,7 @@ window.NFS_CAR_PHOTOS = {};
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     const span = Math.max(1, maxX - minX, maxY - minY);
     const out = pts.map(([px, py]) => [(px - cx) / span * 2, (py - cy) / span * 2]);
-    ROUTE_CACHE.set(stage.id, out);
+    ROUTE_CACHE.set(key, out);
     return out;
   }
   function buildMapPoints(stage) { return routePoints(stage); }
@@ -17998,6 +18062,27 @@ window.NFS_CAR_PHOTOS = {};
     const s = Math.min(sx, sy);
     const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
     return ([x, y]) => [w / 2 + (x - mx) * s, h / 2 + (y - my) * s];
+  }
+  // Both map canvases share a fixed north-up orientation. The player arrow
+  // alone rotates, never the map; the compass makes that explicit.
+  function drawNorthCompass(c,w,h,big) {
+    const scale=big?1:.8,x=w-(big?17:10),y=big?9:4;
+    c.save();c.translate(x,y);
+    c.textAlign='center';c.textBaseline='top';
+    c.font='700 '+(big?11:9)+'px "Segoe UI",sans-serif';
+    c.lineWidth=2;c.strokeStyle='#07121d';c.fillStyle='#e9d7a6';
+    c.strokeText('N',0,0);c.fillText('N',0,0);
+    c.beginPath();c.moveTo(0,13*scale);c.lineTo(5*scale,24*scale);
+    c.lineTo(0,20*scale);c.lineTo(-5*scale,24*scale);c.closePath();
+    c.fill();c.stroke();c.restore();
+  }
+  function mapPlayerHeading(route,z,bodyYaw) {
+    if(!route?.heading?.length)return null;
+    const pos=((z/SEG_LEN)%route.N+route.N)%route.N;
+    const i=Math.floor(pos),mix=pos-i;
+    // Heading is clockwise from geographic north. The 3D player model
+    // visibly yaws by 45% of bodyYaw relative to the route tangent.
+    return route.heading[i]+route.turn[i]*mix+(bodyYaw||0)*.45-Math.PI/2;
   }
   function drawTrackMap(c, stage, w, h, big) {
     const pts = buildMapPoints(stage);
@@ -18042,6 +18127,7 @@ window.NFS_CAR_PHOTOS = {};
       c.fillText((stage.city + ' · ' + stage.province).toUpperCase(), pad, h - 9);
     }
     c.restore();
+    drawNorthCompass(c,w,h,big);
   }
 
   /* ---------------- HUD ---------------- */
@@ -18069,7 +18155,14 @@ window.NFS_CAR_PHOTOS = {};
     const nFill = $('hudNitroFill'), nVal = $('hudNitroVal'), nWrap = $('hudNitroWrap');
     if (nFill) nFill.style.width = nPct + '%';
     if (nVal) nVal.textContent = (p.nitro<16 && !p.nitroActive ? 'CHARGING  ' : '') + nPct + '%';
-    if (nWrap) nWrap.classList.toggle('active', !!p.nitroActive);
+    if (nWrap) {
+      nWrap.classList.toggle('active', !!p.nitroActive);
+      nWrap.classList.toggle('hot',(p.nosHeat||0)>=.67);
+      nWrap.classList.toggle('blown',!!p.nosTripped||(p.nosDamage||0)>.02);
+    }
+    const heat=Math.round((p.nosHeat||0)*100),heatFill=$('hudNitroHeatFill'),heatLabel=$('hudNitroHeatLabel');
+    if(heatFill)heatFill.style.width=heat+'%';
+    if(heatLabel)heatLabel.textContent=p.nosTripped?'ENGINE CUT':(p.nosDamage||0)>.02?'POWER -'+Math.round(p.nosDamage*100)+'%':'HEAT '+heat+'%';
 
     // 5-pip Integrity / Damage HUD meter (immediate visual feedback on every hit)
     const dmgEl = $('hudDamage'), pipsEl = $('hudDmgPips');
@@ -18285,8 +18378,8 @@ window.NFS_CAR_PHOTOS = {};
     const p = race.player;
     const frac = (p.z % race.track.length) / race.track.length;
     const [px, py] = XY(mapPointAt(frac));
-    const [nx, ny] = XY(mapPointAt((frac + 0.015) % 1));
-    const ang = Math.atan2(ny - py, nx - px);
+    const [nx, ny] = XY(mapPointAt((frac + 0.002) % 1));
+    const ang = mapPlayerHeading(race.track.route,p.z,p.bodyYaw) ?? Math.atan2(ny - py, nx - px);
     c.save();
     c.translate(px, py);
     c.rotate(ang);
@@ -18301,6 +18394,7 @@ window.NFS_CAR_PHOTOS = {};
     c.moveTo(4.0, 0); c.lineTo(-2.2, -2.0); c.lineTo(-1.0, 0); c.lineTo(-2.2, 2.0); c.closePath();
     c.fill();
     c.restore();
+    drawNorthCompass(c,w,h,false);
   }
   let mapPointsForRace = null;
   function mapPointAt(t) {

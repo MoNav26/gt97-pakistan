@@ -9,7 +9,7 @@ for (const choice of ['auto', 'high', 'recovered']) {
   vm.runInNewContext(js.replace('window.NFSThreeRace = {',
     'window.NFSThreeRace = {S, PERF, perfFrame,'), {window});
   const {S, PERF, perfFrame, prepare} = window.NFSThreeRace;
-  Object.assign(S, {ok:true, stageKey:'test', renderer:{shadowMap:{enabled:true}}, sun:{}});
+  Object.assign(S, {ok:true, stageKey:'test', stageLayout:'arcade', renderer:{shadowMap:{enabled:true}}, sun:{}});
   let now = 0;
   for (let i=0; i<650; i++) perfFrame(now+=36);
   assert.equal(PERF.resScale, PERF.minScale);

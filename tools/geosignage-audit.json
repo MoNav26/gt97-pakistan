@@ -1,0 +1,1112 @@
+{
+  "source": "© OpenStreetMap contributors, ODbL; https://www.openstreetmap.org/copyright",
+  "notes": "Current mapped road/place names; place proximity is not a boundary; uncertain matches use general city labels. Sources are public OSM object type/id.",
+  "cities": {
+    "karachi": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 296,
+          "road_matches": 272,
+          "median_error_m": 0.27,
+          "sign_runs": 31,
+          "roads": {
+            "Shahrah-e-Firdousi": 63,
+            "Shahrah e Iran": 58,
+            "Zamzama Boulevard": 22,
+            "Khayaban-e-Shujaat": 21,
+            "Shahrah-e-Tabani": 20,
+            "Hatim Alvi Road": 20,
+            "11th Zamzama Street": 18,
+            "Khayaban-e-Iqbal": 16,
+            "Amir Khuro Crescent": 14,
+            "Park Lane": 6,
+            "2 Talwar": 5,
+            "Old Clifton Road": 4,
+            "Street 13": 3,
+            "Bagh-Ibn-e-Qasim st": 2
+          }
+        },
+        "arcade": {
+          "route_samples": 370,
+          "road_matches": 346,
+          "median_error_m": 0.04,
+          "sign_runs": 38,
+          "roads": {
+            "Shahrah-e-Firdousi": 91,
+            "Shahrah e Iran": 56,
+            "Shahrah-e-Attar": 30,
+            "Khayaban-e-Shujaat": 21,
+            "Shahrah-e-Tabani": 20,
+            "Zamzama Boulevard": 19,
+            "11th Zamzama Street": 18,
+            "Hatim Alvi Road": 17,
+            "Bagh-Ibn-e-Qasim st": 17,
+            "Khayaban-e-Iqbal": 15,
+            "Amir Khuro Crescent": 13,
+            "2 Talwar": 9,
+            "Park Lane": 8,
+            "Old Clifton Road": 7,
+            "Street 13": 3,
+            "Fleet Chowk": 2
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "11th Zamzama Street",
+          "refs": [
+            "way/40030003"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "2 Talwar",
+          "refs": [
+            "way/26634723"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Amir Khuro Crescent",
+          "refs": [
+            "way/219160185"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Bagh-Ibn-e-Qasim st",
+          "refs": [
+            "way/26182672"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Clifton",
+          "refs": [
+            "node/6773446732"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Clifton Block 3",
+          "refs": [
+            "way/480223858"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Clifton Block 4",
+          "refs": [
+            "way/485726464"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Fleet Chowk",
+          "refs": [
+            "way/1493530009",
+            "way/1493530010",
+            "way/1493530011",
+            "way/219157951"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Hatim Alvi Road",
+          "refs": [
+            "way/26612580",
+            "way/479438354",
+            "way/585497551",
+            "way/585497553"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Khayaban-e-Iqbal",
+          "refs": [
+            "way/10384615",
+            "way/262678767",
+            "way/262678769",
+            "way/262678771"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Khayaban-e-Shujaat",
+          "refs": [
+            "way/221699173",
+            "way/802983847",
+            "way/802983848"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Naval Housing Scheme",
+          "refs": [
+            "node/14159837797",
+            "way/487070803"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Old Clifton",
+          "refs": [
+            "node/6681687691",
+            "way/487059800"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Old Clifton Road",
+          "refs": [
+            "way/521588424",
+            "way/546515450",
+            "way/678935212"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Park Lane",
+          "refs": [
+            "way/479776186"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shah Rasool",
+          "refs": [
+            "node/6773461306"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Shahrah-e-Attar",
+          "refs": [
+            "way/40119274",
+            "way/40119275",
+            "way/524425156",
+            "way/546548419",
+            "way/546548420",
+            "way/546588665",
+            "way/546588666",
+            "way/546588668",
+            "way/546588669",
+            "way/546596351"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shahrah-e-Firdousi",
+          "refs": [
+            "way/1517212187",
+            "way/1517212188",
+            "way/486416626",
+            "way/487073437",
+            "way/521575121",
+            "way/521575122",
+            "way/521575123",
+            "way/521819499",
+            "way/521819500",
+            "way/521819501",
+            "way/522932787",
+            "way/523675445",
+            "way/523675449",
+            "way/523675452",
+            "way/523675455",
+            "way/524425154",
+            "way/524425157",
+            "way/524425158",
+            "way/551670220",
+            "way/58723961"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shahrah e Iran",
+          "refs": [
+            "way/1531955933",
+            "way/22330878",
+            "way/479438350",
+            "way/521588419",
+            "way/521588420",
+            "way/531214981",
+            "way/531214983",
+            "way/531214994"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shahrah-e-Tabani",
+          "refs": [
+            "way/219239798"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 13",
+          "refs": [
+            "way/219160312",
+            "way/521819497"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Zamzama",
+          "refs": [
+            "node/6773461305"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Zamzama Boulevard",
+          "refs": [
+            "way/219157954",
+            "way/479438367",
+            "way/479438369",
+            "way/484462589"
+          ],
+          "kind": "road"
+        }
+      ]
+    },
+    "lahore": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 356,
+          "road_matches": 314,
+          "median_error_m": 0.24,
+          "sign_runs": 20,
+          "roads": {
+            "Mall Road": 167,
+            "Mozang Road": 48,
+            "Racecourse Road": 32,
+            "Queen's Road": 31,
+            "Fane Road": 30,
+            "Queen Road": 3,
+            "Panj Mahal Road": 2,
+            "Golf Road": 1
+          }
+        },
+        "arcade": {
+          "route_samples": 445,
+          "road_matches": 389,
+          "median_error_m": 0.04,
+          "sign_runs": 27,
+          "roads": {
+            "Mall Road": 230,
+            "Mozang Road": 44,
+            "Racecourse Road": 30,
+            "Panj Mahal Road": 28,
+            "Queen's Road": 27,
+            "Fane Road": 27,
+            "Queen Road": 3
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "Charing Cross",
+          "refs": [
+            "way/611914187"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Dhobi Mandi",
+          "refs": [
+            "node/7113923799"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Fane Road",
+          "refs": [
+            "way/317454964"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Golf Road",
+          "refs": [
+            "way/606840632"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Mall Road",
+          "refs": [
+            "way/1513713585",
+            "way/1513713586",
+            "way/1513713589",
+            "way/1513713590",
+            "way/178064747",
+            "way/290912183",
+            "way/290912185",
+            "way/291807525",
+            "way/620432692"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Mozang",
+          "refs": [
+            "node/110862294"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Mozang Road",
+          "refs": [
+            "way/12157874",
+            "way/1311629086",
+            "way/1311629087",
+            "way/291008248",
+            "way/291852224"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Panj Mahal Road",
+          "refs": [
+            "way/316579072"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Patiala House Colony",
+          "refs": [
+            "way/620976934"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Queen Road",
+          "refs": [
+            "way/12158270"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Queen's Road",
+          "refs": [
+            "way/315089050",
+            "way/317105190",
+            "way/317105195"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Racecourse Road",
+          "refs": [
+            "way/12157222",
+            "way/1309486959",
+            "way/660888043"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Regal Chowk",
+          "refs": [
+            "way/611914799"
+          ],
+          "kind": "place"
+        }
+      ]
+    },
+    "islamabad": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 374,
+          "road_matches": 358,
+          "median_error_m": 0.06,
+          "sign_runs": 35,
+          "roads": {
+            "Khayaban-e-Iqbal": 80,
+            "Bhitai Road": 62,
+            "7th Avenue": 43,
+            "College Road": 39,
+            "School Road": 36,
+            "Street 32": 36,
+            "Street 16": 35,
+            "Agha Khan Road": 9,
+            "Street 45": 8,
+            "Street 30": 3,
+            "Street 27": 2,
+            "Street 31": 2,
+            "Marvi Road": 2,
+            "Street 10": 1
+          }
+        },
+        "arcade": {
+          "route_samples": 513,
+          "road_matches": 500,
+          "median_error_m": 0.03,
+          "sign_runs": 39,
+          "roads": {
+            "Khayaban-e-Iqbal": 170,
+            "Bhitai Road": 62,
+            "7th Avenue": 44,
+            "College Road": 41,
+            "School Road": 37,
+            "Street 32": 36,
+            "Street 16": 33,
+            "Street 10": 28,
+            "Street 47": 17,
+            "Street 45": 9,
+            "Agha Khan Road": 8,
+            "Marvi Road": 8,
+            "Street 31": 3,
+            "Street 30": 2,
+            "Street 27": 2
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "7th Avenue",
+          "refs": [
+            "way/13786877",
+            "way/1391914739",
+            "way/1391914740",
+            "way/159221230",
+            "way/159221241",
+            "way/159221243",
+            "way/159221252",
+            "way/159221254",
+            "way/159342399",
+            "way/159344345",
+            "way/19886550"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Agha Khan Road",
+          "refs": [
+            "way/20891097",
+            "way/515936187",
+            "way/515936188",
+            "way/93797027"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Bhitai Road",
+          "refs": [
+            "way/22813909",
+            "way/8096396"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "College Road",
+          "refs": [
+            "way/17440679",
+            "way/22701132",
+            "way/22701162",
+            "way/22701271",
+            "way/318170868",
+            "way/318170869",
+            "way/318170870",
+            "way/318170871",
+            "way/8083868"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "F-6",
+          "refs": [
+            "node/66348680"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "F-7",
+          "refs": [
+            "node/66348263"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "F-7/2",
+          "refs": [
+            "way/18812629"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "F-7/3",
+          "refs": [
+            "way/18812702"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "F-7/4",
+          "refs": [
+            "way/18812763"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "French Colony Slum",
+          "refs": [
+            "node/6131288585"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Khayaban-e-Iqbal",
+          "refs": [
+            "way/158507048",
+            "way/158507051",
+            "way/159342394",
+            "way/159342396",
+            "way/19885534",
+            "way/20901585",
+            "way/375759663",
+            "way/51715386",
+            "way/51724300",
+            "way/707122471",
+            "way/709411691",
+            "way/863608942",
+            "way/863608943",
+            "way/863608944",
+            "way/863608945"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Marvi Road",
+          "refs": [
+            "way/22813942",
+            "way/8083815"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "School Road",
+          "refs": [
+            "way/11700510",
+            "way/159223500",
+            "way/22295723",
+            "way/770909182",
+            "way/770909183",
+            "way/770909184",
+            "way/770909185",
+            "way/770909186",
+            "way/770909187"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 10",
+          "refs": [
+            "way/11698858",
+            "way/22876752",
+            "way/22932693",
+            "way/556425985"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 16",
+          "refs": [
+            "way/22926209"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 27",
+          "refs": [
+            "way/22924817",
+            "way/22991676",
+            "way/22991682",
+            "way/23373178"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 30",
+          "refs": [
+            "way/22975167",
+            "way/22983272"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 31",
+          "refs": [
+            "way/22975230",
+            "way/22983274"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 32",
+          "refs": [
+            "way/22975538",
+            "way/22983351",
+            "way/22983352",
+            "way/22983354",
+            "way/23372019"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 45",
+          "refs": [
+            "way/22975091",
+            "way/22975413"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Street 47",
+          "refs": [
+            "way/22975088"
+          ],
+          "kind": "road"
+        }
+      ]
+    },
+    "peshawar": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 360,
+          "road_matches": 274,
+          "median_error_m": 0.27,
+          "sign_runs": 37,
+          "roads": {
+            "Grand Trunk Road": 74,
+            "Saddar Road": 36,
+            "Dabgari Bazaar": 28,
+            "Bajori Road": 27,
+            "Bajauri Bazaar": 16,
+            "Church Road": 16,
+            "Circular Road": 16,
+            "Chowk Yadgar Road": 15,
+            "Masjid Mahabat Khan Road": 15,
+            "Misgaran Bazaar": 14,
+            "Muhammad Ali Johar Road": 9,
+            "Jehangirpura Road": 3,
+            "Shah Burhan Road": 3,
+            "Fort Road": 2
+          }
+        },
+        "arcade": {
+          "route_samples": 405,
+          "road_matches": 270,
+          "median_error_m": 0.05,
+          "sign_runs": 39,
+          "roads": {
+            "Grand Trunk Road": 71,
+            "Saddar Road": 34,
+            "Dabgari Bazaar": 27,
+            "Bajori Road": 26,
+            "Circular Road": 22,
+            "Bajauri Bazaar": 15,
+            "Church Road": 15,
+            "Misgaran Bazaar": 14,
+            "Chowk Yadgar Road": 14,
+            "Masjid Mahabat Khan Road": 14,
+            "Muhammad Ali Johar Road": 10,
+            "Fort Road": 3,
+            "Jehangirpura Road": 3,
+            "Shah Burhan Road": 2
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "Bajauri Bazaar",
+          "refs": [
+            "way/837730373"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Bajori Road",
+          "refs": [
+            "way/1029227746",
+            "way/1040895611",
+            "way/28015928",
+            "way/28015929",
+            "way/320962903",
+            "way/323404049",
+            "way/938444131"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Chowk Yadgar Road",
+          "refs": [
+            "way/71738857",
+            "way/837730375"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Church Road",
+          "refs": [
+            "way/841166732"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Circular Road",
+          "refs": [
+            "way/1033242061",
+            "way/28015812",
+            "way/28029572"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Dabgari Bazaar",
+          "refs": [
+            "way/1029930282",
+            "way/1034542334",
+            "way/1034542336",
+            "way/28015854",
+            "way/841166765"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Dhaki Hameed Khan",
+          "refs": [
+            "node/8436248344"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Dhaki Nalbandi",
+          "refs": [
+            "node/8436248345"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Firdous",
+          "refs": [
+            "node/8417814065"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Fort Road",
+          "refs": [
+            "way/234877521",
+            "way/28018528"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Grand Trunk Road",
+          "refs": [
+            "way/1029355676",
+            "way/1029355677",
+            "way/1029360741",
+            "way/1029360742",
+            "way/1029360743",
+            "way/1029360745",
+            "way/235093677",
+            "way/27380778",
+            "way/28012706",
+            "way/283743265",
+            "way/283743266",
+            "way/283743267",
+            "way/283743268",
+            "way/323399806",
+            "way/709021859",
+            "way/709021860"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Jahangirpura",
+          "refs": [
+            "node/8414523984"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Jehangirpura Road",
+          "refs": [
+            "way/837660928"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Kucha Rasaldar",
+          "refs": [
+            "node/8436248346"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Lakkar Mandi",
+          "refs": [
+            "node/8433296111"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Masjid Mahabat Khan Road",
+          "refs": [
+            "way/71848546"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Misgaran Bazaar",
+          "refs": [
+            "way/907262318",
+            "way/935472584"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Mohallah Risi Wata",
+          "refs": [
+            "node/8436248347"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Mohallah Sarqan",
+          "refs": [
+            "node/8436248348"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Mohallah Shah Qabool",
+          "refs": [
+            "node/8433296112"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Muhammad Ali Johar Road",
+          "refs": [
+            "way/75096744"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Saddar Road",
+          "refs": [
+            "way/1377898702",
+            "way/233395995",
+            "way/233396003",
+            "way/28019385",
+            "way/28019427",
+            "way/323403523"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shah Burhan Road",
+          "refs": [
+            "way/837730372"
+          ],
+          "kind": "road"
+        }
+      ]
+    },
+    "quetta": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 393,
+          "road_matches": 277,
+          "median_error_m": 0.09,
+          "sign_runs": 16,
+          "roads": {
+            "Gulistan Road": 70,
+            "Aziz Bhatti Road": 59,
+            "Chiltan Road": 54,
+            "Garrison School Road": 44,
+            "Chagi Road": 42,
+            "شاہراہ اسٹاف کالج": 4,
+            "Babar Road": 4
+          }
+        },
+        "arcade": {
+          "route_samples": 442,
+          "road_matches": 310,
+          "median_error_m": 0.04,
+          "sign_runs": 19,
+          "roads": {
+            "Gulistan Road": 121,
+            "Aziz Bhatti Road": 53,
+            "Chiltan Road": 50,
+            "Garrison School Road": 40,
+            "Chagi Road": 37,
+            "Babar Road": 5,
+            "شاہراہ اسٹاف کالج": 3,
+            "Shahra-e-Staff College": 1
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "Aziz Bhatti Road",
+          "refs": [
+            "way/1013793866",
+            "way/1013793867",
+            "way/202022399"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Babar Road",
+          "refs": [
+            "way/290277498",
+            "way/290277499",
+            "way/854077010"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Chagi Road",
+          "refs": [
+            "way/202022414",
+            "way/712353789"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Chiltan Road",
+          "refs": [
+            "way/202022440",
+            "way/202022443",
+            "way/39877130",
+            "way/711542937",
+            "way/711878861",
+            "way/711878864"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Garrison School Road",
+          "refs": [
+            "way/202022395",
+            "way/658264341",
+            "way/713138873",
+            "way/713138874",
+            "way/713138877"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Gulistan Road",
+          "refs": [
+            "way/202022394",
+            "way/202022404",
+            "way/202022437",
+            "way/202022441",
+            "way/659163180",
+            "way/659163182",
+            "way/659328580",
+            "way/713138875",
+            "way/713138876"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Shahra-e-Staff College",
+          "refs": [
+            "way/589498779",
+            "way/589498780"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "شاہراہ اسٹاف کالج",
+          "refs": [
+            "way/1013179077",
+            "way/202022419",
+            "way/713138871",
+            "way/713138872"
+          ],
+          "kind": "road"
+        }
+      ]
+    },
+    "murree": {
+      "coverage": {
+        "authentic": {
+          "route_samples": 280,
+          "road_matches": 125,
+          "median_error_m": 1.71,
+          "sign_runs": 12,
+          "roads": {
+            "Upper Jhika Gali Road": 51,
+            "Cuart Road": 44,
+            "Mall Road": 20,
+            "Bank Road": 10
+          }
+        },
+        "arcade": {
+          "route_samples": 315,
+          "road_matches": 134,
+          "median_error_m": 0.59,
+          "sign_runs": 12,
+          "roads": {
+            "Cuart Road": 51,
+            "Upper Jhika Gali Road": 47,
+            "Mall Road": 20,
+            "Bank Road": 16
+          }
+        }
+      },
+      "sources": [
+        {
+          "name": "Bank Road",
+          "refs": [
+            "way/1019790185",
+            "way/238833283",
+            "way/856560080"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Cuart Road",
+          "refs": [
+            "way/288854886"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Mall Road",
+          "refs": [
+            "way/288854889"
+          ],
+          "kind": "road"
+        },
+        {
+          "name": "Murree",
+          "refs": [
+            "node/117488463"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Sunny Bank",
+          "refs": [
+            "node/2924052064"
+          ],
+          "kind": "place"
+        },
+        {
+          "name": "Upper Jhika Gali Road",
+          "refs": [
+            "way/288994070"
+          ],
+          "kind": "road"
+        }
+      ]
+    }
+  }
+}

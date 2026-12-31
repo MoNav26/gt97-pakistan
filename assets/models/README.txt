@@ -110,6 +110,13 @@ Quaternius Modular Characters (5 — CC0, rigged & procedurally animated, re-tin
 - q_man_casual.glb, q_man_casual2.glb, q_man_worker.glb, q_woman_casual.glb, q_woman_formal.glb
   Source: https://github.com/trebeljahr/quaternius-showcase (Quaternius CC0)
 
+Driver and pedestrian anatomy (2 shared compact GLBs):
+- anatomy-male.glb, anatomy-female.glb: head/neck and hand geometry extracted from the MakeHuman base mesh and young-adult macro shape targets, CC0 (2020 release).
+  Source geometry: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+  Source targets: https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets/macrodetails
+  Asset license: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md
+  Adapted by tools/blender/build_driver_anatomy.py (meters, head/wrist extraction, procedural skin variation and contour-following scalp, compact LODs). Eyes, eyebrows, facial hair, skin pores, fabric weave, wardrobe and rig fitting are local procedural work. No MakeHuman executable, third-party plugins, or full-body nude assets are shipped.
+
 Environment & Foliage GLBs (`assets/models/env/*.glb`):
 - 15 city-specific hero landmarks/buildings/lamps built in Blender 4.5.10 LTS via `tools/blender/build_all_env_glbs.py`.
 - 5 alpha-cutout organic tree/shrub GLBs (`tree_palm`, `tree_neem`, `tree_olive`, `tree_pine`, `bush_cluster`) built via `tools/blender/build_trees_and_props.py`.

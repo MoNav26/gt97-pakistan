@@ -164,14 +164,14 @@
     const M = {
       // --- Articulated human silhouette (local +Z fwd, +Y up, feet at y=0) ---
       // Kurta/kameez lower flare + upper chest/waistcoat give a real tapered torso.
-      tunic: instanced(THREE, new THREE.CylinderGeometry(0.155, 0.215, 1, 7), clothMat, PEOPLE_CAP),
-      chest: instanced(THREE, new THREE.CylinderGeometry(0.19, 0.16, 1, 7), clothMat, PEOPLE_CAP),
+      tunic: instanced(THREE, new THREE.CylinderGeometry(0.155, 0.205, 1, 10), clothMat, PEOPLE_CAP),
+      chest: instanced(THREE, new THREE.CylinderGeometry(0.18, 0.157, 1, 10), clothMat, PEOPLE_CAP),
       shawl: instanced(THREE, new THREE.BoxGeometry(0.39, 0.055, 0.29), clothMat, PEOPLE_CAP),
       neck: instanced(THREE, new THREE.CylinderGeometry(0.058, 0.068, 1, 6), skinMat, PEOPLE_CAP),
-      head: instanced(THREE, new THREE.SphereGeometry(0.118, 8, 6), skinMat, PEOPLE_CAP),
+      head: instanced(THREE, new THREE.SphereGeometry(0.118, 10, 8), skinMat, PEOPLE_CAP),
       hair: instanced(THREE, new THREE.SphereGeometry(0.122, 8, 5, 0, TWO_PI, 0, Math.PI * 0.56), clothMat, PEOPLE_CAP),
       headwear: instanced(THREE, new THREE.CylinderGeometry(0.112, 0.124, 0.095, 8), clothMat, PEOPLE_CAP),
-      leg: instanced(THREE, new THREE.CylinderGeometry(0.084, 0.058, 1, 6), clothMat, PEOPLE_CAP * 2),
+      leg: instanced(THREE, new THREE.CylinderGeometry(0.090, 0.048, 1, 8), clothMat, PEOPLE_CAP * 2),
       foot: instanced(THREE, new THREE.BoxGeometry(0.105, 0.062, 0.235), shoeMat, PEOPLE_CAP * 2),
       arm: instanced(THREE, new THREE.CylinderGeometry(0.052, 0.042, 1, 6), clothMat, PEOPLE_CAP * 2),
       // Rain / shade umbrella (open domed canopy + angled shaft into hand)
@@ -620,8 +620,8 @@
       : Math.sin(sec * 1.4 + e.phase) * 0.004;
     const lean = e.react * 0.08 + walkAmp * 0.035;
 
-    // Hybrid upgrade: swap standing nearby pedestrians to REAL rigged Quaternius
-    // & Sketchfab Pakistani Shalwar Kameez / Baloch turban GLB models!
+    // Hybrid near anatomical/skinned crowd and legacy Pakistani rigs.
+    // The nearest budget is capped by quality; everyone else remains instanced.
     let usedReal = false;
     if (allowReal && !e.seated && window.NFSPeopleModels && window.NFSPeopleModels.place) {
       const cityId = String((race && race.stage && race.stage.id) || '').toLowerCase();
@@ -652,7 +652,7 @@
     const shoulderY = hipY + h * 0.38;
     const chestY = shoulderY - chestH * 0.46;
     const neckY = shoulderY + h * 0.03;
-    const headY = neckY + h * 0.095;
+    const headY = neckY + h * 0.075;
 
     // 1. Legs & feet grounded cleanly at p.y
     const hipOff = h * 0.068 * ws;
@@ -708,10 +708,10 @@
     colour(s, M.neck, slot, e.skin);
 
     const headYaw = yaw + e.glance*.65 + Math.sin(sec*.7+e.phase)*.12*(1-walkAmp);
-    pose(s, M.head, slot, p.x, headY, p.z, headYaw, h * 0.51, h * 0.60, h * 0.55, lean * 0.4, 0);
+    pose(s, M.head, slot, p.x, headY, p.z, headYaw, h * 0.45, h * 0.56, h * 0.48, lean * 0.4, 0);
     colour(s, M.head, slot, e.skin);
 
-    pose(s, M.hair, slot, p.x, headY + h * 0.008, p.z, headYaw, h * 0.53, h * 0.61, h * 0.56, -0.14, 0);
+    pose(s, M.hair, slot, p.x, headY + h * 0.008, p.z, headYaw, h * 0.47, h * 0.57, h * 0.50, -0.14, 0);
     colour(s, M.hair, slot, e.hair);
 
     if (e.hat === 'turban') {
@@ -958,11 +958,11 @@
     S.shinSlot = 0;
 
     if (window.NFSPeopleModels && window.NFSPeopleModels.beginFrame) {
-      window.NFSPeopleModels.beginFrame(scene);
+      window.NFSPeopleModels.beginFrame(scene,race.tier);
     }
 
-    // Sort visible pedestrians nearest-first so the 16 real GLB actor slots
-    // always go to the closest sidewalk walkers with stable per-person seeds.
+    // Sort nearest-first, so the quality-tier anatomical budget belongs to
+    // the closest sidewalk walkers. Far people keep inexpensive instances.
     const visPeople=S.visible;
     visPeople.length=0;
     for (const e of S.people) {
@@ -972,7 +972,7 @@
       visPeople.push(e);
     }
     visPeople.sort((a,b)=>Math.abs(a.d)-Math.abs(b.d));
-    const far=race.tier==='low'?45:race.tier==='med'?76:101;
+    const far=race.tier==='low'?24:race.tier==='med'?46:67;
     for (let i=0;i<visPeople.length && drawn<PEOPLE_CAP;i++) {
       const e=visPeople[i];
       const allowReal=!e.seated && e.d>=-9 && e.d<=far;

@@ -1292,11 +1292,11 @@
     function face(key, title, subtitle, bg) {
       if (pools[key]) return;
       const scv = document.createElement('canvas');
-      const small=key==='pco'||key==='papers';
-      scv.width = small?256:1024;
-      scv.height = small?64:256;
+      const small=key==='pco'||key==='papers',mapped=key.startsWith('map|');
+      scv.width = small?256:mapped?512:1024;
+      scv.height = small?64:mapped?128:256;
       const ctx = scv.getContext('2d');
-      if(small)ctx.scale(.25,.25);
+      if(small)ctx.scale(.25,.25);else if(mapped)ctx.scale(.5,.5);
       const sg = ctx.createLinearGradient(0, 0, 0, 256);
       sg.addColorStop(0, bg);
       sg.addColorStop(1, '#0c1218');
@@ -2721,7 +2721,7 @@
     for(let j=0;j<3;j++) pools['board'+j].material.emissiveIntensity=.12+.84*night;
     const profile = profiles[id];
     const [, , , wall, trim, accent] = profile;
-    if (!seenCities[id]) {
+    if (!seenCities[id] && !window.GTGeoSignage) {
       for (let j = 0; j < 3; j++) {
         face(id + j, profile[j], '↑   ' + race.stage.city.toUpperCase() + '   •   0' + (j + 1), '#07543e');
       }
@@ -2985,7 +2985,9 @@
 
         // Overhead/side highway district signs
         if (n % 48 === 18 && side === -1) {
-          const label = id + Math.floor(f * 3);
+          const mapped=window.GTGeoSignage?.get(id,route?.layout,n,N);
+          const label=mapped?'map|'+id+'|'+mapped.primary+'|'+mapped.secondary:id+Math.floor(f*3);
+          if(mapped&&!pools[label])face(label,mapped.primary.toUpperCase(),mapped.secondary.toUpperCase(),'#07543e');
           box(at(9), y + 2.3, z, 0.15, 4.6, 0.15, 0x40484b);
           box(at(8.1), y + 4.35, z, 5.64, 1.49, 0.18, 0x253c42);
           put(label, at(8.1), y + 4.35, z - 0.11, 5.5, 1.38, 1, 0xffffff, Math.PI);
