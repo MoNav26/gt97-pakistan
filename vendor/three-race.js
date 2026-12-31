@@ -2682,7 +2682,7 @@
     const hasRainGlass = camMode === 'hood' && (S.lastRainAmt > 0.08 || (stage && stage.weather === 'rain'));
     const hasSunFlare = !!(S.sunScreen && S.sunScreen.alpha > 0.02);
     const hasActionFx=!reduced && (fx.impact>.06 || fx.flow>.35 || fx.slip>.25);
-    const hasFx = hasActionFx || camMode === 'hood' || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
+    const hasFx = hasActionFx || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
 
     if (S.lastCamMode === 'hood' && camMode !== 'hood') {
       if (typeof ctx.reset === 'function') ctx.reset();
@@ -2704,7 +2704,7 @@
     if (camMode === 'hood') {
       // The 3D car/interior now supplies the bonnet and dashboard. Rain remains an eye-level effect.
       const raining = stage.weather === 'rain' || S.lastRainAmt > 0.2;
-      const wipeCycle = raining ? (Math.sin(now * 0.0052) * 0.5 + 0.5) : 0;
+      const wipeCycle = raining ? (S.cabinWipe||0) : 0;
       if (raining) {
         // Noticeable diagonal windshield raindrop streaks + clinging beads + wiper-swept trail
         const rainStrength = Math.max(stage.weather === 'rain' ? 0.85 : 0.4, S.lastRainAmt);
@@ -2757,48 +2757,10 @@
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.beginPath(); ctx.arc(bx - r * 0.3, by - r * 0.3, r * 0.32, 0, Math.PI * 2); ctx.fill();
         }
-        // Subtle swept arc meniscus edges showing where wipers just passed
-        ctx.globalAlpha = rainStrength * 0.18;
-        ctx.strokeStyle = 'rgba(220,242,255,0.75)';
-        ctx.lineWidth = 2.0;
-        for (const sx of [-1, 1]) {
-          const px = W * 0.5 + sx * W * 0.04;
-          const py = H * 0.92;
-          const rArc = Math.min(W * 0.34, H * 0.50);
-          ctx.beginPath();
-          ctx.arc(px, py, rArc, sx < 0 ? Math.PI * 1.04 : Math.PI * 1.50, sx < 0 ? Math.PI * 1.50 : Math.PI * 1.96);
-          ctx.stroke();
-        }
         ctx.restore();
       }
-      // Dual sweeping windshield wiper arms & rubber blades
-      const bladeLen = Math.min(W * 0.33, H * 0.48);
-      for (const sx of [-1, 1]) {
-        const baseX = W * 0.5 + sx * W * 0.05;
-        const baseY = H * 0.92;
-        const restAng = sx < 0 ? -Math.PI + 0.14 : -0.14;
-        const sweepAng = sx < 0 ? -Math.PI * 0.52 : -Math.PI * 0.48;
-        const ang = raining ? restAng + (sweepAng - restAng) * wipeCycle : restAng;
-        ctx.save();
-        ctx.translate(baseX, baseY);
-        ctx.rotate(ang);
-        ctx.strokeStyle = 'rgba(12,14,20,0.92)';
-        ctx.lineWidth = raining ? 5.5 : 4.0;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(bladeLen * 0.58, 0); ctx.stroke();
-        ctx.lineWidth = raining ? 4.2 : 3.2;
-        ctx.beginPath(); ctx.moveTo(bladeLen * 0.36, -3); ctx.lineTo(bladeLen, 0); ctx.stroke();
-        ctx.strokeStyle = 'rgba(195,212,230,0.34)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(bladeLen * 0.38, -4); ctx.lineTo(bladeLen * 0.96, -1); ctx.stroke();
-        ctx.restore();
-      }
-      // Slim, non-claustrophobic A-pillars
-      const pw = W < 600 ? 0.022 : 0.028;
-      ctx.fillStyle = 'rgba(4,7,12,.90)';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * pw, 0); ctx.lineTo(W * (pw + 0.035), H * 0.62); ctx.lineTo(0, H * 0.68); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * (1 - pw), 0); ctx.lineTo(W * (1 - pw - 0.035), H * 0.62); ctx.lineTo(W, H * 0.68); ctx.closePath(); ctx.fill();
-      ctx.fillRect(0, 0, W, H * 0.018);
+      // Physical windshield wiper blades and original model pillars render
+      // in the 3D scene. No screen-fixed fake blades or cabin frame.
     }
 
     // Subtle golden sun flare / glow halo + 2 soft lens ghosts (skips behind hills, fades at dusk/night)
@@ -3097,7 +3059,9 @@
       // anticipates bends rather than following every body roll/spin.
       const focus=26,nod=reduced?0:plunge*.55-fx.brake*.005;
       camera.position.copy(eye);camera.position.x+=sx*.19;camera.position.y+=sy*.18;
-      camera.lookAt(eye.x+(rig.pan*.68+forward.x*.25)*focus,eye.y+(rig.pitch*.72+forward.y*.28+nod-(seat.gaze??.124))*focus,eye.z+focus);
+      const glance=window.GTDriverCockpit.advanceLook?.(race,dt)||0;
+      const bearing=Math.atan(rig.pan*.68+forward.x*.25)-glance;
+      camera.lookAt(eye.x+Math.sin(bearing)*focus,eye.y+(rig.pitch*.72+forward.y*.28+nod-(seat.gaze??.124))*focus,eye.z+Math.cos(bearing)*focus);
       camera.rotateZ(rig.roll*.38);
       const vfov=Math.max(63,Math.min(85,2*Math.atan(Math.tan(102*Math.PI/360)/Math.max(.42,camera.aspect))*180/Math.PI));
       const target=Math.min(85,vfov+travel*3+rig.boost*1.8+fx.flow*.6);
@@ -3105,6 +3069,7 @@
       if(camera.near!==.028||Math.abs(next-camera.fov)>.012){camera.near=.028;camera.fov=next;camera.updateProjectionMatrix();}
       return;
     }
+    window.GTDriverCockpit?.leaveLook?.();
     if(camera.near!==.2){camera.near=.2;camera.updateProjectionMatrix();}
     const viewX=hood ? x : rig.x - rig.pan*back*.68;
     const rebound=reduced?0:plunge-rig.surge;
@@ -3531,7 +3496,7 @@
     const prev=r.getViewport(S.mirrorViewport||=new T.Vector4());
     const clip=r.getScissor(S.mirrorClip||=new T.Vector4());
     const test=r.getScissorTest(),fog=S.scene.fog, density=fog?.density;
-    const x=car.position.x,z=car.position.z,eye=car.position.y+1.38;
+    const x=car.position.x,z=car.position.z,eye=car.position.y+Math.max(1.06,(car.userData.driver?.fit?.roof||1.48)-.10);
     cam.position.set(x,eye,z);
     cam.lookAt(x+Math.sin(car.rotation.y)*-5,eye-5*Math.tan(grade)-.42,z-5);
     try {
@@ -3547,6 +3512,7 @@
       c.setTransform(-1,0,0,1,out.width,0);
       c.drawImage(r.domElement,0,y,w,h,0,0,out.width,out.height);
       c.restore();
+      window.GTDriverCockpit?.refreshMirror?.(car);
     } catch(e) {
       out.dataset.fallback='1';
       console.warn('Rear camera unavailable',e);
@@ -4895,6 +4861,8 @@
     }
 
     S.canvas.style.display = 'block';
+    S.cabinWipe=window.GTDriverCockpit?.updateWipers?.(S.playerGroup,race,rainAmt,stepDt)||0;
+    window.GTDriverCockpit?.updateMirror?.(S.playerGroup,S.camera,window.NFS_GAME?.save.settings.mirror!==false&&!race.cameraShot,document.getElementById('rearView'));
     if(!warming)drawMirror(race,now,grade,false);
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
@@ -4971,6 +4939,8 @@
     S.rig=null;S.lastDpr=0;S.stageKey='';S.playerKey='';PERF.lastT=0;
   }
   function hide() {
+    window.GTDriverCockpit?.leaveLook?.();
+    if(S.playerGroup)window.GTDriverCockpit?.setActive?.(S.playerGroup,false);
     if (S.canvas) S.canvas.style.display = 'none';
     if (S.overlayCanvas) S.overlayCanvas.style.display = 'none';
   }

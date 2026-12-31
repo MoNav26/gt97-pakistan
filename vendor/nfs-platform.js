@@ -93,7 +93,7 @@
 
   /* ---------- state ---------- */
   var cfg = { game: null, hooks: {} }, inited = false, racing = false;
-  var gpState = { connected: false, id: '', steer: 0, throttle: 0, brake: 0, handbrake: false, nitro: false, active: false };
+  var gpState = { connected: false, id: '', steer: 0, throttle: 0, brake: 0, lookX: 0, handbrake: false, nitro: false, active: false };
   var btnEdges = { pause: false, camera: false, horn: false, restart: false, view3d: false, musicNext:false,musicPrev:false,musicToggle:false };
   var menuEdges={up:false,down:false,left:false,right:false,confirm:false,back:false}, navHold={}, lastMenuScreen='';
   var remapHeld = { up: false, down: false, left: false, right: false, handbrake: false, nitro: false };
@@ -336,7 +336,9 @@
     if(standard){thr=Math.max(btn(p,7),btn(p,0));brk=Math.max(btn(p,6),btn(p,2));hb=down(1)||down(5);nit=down(4);confirm=down(0);back=down(1);pause=down(9);cam=down(3);horn=down(10);restart=down(8);music=down(11);}
     else if(short){thr=btn(p,0);brk=btn(p,1);hb=down(2);nit=down(3);confirm=down(0);back=down(1);pause=down(5);cam=down(4);horn=down(6);restart=down(7);music=false;}
     else{thr=Math.max(btn(p,7),btn(p,1));brk=Math.max(btn(p,6),btn(p,0));hb=down(2)||down(5);nit=down(4);confirm=down(1);back=down(2);pause=down(9);cam=down(3);horn=down(10);restart=down(8);music=down(11);}
-    return {type,steer:clamp(steer,-1,1),throttle:clamp(thr,0,1),brake:clamp(brk,0,1),hb,nit,confirm,back,pause,cam,horn,restart,music,dpadU,dpadD,
+    // Right-stick X is a dedicated look axis, never part of steering or drive activity.
+    var rx=a.length>=4&&Number.isFinite(a[2])?a[2]:0,lookX=curve(clamp(rx,-1,1),Math.max(.20,dz));
+    return {type,lookX,steer:clamp(steer,-1,1),throttle:clamp(thr,0,1),brake:clamp(brk,0,1),hb,nit,confirm,back,pause,cam,horn,restart,music,dpadU,dpadD,
       up:dpadU||sy<-.65,down:dpadD||sy>.65,left:dpadL||sx<-.65,right:dpadR||sx>.65};
   }
   function navRepeat(key,held,enabled){
@@ -345,7 +347,7 @@
     if(!old||n>=old){menuEdges[key]=true;navHold[key]=n+(old?125:330);}
   }
   function releasePad(){
-    var had=gpState.connected;gpState.connected=false;gpState.active=false;gpState.steer=gpState.throttle=gpState.brake=0;gpState.handbrake=gpState.nitro=false;
+    var had=gpState.connected;gpState.connected=false;gpState.active=false;gpState.steer=gpState.throttle=gpState.brake=gpState.lookX=0;gpState.handbrake=gpState.nitro=false;
     if(had){prevBtn={};navHold={};clearButtonEdges();for(var k in menuEdges)menuEdges[k]=false;if(isRaceScreen())autoPause();}
   }
   function pollGamepad() {
@@ -355,7 +357,7 @@
     if(gpState.id!==p.id){prevBtn={};navHold={};gpState.id=p.id||'';}
     var any=Math.abs(input.steer)>.015||input.throttle>.025||input.brake>.025||input.hb||input.nit;
     if(any)lastGpActivity=Date.now();
-    gpState.connected=true;gpState.layout=input.type;gpState.steer=input.steer;gpState.throttle=input.throttle;gpState.brake=input.brake;
+    gpState.connected=true;gpState.layout=input.type;gpState.steer=input.steer;gpState.lookX=driving?input.lookX:0;gpState.throttle=input.throttle;gpState.brake=input.brake;
     gpState.handbrake=input.hb;gpState.nitro=input.nit;gpState.active=driving&&any;
     if(!sc)return gpState;
     if(lastMenuScreen!==sc){navHold={};lastMenuScreen=sc;for(var k in menuEdges)menuEdges[k]=false;}
@@ -495,6 +497,7 @@
     var steer = gpState.active ? gpState.steer : rSteer;
     return {
       steer: active ? steer : 0,
+      lookX: isRaceScreen()?gpState.lookX:0,
       throttle: gpState.active ? gpState.throttle : (remapHeld.up ? 1 : 0),
       brake: gpState.active ? gpState.brake : (remapHeld.down ? 1 : 0),
       handbrake: !!(gpState.handbrake || remapHeld.handbrake),
@@ -559,7 +562,7 @@
   var api = {
     version: 1, init: init,
     get: getSetting, set: setSetting, settings: settings, on: on,
-    getAxes: getAxes, getButtons: getButtons, pollGamepad: pollGamepad, getMenuButtons:getMenuButtons, padInfo:padInfo,
+    getAxes: getAxes, getLookX: function(){return isRaceScreen()?gpState.lookX:0;}, getButtons: getButtons, pollGamepad: pollGamepad, getMenuButtons:getMenuButtons, padInfo:padInfo,
     gamepadConnected: function () { return !!pickPad(); },
     remap: remap, getKeymap: function () { return JSON.parse(JSON.stringify(data.keymap || DEFAULTS.keymap)); },
     haptic: haptic, setRaceActive: setRaceActive,

@@ -4,6 +4,53 @@
 (function(root){
 'use strict';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Limited natural head turn: mouse wheel accumulates a small offset;
+// right stick is independent of throttle/steer and auto-centers on release.
+let currentSeat=null;
+const LOOK_LIMIT=Math.PI*29/180,look={owner:null,active:false,yaw:0,target:0,wheel:0,mode:'wheel',hint:null,timer:0};
+function canLook(){const g=root.NFS_GAME,r=g?.race;return !!(look.active&&g?.screen==='race'&&g.save?.settings?.camera==='hood'&&r&&!r.loading&&!r.cameraShot);}
+function showLookHint(){
+ if(root.NFSPlatform?.isTouch?.())return;
+ const hud=document.getElementById('hud');if(!hud)return;
+ if(!look.hint){const e=document.createElement('div');e.id='cabinLookHint';e.setAttribute('role','status');e.textContent='Mouse wheel / Right stick to look';
+  Object.assign(e.style,{position:'absolute',top:'clamp(69px,9.3vh,103px)',left:'50%',transform:'translateX(-50%)',
+   background:'rgba(10,18,27,.72)',border:'1px solid rgba(210,220,228,.18)',borderRadius:'5px',color:'#d6e0e6',
+   padding:'6px 10px',font:'600 11px system-ui',letterSpacing:'.035em',whiteSpace:'nowrap',pointerEvents:'none',
+   zIndex:'9',opacity:'0',transition:'opacity .35s ease'});
+  hud.appendChild(e);look.hint=e;
+ }
+ clearTimeout(look.timer);look.hint.style.display='block';requestAnimationFrame(()=>{if(canLook())look.hint.style.opacity='1';});
+ look.timer=setTimeout(()=>{if(look.hint)look.hint.style.opacity='0';},2750);
+}
+function clearLookHint(){clearTimeout(look.timer);if(look.hint){look.hint.style.opacity='0';look.hint.style.display='none';}}
+function leaveLook(){look.owner=null;look.active=false;look.yaw=look.target=look.wheel=0;look.mode='wheel';clearLookHint();
+ const out=document.getElementById('rearView');if(out)out.style.visibility='';
+}
+function lookStep(delta,mode=0){
+ if(!Number.isFinite(delta)||delta===0)return look.target;
+ const n=mode===1?delta*28:mode===2?delta*180:delta;
+ const step=Math.sign(n)*clamp(Math.abs(n)*.00135,.025,.112);
+ look.mode='wheel';look.wheel=clamp(look.yaw+step+((look.target-look.yaw)*.80),-LOOK_LIMIT,LOOK_LIMIT);look.target=look.wheel;return look.target;
+}
+function advanceLook(race,dt,stickOverride){
+ if(!race||race.loading||race.cameraShot||root.NFS_GAME?.screen!=='race'){if(look.active)leaveLook();return 0;}
+ if(!look.active||look.owner!==race){look.owner=race;look.active=true;look.yaw=look.target=look.wheel=0;look.mode='wheel';showLookHint();}
+ const stick=Number(stickOverride??root.NFSPlatform?.getLookX?.()??0)||0;
+ if(Math.abs(stick)>.008){look.mode='stick';look.wheel=0;look.target=clamp(stick,-1,1)*LOOK_LIMIT;}
+ else if(look.mode==='stick'){look.target=0;look.wheel=0;}
+ const k=1-Math.exp(-Math.min(.05,Math.max(0,dt||0))*10);
+ look.yaw=clamp(look.yaw+(look.target-look.yaw)*k,-LOOK_LIMIT,LOOK_LIMIT);
+ return look.yaw;
+}
+root.addEventListener('wheel',e=>{
+ if(!canLook()||e.ctrlKey||e.metaKey||e.target?.closest?.('button,input,select,textarea,[role=dialog],#songPanel,#musicPanel,.song-panel,.music-panel'))return;
+ const delta=Math.abs(e.deltaY)>=Math.abs(e.deltaX)?e.deltaY:e.deltaX;if(!delta)return;
+ e.preventDefault();lookStep(delta,e.deltaMode);
+},{passive:false});
+root.addEventListener('mousedown',e=>{if(e.button===1&&canLook()){e.preventDefault();look.target=look.wheel=0;look.mode='wheel';}},{passive:false});
+root.addEventListener('blur',leaveLook);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveLook();});
+
 function setup(carRoot){
  const T=root.THREE,d=carRoot.userData,a=d.driver,parent=a?.parent||d.sprungBody||carRoot;
  const h=d.hgt||1.42,w=d.width||1.65,l=d.len||4.1,
@@ -28,6 +75,7 @@ function setActive(carRoot,active,p){
   state.gaze=tall?.052:.098;
  }
  if(active){
+  currentSeat=state;
   const hide=o=>{if(o&&!state.heads.has(o)){state.heads.set(o,o.visible);o.visible=false;}};
   if(a){
    // The cockpit eye has a dedicated two-handed wheel grip. Keep the
@@ -96,6 +144,7 @@ function setActive(carRoot,active,p){
   for(const {o,original,m} of state.cuts){o.material=original;m.dispose();}
   state.cuts.length=0;
   if(state.extra)state.extra.group.visible=false;
+  stopWipers(state);if(state.mirror)state.mirror.group.visible=false;if(currentSeat===state)currentSeat=null;leaveLook();
   state.heads.clear();state.panes.clear();state.glass.clear();
  }
  return state;
@@ -146,5 +195,82 @@ function updateGauges(carRoot,p,time){
  else{ctx.fillStyle='#9bad9d';ctx.font='15px monospace';ctx.textAlign='center';ctx.fillText('FUEL    TEMP',270,48);ctx.fillRect(229,63,81,4);ctx.fillStyle='#bed4bb';ctx.fillRect(229,63,55,4);}
  ctx.fillStyle='#8ba993';ctx.font='13px monospace';ctx.textAlign='center';ctx.fillText(String(p.gear||1)+'  '+Math.round(p.speed||0),192,135);q.texture.needsUpdate=true;
 }
-root.GTDriverCockpit={setActive,cameraEye,setup,updateGauges};
+// Measure an actual front-glass plane rather than putting wipers over
+// screen-fixed pixels. Original glass/roof/doors remain part of the car.
+function glassIntersection(carRoot,q,x,y){
+ const T=root.THREE,ray=new T.Raycaster(),meshes=[];
+ carRoot.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];
+  if(mats.some(m=>m?.userData?.gtGlass||/window.?glass|windscreen|windshield|^glass$/i.test(m?.name||'')))meshes.push(o);});
+ if(!meshes.length)return null;
+ q.parent.updateWorldMatrix(true,true);
+ const a=q.parent.localToWorld(new T.Vector3(x,y,q.fit.z-.09)),b=q.parent.localToWorld(new T.Vector3(x,y,q.fit.z+2.6));
+ ray.set(a,b.sub(a).normalize());const hit=ray.intersectObjects(meshes,false).find(h=>h.distance>.28&&h.distance<2.25);
+ return hit?q.parent.worldToLocal(hit.point.clone()):null;
+}
+function createWipers(carRoot,q){
+ const T=root.THREE,f=q.fit,d=carRoot.userData,s=f.scale||1,half=(d.width||1.65)*.5,g=new T.Group();
+ g.name='Weather-driven windshield wipers';q.parent.add(g);
+ const m=new T.MeshStandardMaterial({color:0x171b20,roughness:.82,metalness:.10}),rubber=new T.MeshStandardMaterial({color:0x0b0c10,roughness:.98});
+ const pivots=[],original=new Map();
+ carRoot.traverse(o=>{if(!o.isMesh||!(/wiper|essuie.glace|scheibenwisch|limpiaparabrisas/i.test(o.name+' '+(o.material?.name||''))))return;
+  const bb=new T.Box3().setFromObject(o,true),sz=bb.getSize(new T.Vector3());if(sz.y<.40&&sz.z<.8&&sz.x<2.0)original.set(o,o.visible);
+ });
+ for(const side of [-1,1]){
+  const x=side*half*.48,y=Math.max(f.wheelY+.12*s,q.eye.y-.24*s);
+  const hit=glassIntersection(carRoot,q,x,y),above=glassIntersection(carRoot,q,x,y+.13*s);
+  const z=hit?hit.z-.018:Math.min((d.len||4.1)*.43,f.wheelZ+.45*s);
+  const slope=hit&&above?clamp((above.z-hit.z)/(.13*s),-.80,.05):['bolan','potohar'].includes(q.id)?-.13:-.50;
+  const mount=new T.Group(),pivot=new T.Group();
+  mount.position.set(x,y+.006,z);mount.rotation.x=Math.atan(slope);g.add(mount);mount.add(pivot);
+  const len=clamp(f.roof-y-.085,.25,.49),arm=len*.62,blade=len*.56;
+  const bar=new T.Mesh(new T.BoxGeometry(arm,.010*s,.008*s),m);bar.position.set(arm*.5,0,0);pivot.add(bar);
+  const end=new T.Mesh(new T.BoxGeometry(blade,.014*s,.010*s),rubber);end.position.set(arm*.86,0,0);pivot.add(end);
+  const cap=new T.Mesh(new T.CylinderGeometry(.013*s,.013*s,.009*s,8),m);cap.rotation.x=Math.PI/2;pivot.add(cap);
+  pivots.push(pivot);
+ }
+ g.visible=false;return {group:g,pivots,original,rain:false,phase:0,age:0};
+}
+function stopWipers(q){const w=q?.wipers;if(!w)return;w.group.visible=false;w.rain=false;w.phase=0;w.age=0;for(const [o,visible] of w.original)o.visible=visible;}
+function updateWipers(carRoot,race,rain,dt){
+ const q=carRoot?.userData?.driverSeatView,wet=!!(q?.active&&(race.stage?.weather==='rain'||rain>.16));if(!q)return 0;
+ if(!wet){stopWipers(q);return 0;}
+ if(!q.wipers)q.wipers=createWipers(carRoot,q);
+ const w=q.wipers;w.rain=true;w.group.visible=true;
+ for(const o of w.original.keys())o.visible=false;
+ // Heavy rain: continuous; light showers leave an intermittent pause.
+ w.age+=(Math.max(0,Math.min(.05,Number(dt)||0)));
+ const period=rain>.65?1.16:rain>.35?1.75:2.3,t=(w.age/period)%1,sweep=t>.79?0:Math.pow(Math.sin(Math.PI*t/.79),2);
+ w.phase=sweep;
+ for(const pivot of w.pivots)pivot.rotation.z=.045+sweep*1.37;
+ return sweep;
+}
+// One live rear-scene render feeds both the original HUD canvas and this
+// small physical in-car mirror. The HUD copy is hidden only when the
+// actual mirror is safely visible; portrait/occluded views use the HUD.
+function createMirror(q,out){
+ const T=root.THREE,f=q.fit,s=f.scale||1,group=new T.Group(),frameMat=new T.MeshStandardMaterial({color:0x191d22,roughness:.86});
+ const w=.30*s,h=.069*s,frame=new T.Mesh(new T.BoxGeometry(w+.014,h+.013,.018),frameMat);
+ const texture=new T.CanvasTexture(out);texture.colorSpace=T.SRGBColorSpace;texture._nfsOwned=true;
+ const surface=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,side:T.FrontSide,toneMapped:false,fog:false}));surface.position.z=.010;
+ group.add(frame,surface);group.name='Live cabin rear-view mirror';
+ // Center of actual windshield, mesh-facing the measured eye, with enough
+ // setback to sit on the interior side of the roof-mounted glass.
+ group.position.set(0,f.roof-.115*s,f.z+.52*s);
+ // The rear-facing normal is nearly opposite +Z; use an explicit cabin-up
+ // reference to avoid rolling the rectangular mirror diagonally.
+ group.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(q.eye,group.position,new T.Vector3(0,1,0)));
+ q.parent.add(group);group.visible=false;return {group,surface,texture};
+}
+function updateMirror(carRoot,camera,enabled,out){
+ const q=carRoot?.userData?.driverSeatView;
+ if(!out)return false;
+ if(!q?.active||!enabled||out.dataset?.fallback==='1'||!camera){if(q?.mirror)q.mirror.group.visible=false;out.style.visibility='';return false;}
+ if(!q.mirror)q.mirror=createMirror(q,out);
+ const m=q.mirror,T=root.THREE,center=m.group.getWorldPosition(new T.Vector3()).project(camera),
+  a=m.surface.localToWorld(new T.Vector3(-.12,0,0)).project(camera),b=m.surface.localToWorld(new T.Vector3(.12,0,0)).project(camera);
+ const pretty=Number.isFinite(center.x)&&center.z>-1&&center.z<1&&Math.abs(center.x)<.82&&center.y<.84&&center.y>-.70&&Math.abs(a.x-b.x)>.12&&Math.abs(a.x)<.99&&Math.abs(b.x)<.99;
+ m.group.visible=pretty;out.style.visibility=pretty?'hidden':'';return pretty;
+}
+function refreshMirror(carRoot){const m=carRoot?.userData?.driverSeatView?.mirror;if(m?.group.visible)m.texture.needsUpdate=true;}
+root.GTDriverCockpit={setActive,cameraEye,setup,updateGauges,advanceLook,leaveLook,lookStep,lookState:()=>({active:look.active,yaw:look.yaw,target:look.target,mode:look.mode}),updateWipers,updateMirror,refreshMirror,viewStatus:()=>({active:!!currentSeat?.active,mirror:!!currentSeat?.mirror?.group.visible,wipers:!!currentSeat?.wipers?.group.visible,wiperPhase:currentSeat?.wipers?.phase||0})};
 })(window);

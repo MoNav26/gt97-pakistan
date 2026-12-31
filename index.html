@@ -19171,7 +19171,7 @@ window.NFS_CAR_PHOTOS = {};
     const i = modes.indexOf(save.settings.camera);
     save.settings.camera = modes[(i + 1) % modes.length];
     persist(); syncOptionsUI();
-    toast('Camera · ' + save.settings.camera.toUpperCase(), 900);
+    toast('Camera · ' + (save.settings.camera==='hood'?'DRIVER SEAT':save.settings.camera.toUpperCase()), 900);
   }
   function toggleMute() {
     save.settings.music = !save.settings.music;
