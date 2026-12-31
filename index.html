@@ -6941,6 +6941,117 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #options .opt-group label,#options .toggle-row span,#options .opt-btn{white-space:normal!important;overflow-wrap:break-word;line-height:1.2}
 @media(max-width:519px){#mainMenu .nav-label{font-size:clamp(12px,3.65vw,19px)!important}#garage .garage-list .gc-name{font-size:10px!important}}
 
+
+/* Circuit board: compact city strip, large map, one launch panel. */
+#stageScreen .stage-shell{gap:clamp(5px,1vh,10px);padding:clamp(8px,1.5vh,16px) clamp(8px,2.2vw,32px);min-width:0}
+#stageScreen .stage-bar{padding-bottom:6px;gap:5px 12px}
+#stageScreen .stage-bar .screen-title{font-size:clamp(22px,2.6vw,34px)}
+#stageScreen .screen-crumb{white-space:normal;letter-spacing:.1em;text-align:right}
+#stageScreen #champProgress{flex:1 1 auto;min-width:0;gap:2px}
+#stageScreen .champ-track{font-size:8px;padding:2px 5px}
+#stageScreen .stage-grid{display:grid!important;grid-template-columns:minmax(0,1.55fr) minmax(255px,1fr)!important;grid-template-rows:max-content minmax(0,1fr)!important;gap:8px!important;flex:1 1 auto!important;min-height:0;align-items:stretch!important}
+#stageScreen .stage-listpane{grid-area:1/1/2/3!important;min-width:0;min-height:0;padding:6px!important}
+#stageScreen .stage-listpane .pane-head{display:none!important}
+#stageScreen .stage-listpane .pane-hint{display:none!important}
+#stageScreen #stageList{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(60px,auto);gap:5px!important;overflow:visible!important;flex:0 0 auto;padding:0}
+#stageScreen .stage-card{isolation:isolate;justify-content:center;min-width:0;min-height:0!important;overflow:hidden;flex:none;padding:6px 7px!important;gap:2px!important;border-radius:3px;background:linear-gradient(90deg,#08111ef7 8%,#08111ec9 45%,#0a13275c),var(--city-img) center/cover no-repeat!important}
+#stageScreen .stage-card:hover{transform:none;border-color:#ffc45c}
+#stageScreen .stage-card.on{background:linear-gradient(90deg,#101727f5,#242039bd 55%,#25183467),var(--city-img) center/cover no-repeat!important;box-shadow:inset 3px 0 #ffb544,0 0 10px #ff9a2e32}
+#stageScreen .stage-card .sc-stamp{display:none!important}
+#stageScreen .stage-card .sc-city{font-size:clamp(15px,1.7vw,23px)!important;line-height:1.02!important;display:block;min-width:0;letter-spacing:0}
+#stageScreen .stage-card .stage-stars{font-size:9px;letter-spacing:0;white-space:nowrap}
+#stageScreen .stage-card .sc-name{display:block;font-size:9px;letter-spacing:.04em;line-height:1.1!important;color:#d5deed}
+#stageScreen .stage-card .sc-meta{font-size:10px!important;letter-spacing:0!important;line-height:1.1!important;color:#b8c9df}
+#stageScreen .roadbook{grid-area:2/1!important;min-width:0;min-height:0!important;height:auto!important}
+#stageScreen .roadbook-frame{min-height:0!important;height:100%!important;padding:7px!important;gap:3px!important}
+#stageScreen .map-wrap{min-height:80px!important;height:auto!important;flex:1 1 auto!important;margin:3px 2px}
+#stageScreen .roadbook-head{padding:3px 5px;font-size:8px}
+#stageScreen .roadbook-cap{padding:4px 5px!important;align-items:center}
+#stageScreen #stageName{font-size:clamp(18px,2.1vw,32px);line-height:1.06;overflow-wrap:anywhere}
+#stageScreen .time-chip{font-size:10px;letter-spacing:.08em;padding:3px 6px}
+#stageScreen .stage-detail{grid-area:2/2!important;min-width:0;min-height:0;gap:8px!important;padding:10px!important;overflow-y:auto;scrollbar-width:thin}
+#stageScreen .detail-head{gap:6px;margin:0;padding:0 0 4px}
+#stageScreen #routeLayoutBox{margin:0!important;display:grid;gap:4px}
+#stageScreen #routeLayoutBox label{margin:0!important}
+#stageScreen #routeLayout{width:100%;min-height:44px;padding:6px 9px;color:#e8eaf1;background:#111d30;border:1px solid #a88142;font-size:14px;font-weight:650;cursor:pointer}
+#stageScreen #routeLayoutNote{margin:0!important;color:#bbcadb;font-size:10px;line-height:1.25}
+#stageScreen .stage-stats{gap:4px}
+#stageScreen .stage-stat{padding:5px 6px;gap:1px}
+#stageScreen .stage-stat b{font-size:clamp(14px,1.6vw,20px)}
+#stageScreen #stageGoal{padding:5px 0;border-top:1px solid #ffffff1f}
+#stageScreen .medal-rack{margin-bottom:4px}
+#stageScreen .medal-rack span{font-size:10px;white-space:normal}
+#stageScreen .stage-info{min-width:0;border-top:1px solid #ffffff1f;padding:0}
+#stageScreen .stage-info summary{padding:8px 1px;min-height:36px;cursor:pointer;font:700 12px/1.4 var(--ui);color:#e0c792;text-transform:uppercase}
+#stageScreen .stage-info[open]{padding-bottom:5px}
+#stageScreen .stage-info #stageBlurb{margin:0 0 7px;font-size:12px;line-height:1.45}
+#stageScreen .stage-info #stageFeatures{display:flex!important;gap:4px;margin:0}
+#stageScreen .stage-info #stageFeatures li{font-size:11px}
+#stageScreen .stage-detail .detail-actions{min-height:45px;flex:none;gap:7px}
+#stageScreen .stage-detail .detail-actions .btn{min-height:44px}
+@media(max-width:900px),(max-height:640px),(pointer:coarse){
+ #stageScreen .stage-shell{width:100%!important;height:auto!important;min-height:0!important;flex:none!important;padding:8px!important}
+ #stageScreen .stage-grid{grid-template-rows:max-content max-content!important;flex:none!important;height:auto!important;align-items:start!important}
+ #stageScreen .stage-listpane{grid-area:1/1/2/3!important}
+ #stageScreen .roadbook{grid-area:2/1!important}
+ #stageScreen .stage-detail{grid-area:2/2!important;overflow:visible!important;padding:7px!important;gap:6px!important}
+ #stageScreen .map-wrap{height:clamp(160px,36vh,320px)!important;min-height:0!important;flex:none!important}
+ #stageScreen #stageList{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(50px,auto)}
+ #stageScreen .stage-card .sc-city{font-size:clamp(13px,2.1vw,18px)!important}
+ #stageScreen .stage-card .sc-condition,#stageScreen .stage-card .sc-name{display:none!important}
+}
+@media(max-width:600px){
+ #stageScreen .stage-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:max-content max-content max-content!important;gap:6px!important}
+ #stageScreen .stage-listpane{grid-area:1/1!important;padding:4px!important}
+ #stageScreen #stageList{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:4px!important}
+ #stageScreen .stage-card{padding:4px 6px!important}
+ #stageScreen .stage-card .sc-city{font-size:clamp(13px,4vw,18px)!important}
+ #stageScreen .roadbook{grid-area:2/1!important}
+ #stageScreen .stage-detail{grid-area:3/1!important}
+ #stageScreen .stage-bar .eyebrow,#stageScreen .roadbook-head,#stageScreen .roadbook-cap .eyebrow{display:none!important}
+ #stageScreen .stage-bar .screen-title{font-size:23px}
+ #stageScreen .screen-crumb{font-size:9px}
+ #stageScreen .map-wrap{height:clamp(100px,24dvh,200px)!important}
+ #stageScreen .roadbook-frame{padding:5px!important;gap:2px!important}
+ #stageScreen .roadbook-cap{padding:2px 4px!important}
+ #stageScreen #stageName{font-size:17px}
+ #stageScreen .stage-stat b{font-size:15px}
+ #stageScreen .stage-info summary{min-height:36px}
+}
+@media(max-width:600px) and (max-height:720px){
+ #stageScreen .stage-grid{gap:4px!important}
+ #stageScreen .stage-detail{position:relative;gap:4px!important;padding:6px!important}
+ #stageScreen .detail-head{position:absolute;inset:6px 8px auto auto;padding:0!important;z-index:1}
+ #stageScreen .detail-head .eyebrow{display:none!important}
+ #stageScreen #routeLayoutBox label{min-height:16px;padding-right:68px}
+ #stageScreen .map-wrap{height:clamp(84px,19dvh,137px)!important}
+ #stageScreen .stage-info summary{padding:4px 1px;min-height:27px}
+ #stageScreen .stage-stat{padding:4px 5px}
+ #stageScreen #stageGoal{padding:3px 0}
+}
+@media(min-width:601px) and (max-height:520px){
+ #stageScreen .stage-shell{height:auto!important;min-height:0!important;gap:5px;padding:5px 8px!important}
+ #stageScreen .stage-grid{grid-template-columns:minmax(150px,.8fr) minmax(0,1fr) minmax(180px,1fr)!important;grid-template-rows:max-content!important;gap:6px!important;align-items:start!important}
+ #stageScreen .stage-listpane{grid-area:1/1!important;padding:4px!important}
+ #stageScreen #stageList{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:4px!important}
+ #stageScreen .stage-card .sc-city{font-size:clamp(11px,1.7vw,17px)!important}
+ #stageScreen .stage-card .sc-meta{font-size:9px!important}
+ #stageScreen .roadbook{grid-area:1/2!important}
+ #stageScreen .map-wrap{height:clamp(105px,calc(100dvh - 150px),220px)!important}
+ #stageScreen .stage-detail{grid-area:1/3!important;gap:4px!important;padding:5px!important}
+ #stageScreen .stage-bar .eyebrow,#stageScreen .roadbook-head,#stageScreen .roadbook-cap .eyebrow{display:none!important}
+ #stageScreen .stage-bar .screen-title{font-size:20px}
+ #stageScreen #stageName{font-size:14px}
+ #stageScreen .time-chip{font-size:8px;letter-spacing:0}
+ #stageScreen #routeLayout{min-height:38px;font-size:12px}
+ #stageScreen #routeLayoutNote{font-size:9px}
+ #stageScreen .stage-stat{padding:3px}
+ #stageScreen .stage-stat b{font-size:13px}
+ #stageScreen #stageGoal{padding:3px 0;font-size:11px}
+ #stageScreen .medal-rack span{font-size:9px}
+ #stageScreen .stage-info summary{min-height:24px;padding:3px 1px}
+}
+
 .pad-focus{outline:2px solid #ffd078!important;outline-offset:2px;box-shadow:0 0 0 4px #f4b7404d!important}
 #padStatus{color:#bee9f9!important;margin:3px 0;display:block;grid-column:1/-1}
 #optPadLayout{background:#101b2c;color:#fff;border:1px solid #7e91ae;padding:5px;border-radius:4px;max-width:100%;font:inherit}
@@ -7629,7 +7740,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span class="eyebrow">Six cities</span>
               <span class="pane-count">06 stages</span>
             </div>
-            <div id="stageList" class="stage-list">
+            <div id="stageList" class="stage-list" role="listbox" aria-label="Choose a city">
               <button class="stage-card on" type="button">
                 <span class="sc-stamp">Sindh</span>
                 <span class="sc-city">Karachi</span>
@@ -7702,10 +7813,10 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <div id="routeLayoutBox" style="margin:4px 0 9px">
               <label for="routeLayout" class="eyebrow" style="display:block;margin-bottom:5px">Circuit layout</label>
               <select id="routeLayout" class="mp-select" style="width:100%;color:#e8eaf1;background:#111d30;">
-                <option value="arcade">Arcade · original circuit</option>
-                <option value="authentic">Authentic · GPS &amp; terrain preview</option>
+                <option value="arcade">Arcade · Original circuit</option>
+                <option value="authentic">Authentic · Mapped roads</option>
               </select>
-              <small id="routeLayoutNote" style="display:block;color:#b7c8d7;margin-top:5px;line-height:1.25"></small>
+              <small id="routeLayoutNote" aria-live="polite" style="display:block;color:#b7c8d7;margin-top:5px;line-height:1.25"></small>
             </div>
             <div class="stage-stats">
               <div class="stage-stat"><span>Length</span><b id="stageLength">4.2 km</b></div>
@@ -7713,14 +7824,16 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <div class="stage-stat"><span>Surface</span><b>Asphalt</b></div>
             </div>
 
-            <p id="stageBlurb" class="detail-blurb">Salt air, palm shadows and a long seaward straight. The seafront is where Karachi shows off — and where a small car can embarrass a big one.</p>
-
             <div id="stageGoal"></div>
-            <ul id="stageFeatures" class="feature-list">
+            <details id="stageInfo" class="stage-info">
+              <summary>Route dossier &amp; hazards</summary>
+              <p id="stageBlurb" class="detail-blurb">Salt air, palm shadows and a long seaward straight. The seafront is where Karachi shows off — and where a small car can embarrass a big one.</p>
+              <ul id="stageFeatures" class="feature-list">
               <li>Sea breeze straight with a blind kink at the Mazar</li>
               <li>Late-evening traffic: rickshaws, buses and vendor carts</li>
               <li>One long left sweeps you home under the sodium lamps</li>
-            </ul>
+              </ul>
+            </details>
 
             <div class="detail-actions">
               <button id="stageBack" class="btn btn-ghost" type="button">Back</button>
@@ -14167,7 +14280,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
 <script src="./vendor/margalla-benchmark.js?v=84.0"></script>
-<script src="./vendor/districts.js?v=84.0"></script>
+<script src="./vendor/districts.js?v=84.3-lab"></script>
 <script src="./vendor/people-models.js?v=82.1"></script>
 <script src="./vendor/drivers.js?v=84.0"></script>
 <script src="./vendor/driver-creator.js?v=84.0"></script>
@@ -14175,18 +14288,18 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/env-models.js?v=82.2"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
-<script src="./assets/terrain-pipeline/authentic-dem.js?v=84.1-lab"></script>
-<script src="./assets/terrain-pipeline/authentic-paths.js?v=84.1-lab"></script>
-<script src="./vendor/route-geometry.js?v=84.1-lab"></script>
+<script src="./assets/terrain-pipeline/authentic-dem.js?v=84.3-lab"></script>
+<script src="./assets/terrain-pipeline/authentic-paths.js?v=84.3-lab"></script>
+<script src="./vendor/route-geometry.js?v=84.3-lab"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=84.1-lab"></script>
-<script src="./vendor/city-blocks.js?v=84.1-lab"></script>
+<script src="./vendor/terrain.js?v=84.3-lab"></script>
+<script src="./vendor/city-blocks.js?v=84.3-lab"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
-<script src="./vendor/rear-view.js?v=78"></script>
+<script src="./vendor/rear-view.js?v=84.3-lab"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/three-race.js?v=84.1-lab"></script>
+<script src="./vendor/three-race.js?v=84.3-lab"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -14645,9 +14758,19 @@ window.NFS_CAR_PHOTOS = {};
 
   /* ---------------- track generation ---------------- */
   function supportsAuthentic(stage){return !!window.GTAuthenticDEM?.[stage?.id]&&!!window.GTAuthenticPaths?.[stage?.id];}
+  // Authentic routes use mapped district names without implying that all
+  // stylized arcade landmarks are actually on the geographic centreline.
+  const authenticCircuitDisplay={
+    karachi:{name:'Clifton District Loop',blurb:'Coastal city roads at twilight, with a geographically fitted circuit through the Clifton district. Traffic and the evening sea air give the route its character.',features:['Coastal urban road geometry','Changing junctions and sweeping straights','Twilight traffic and low-angle lighting']},
+    lahore:{name:'Mall Road Circuit',blurb:'A dusk circuit following the mapped city streets around the Mall Road district. Expect tight urban bends, roadside activity and changing traffic.',features:['Relatively flat city terrain','Urban bends and junctions','Dusk lighting and roadside traffic']},
+    islamabad:{name:'Margalla & City Avenues',blurb:'Mapped capital-city avenues with the Margalla landscape nearby. The morning circuit combines urban straights, bends and gentle elevation changes.',features:['City avenues and connecting roads','Real local elevation profile','Morning haze and mixed traffic']},
+    peshawar:{name:'Khyber Bazaar & Fort District',blurb:'A mapped Peshawar circuit through the historic urban district. Dusty light, close buildings and mixed traffic shape the driving challenge.',features:['Urban junctions and close streets','Dust and golden-hour visibility','Mixed local traffic']},
+    quetta:{name:'Zarghoon & Eastern Foothills',blurb:'Quetta’s mapped cantonment and eastern foothill roads, with dry highland terrain and afternoon dust. The circuit pairs city bends with open stretches.',features:['Zarghoon and cantonment road geometry','Dry highland terrain and local grades','Afternoon dust and mixed traffic']},
+    murree:{name:'Mall Road Ridge Circuit',blurb:'A geographically fitted ridge circuit through Murree’s hill town. Rain, fog and real mountain grades make each turn, climb and descent matter.',features:['Steeper climbs and descents','Mapped mountain bends and ridgeline terrain','Wet road grip and patchy visibility']}
+  };
   function layoutStage(stage,mode,requested){
     if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
-    const next={...stage,layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
+    const next={...stage,...authenticCircuitDisplay[stage.id],layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
   }
   function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':window.GTRouteGeometry?.get(stage)?'-osm1':'');}
   function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
@@ -15386,7 +15509,7 @@ window.NFS_CAR_PHOTOS = {};
     const dx=Number(!!actions.right)-Number(!!actions.left),dy=Number(!!actions.down)-Number(!!actions.up);
     if(!dx&&!dy)return;
     if(focused&&dx&&focused.matches('input[type=range],select')){
-      if(focused.matches('select'))focused.selectedIndex=clamp(focused.selectedIndex+dx,0,focused.options.length-1);
+      if(focused.matches('select')){let n=focused.selectedIndex+dx;while(n>=0&&n<focused.options.length&&focused.options[n].disabled)n+=dx;if(n>=0&&n<focused.options.length)focused.selectedIndex=n;else return;}
       else{const step=Number(focused.step)||1;focused.value=clamp(Number(focused.value)+dx*step,Number(focused.min)||0,Number(focused.max)||100);focused.dispatchEvent(new Event('input',{bubbles:true}));}
       focused.dispatchEvent(new Event('change',{bubbles:true}));return;
     }
@@ -17740,16 +17863,24 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- stage select ---------------- */
+  function displayedCircuitLength(stage){
+    const route=window.GTRouteGeometry?.get(stage);
+    return route?route.N*route.step/1000:stage.lengthKm;
+  }
   function renderStageList() {
     const list = $('stageList');
     if (!list) return;
-    list.innerHTML = STAGES.map((s, i) => (
-      `<button class="stage-card${i === selectedStageIdx ? ' on' : ''}" type="button" data-stage="${i}" role="option" aria-selected="${i === selectedStageIdx}">
+    const restoreCardFocus=!!list.contains?.(document.activeElement);
+    list.innerHTML = STAGES.map((s, i) => {
+      const effective=layoutStage(s,gameMode), selected=i===selectedStageIdx;
+      return `<button class="stage-card${selected?' on':''}" type="button" data-stage="${i}" role="option" aria-selected="${selected}" tabindex="${selected?0:-1}" style="--city-img:url('./assets/attract/${s.id}.webp')">
         <span class="sc-stamp">${provinceShort(s.province)}</span>
-        <span class="sc-city">${s.city} <small class="stage-stars">${"★".repeat(medalCount(layoutStage(s,gameMode)))}</small></span>
-        <span class="sc-name">${s.name}</span>
-        <span class="sc-meta">${timeWord(s.timeLabel)} · ${layoutStage(s,gameMode).lengthKm.toFixed(1)} km · ${diffName(s.difficulty)}</span>
-      </button>`)).join('');
+        <span class="sc-city">${s.city} <small class="stage-stars">${"★".repeat(medalCount(effective))}</small></span>
+        <span class="sc-name">${effective.name}</span>
+        <span class="sc-meta"><span class="sc-distance">${displayedCircuitLength(effective).toFixed(1)} km</span><span class="sc-condition"> · ${timeWord(s.timeLabel)} · ${diffName(s.difficulty)}</span></span>
+      </button>`;
+    }).join('');
+    if(restoreCardFocus)list.querySelector('.stage-card.on')?.focus?.({preventScroll:true});
     revealSelection(list);
     updateStageDetail();
   }
@@ -17765,11 +17896,11 @@ window.NFS_CAR_PHOTOS = {};
     const selector=$('routeLayout'),supported=supportsAuthentic(rawStage)&&gameMode!=='multiplayer';
     if(selector.options?.[1])selector.options[1].disabled=!supported;
     selector.value=s.layout==='authentic'?'authentic':'arcade';
-    $('routeLayoutNote').textContent=supported?'Separate lap records, ghosts and medals.':'Authentic terrain is being prepared for this circuit.';
+    $('routeLayoutNote').textContent=supported?'Separate records, ghosts and medals for each layout.':gameMode==='multiplayer'?'Multiplayer currently uses Arcade circuits.':'Authentic terrain is being prepared for this circuit.';
     $('stageName').textContent = s.name;
     $('stageProvince').textContent = provinceShort(s.province);
     $('stageTime').textContent = timeWord(s.timeLabel);
-    $('stageLength').textContent = s.lengthKm.toFixed(1) + ' km';
+    $('stageLength').textContent = displayedCircuitLength(s).toFixed(1) + ' km';
     $('stageLaps').textContent = String(({ champ: 2, knockout: 5, checkpoint: 3 })[gameMode] || save.settings.laps || 2);
     $('stageDiff').textContent = diffName(s.difficulty);
     $('stageBlurb').textContent = s.blurb;
@@ -18543,6 +18674,7 @@ window.NFS_CAR_PHOTOS = {};
     gameMode = mode;
     if (mode === 'champ' && save.champ.active) selectedStageIdx = Math.min(save.champ.round, STAGES.length - 1);
     showScreen('stageScreen');
+    $('stageInfo').open=!!window.matchMedia?.('(min-width:901px) and (min-height:680px) and (pointer:fine)')?.matches;
     renderStageList();
     requestAnimationFrame(() => { sizeCanvas($('mapCanvas')); drawStageScreenMap(); });
   }
@@ -18808,11 +18940,21 @@ window.NFS_CAR_PHOTOS = {};
       else if (/^[1-6]$/.test(e.key)) { if(window.NFSCarModels?.isPaintable?.(CARS[selectedCarIdx].id)!==false)setLivery({preset:+e.key-1,color:null}); }
       else if (e.key === 'Enter') { e.preventDefault(); $('garageConfirm').click(); }
     } else if (currentScreen === 'stageScreen') {
-      if (e.key === 'ArrowUp') { e.preventDefault(); selectStage(selectedStageIdx - 1); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); selectStage(selectedStageIdx + 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); $('stageGo').click(); }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-        document.querySelector('#stageList .on')?.scrollIntoView({block:'nearest'});
+      if(e.target?.matches?.('summary')||e.target?.closest?.('.detail-actions'))return;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        const cols=getComputedStyle($('stageList')).gridTemplateColumns.split(' ').filter(Boolean).length||1;
+        let delta=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:e.key==='ArrowUp'?-cols:cols;
+        // A single horizontal row also responds to the old up/down controls.
+        if(cols>=STAGES.length)delta=delta<0?-1:1;
+        selectStage(selectedStageIdx+delta);
+        $('stageList').querySelector('.on')?.focus?.({preventScroll:true});
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const card=e.target?.closest?.('#stageList [data-stage]');
+        if(card&&+card.dataset.stage!==selectedStageIdx)selectStage(+card.dataset.stage);
+        else $('stageGo').click();
+      }
     } else if (currentScreen === 'mainMenu') {
       if (['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)) {
         const items=[...document.querySelectorAll('#mainMenu .nav-item')];

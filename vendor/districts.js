@@ -2449,7 +2449,7 @@
       const rural=(id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
       for(const side of [-1,1]){
         const idx=n*2+(side>0?1:0), bit=side>0?1:2;
-        if(side>0 && ['hanna-lake','clifton','dodarya'].includes(zone))continue;
+        if(track.route?.layout!=='authentic' && side>0 && ['hanna-lake','clifton','dodarya'].includes(zone))continue;
         if(mod.landmarkPlacements.some(l=>Math.abs(l.frac*N-n)<18 &&
           (!l.side || l.side===side || l.side===(side<0?'left':'right'))))continue;
         const seed=hashSeed(n,side,49);
@@ -2806,7 +2806,7 @@
       const zone = mod.zones.find(a => f >= a.startFrac && f < a.endFrac)?.id;
       const rural = (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
         zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
-      const sea = zone === 'clifton' || zone === 'dodarya' || zone === 'hanna-lake';
+      const sea = race.track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zone);
       const vista = mod.landmarkPlacements?.find(l => Math.abs(l.frac * N - n) < 15);
       const far = k > (low ? 32 : tier==='med' ? 41 : 50);
       const vx = xs[i+1] - xs[i], vz = zs[i+1] - zs[i];
@@ -3079,7 +3079,7 @@
         const compoundSite=dry && ((zone==='urak-valley' && offset%18===0) ||
           (zone==='koh-e-murdar' && offset%24===0));
         if (rural && !water && !lodgeSite && !compoundSite && clearance>38 && radius>44 && offset%6===0) {
-          if (hill || dry) {
+          if ((hill || dry) && race.track.route?.layout!=='authentic') {
             const h = (dry ? 3.1 : 2.4) + (seed%10)*.54;
             put('shelf',at(26),y-.27,z,8+seed%3,h,11,dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
             if (!low && !far) put('shelf',at(18),y-.09,z,4,h*.35,6,dry?0xe4b799:0xaaa997,seed);
@@ -3328,7 +3328,7 @@
       const pos=obj.position, a=path.yaws[idx];
       const grade=-Math.atan2(path.ys[idx+1]-path.ys[idx],
         Math.hypot(path.xs[idx+1]-path.xs[idx],path.zs[idx+1]-path.zs[idx]));
-      const waterside=tag.side>0 && (lake||coast) && zones.some(z=>ws/N>=z.startFrac && ws/N<z.endFrac &&
+      const waterside=race.track.route?.layout!=='authentic' && tag.side>0 && (lake||coast) && zones.some(z=>ws/N>=z.startFrac && ws/N<z.endFrac &&
         (z.id==='clifton'||z.id==='dodarya'||z.id==='hanna-lake'));
       if(waterside && lake && tree) {obj.visible=false;continue;}
       const level=path.ys[idx]+(waterside?(lake?-.22:.04):-.08);

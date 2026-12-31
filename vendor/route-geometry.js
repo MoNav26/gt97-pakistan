@@ -122,15 +122,30 @@
     map.push([0,0]);
     // Clearance to the next visible leg, measured along each roadside normal.
     const left = array().fill(160), right = array().fill(160);
+    // The fitted route may reconnect crossing arms; an adjacent physical
+    // street can be far away in traversal order. Protect it globally.
+    const bins=new Map(), cell=48;
+    const binKey=(x,z)=>x+','+z;
+    if(authentic)for(let i=0;i<N;i++){
+      const k=binKey(Math.floor(east[i]/cell),Math.floor(north[i]/cell));
+      if(!bins.has(k))bins.set(k,[]);
+      bins.get(k).push(i);
+    }
     for (let i=0; i<N; i++) {
       const s = Math.sin(heading[i]), c = Math.cos(heading[i]);
-      for (let k=-155; k<=155; k++) {
-        if (Math.abs(k)<13) continue;
-        const j=(i+N+k)%N, dx=east[j]-east[i], dz=north[j]-north[i];
-        if (Math.abs(dx*s+dz*c)>18) continue;
+      const check=j=>{
+        const k=Math.abs(j-i);
+        if(Math.min(k,N-k)<13)return;
+        const dx=east[j]-east[i],dz=north[j]-north[i];
+        if (Math.abs(dx*s+dz*c)>18) return;
         const lateral=dz*s-dx*c, side=lateral>0 ? left : right;
         side[i]=Math.min(side[i], Math.max(0,Math.abs(lateral)-10));
-      }
+      };
+      if(authentic){
+        const u=Math.floor(east[i]/cell),v=Math.floor(north[i]/cell);
+        for(let j=v-4;j<=v+4;j++)for(let k=u-4;k<=u+4;k++)
+          for(const n of bins.get(binKey(k,j))||[])check(n);
+      }else for (let k=-155; k<=155; k++)check((i+N+k)%N);
     }
     // Project real crossing ways to the nearest straight, keeping a usable
     // distance from the grid and from neighbouring junctions. 1 left, 2 right.
@@ -139,7 +154,7 @@
     const buildings = streets?.N === N ? streets.buildings : [];
     // A mapped side street can face a bank that the stage depicts as
     // open water. Keep the landward arm and its pavement gap independent.
-    const banks=(root.NFSTracks?.[id]?.zones||[]).filter(z=>
+    const banks=(authentic?[]:(root.NFSTracks?.[id]?.zones||[])).filter(z=>
       ['clifton','dodarya','hanna-lake'].includes(z.id));
     let last=-100;
     if (streets?.N===N) for (const [n,mask] of streets.crossings) {

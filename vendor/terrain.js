@@ -127,55 +127,73 @@
   // several kilometres away fit inside the existing 1000 m camera far plane.
   // Scale the vertical component by exactly the same factor to retain the
   // apparent elevation angle. The skirt hides near cells behind road terrain.
-  function makeHorizon(T,id,low,detail,authentic=false) {
-    const dem=atlas[id], values=atob(dem.data);
-    const stride=low && dem.half>32 ? 2 : 1;
-    const half=dem.half/stride, width=2*half+1;
-    const pos=new Float32Array(width*width*3);
+  function makeHorizon(T,id,low,detail,authentic=false,precise=false,route=null,centre=null) {
+    const dem=precise?root.GTAuthenticDEM[id]:atlas[id], values=atob(dem.data);
+    const stride=precise?(low?2:1):(low && dem.half>32 ? 2 : 1);
+    const half=precise?0:dem.half/stride;
+    const width=precise?Math.ceil((dem.width-1)/stride)+1:2*half+1;
+    const height=precise?Math.ceil((dem.height-1)/stride)+1:width;
+    const pos=new Float32Array(width*height*3);
     const rgb=new Uint8Array(pos.length);
-    const index=new Uint16Array(6*(width-1)*(width-1));
+    const Index=width*height>65535?Uint32Array:Uint16Array;
+    const index=new Index(6*(width-1)*(height-1));
+    const edgeFade=new Float32Array(width*height).fill(1);
     const color=groundColor(T,id);
     const distance=k=>k*dem.spacing+(k/dem.half)**3*(dem.radius-dem.half*dem.spacing);
-    for(let j=0;j<width;j++) for(let i=0;i<width;i++) {
+    for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
       const v=(i+j*width)*3;
-      const east=(width-i-1)*stride;
-      const sample=values.charCodeAt(j*stride*(dem.half*2+1)+east);
-      const y=dem.low+dem.step*sample-dem.altitude;
-      pos[v]=distance((i-half)*stride);
-      pos[v+1]=y;
-      pos[v+2]=distance((j-half)*stride);
+      if(precise){
+        // X is west-positive. Use exactly the same datum and projection as
+        // the full-resolution, road-cut DEM so silhouettes do not slide.
+        const e=Math.max(0,dem.width-1-i*stride),n=Math.min(dem.height-1,j*stride);
+        const q=2*(n*dem.width+e),raw=(values.charCodeAt(q)|(values.charCodeAt(q+1)<<8));
+        pos[v]=-(dem.x0+e*dem.step-route.originE)-centre.x;
+        pos[v+1]=(raw>32767?raw-65536:raw)*.1-centre.y;
+        pos[v+2]=dem.z0+n*dem.step-route.originN-centre.z;
+        const margin=Math.min(i,j,width-i-1,height-j-1)*dem.step*stride;
+        edgeFade[i+j*width]=smooth(30,290,margin);
+      }else{
+        const east=(width-i-1)*stride;
+        const sample=values.charCodeAt(j*stride*(dem.half*2+1)+east);
+        pos[v]=distance((i-half)*stride);
+        pos[v+1]=dem.low+dem.step*sample-dem.altitude;
+        pos[v+2]=distance((j-half)*stride);
+      }
     }
     const mountains=id==='islamabad'||id==='murree'||id==='quetta'||id==='peshawar';
     const arid=id==='quetta'||id==='peshawar';
-    for(let j=0;j<width;j++) for(let i=0;i<width;i++) {
+    for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
       const v=(i+j*width)*3;
-      const patch=noise(pos[v]/590,pos[v+2]/590);
-      const inner=mountains && i>=4 && j>=4 && i<width-4 && j<width-4;
+      const patch=noise(pos[v]/(precise?120:590),pos[v+2]/(precise?120:590));
+      const inner=mountains && i>=4 && j>=4 && i<width-4 && j<height-4;
       const shape=inner ? exposure(pos,v,width,1)*.62+exposure(pos,v,width,4)*.38 : 0;
       const spur=smooth(-.19,.18,shape);
       const altitude=smooth(60,730,pos[v+1]);
       color(rgb,v,clamp((arid ? .24 : .04)+.46*spur+.3*patch+.2*altitude),
         (.54+.74*spur)*(.86+.28*hash(i,j)));
     }
-    gridIndices(index,0,0,width,width-1,width-1);
+    gridIndices(index,0,0,width,width-1,height-1);
     const geo=makeGeometry(T,pos,rgb,index);
+    geo.setAttribute('edgeFade',new T.BufferAttribute(edgeFade,1));
     geo.computeVertexNormals();
     const uniforms={
-      sun:{value:new T.Vector3(.5,.6,.4).normalize()},authentic:{value:authentic?1:0},
+      sun:{value:new T.Vector3(.5,.6,.4).normalize()},authentic:{value:precise?2:authentic?1:0},
       haze:{value:new T.Color(0x9eabb8)},
       weather:{value:0},night:{value:0},
-      exaggeration:{value:settings[id][3]},
-      radius:{value:dem.radius}, detail:{value:detail},
+      exaggeration:{value:authentic?1:settings[id][3]},
+      radius:{value:precise?Math.max(dem.width,dem.height)*dem.step:dem.radius}, detail:{value:detail},
       // Mip-average linear red of the local aerial or rock surface.
       rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
-      relief:{value:mountains?1:0},forest:{value:id==='islamabad'?1:0},
+      relief:{value:mountains?1:0},forest:{value:id==='islamabad'||(authentic&&id==='murree')?1:0},
       benchForest:{value:0},forestDetail:{value:root.GTBenchmark?.canopy?.()||detail}
     };
     const mat=new T.ShaderMaterial({
-      uniforms, vertexColors:true, side:T.DoubleSide,
+      uniforms, vertexColors:true, side:T.DoubleSide,transparent:precise,
       vertexShader:`
         uniform vec3 sun;
         uniform float authentic;
+        attribute float edgeFade;
+        varying float boundary;
         uniform float exaggeration;
         uniform float radius;
         uniform float relief;
@@ -188,19 +206,20 @@
           vec3 p=(modelMatrix*vec4(position,1.)).xyz;
           float d=max(1.,length(p.xz));
           float remote=clamp(d/radius,0.,1.);
-          float lift=smoothstep(360.,850.,d);
+          float lift=authentic>1.5?smoothstep(300.,640.,d):smoothstep(360.,850.,d);
           p.y=mix(-95.,p.y*exaggeration,lift);
-          p.y-=smoothstep(.85,1.,remote)*140.;
+          if(authentic<1.5)p.y-=smoothstep(.85,1.,remote)*140.;
+          boundary=edgeFade;
           float compressed=320.+145.*(1.-exp(-d*.00035));
           p*=min(1.,compressed/d);
           // Correct the slope normal for the display height scale before
           // evaluating sunlight. The sky lights ridges more than gullies.
           vec3 n=normalize(mat3(modelMatrix)*(normal*vec3(exaggeration,1.,exaggeration)));
           vec2 axis=mat2(.8,-.6,.6,.8)*position.xz;
-          rockUV.xy=(axis+position.y*vec2(.28,.58))/890.;
+          rockUV.xy=(axis+position.y*vec2(.28,.58))/(authentic>1.5?260.:890.);
           rockUV.zw=vec2(axis.x+axis.y*.34,position.y+.21*axis.y)/vec2(340.,230.);
           float diffuse=max(0.,dot(n,sun));
-          forestMask=forest*smoothstep(35.,280.,position.y)*(.68+.32*clamp(n.y,0.,1.));
+          forestMask=forest*(authentic>.5?.60+.40*smoothstep(-120.,180.,position.y):smoothstep(35.,280.,position.y))*(.68+.32*clamp(n.y,0.,1.));
           float sky=.52+.48*max(n.y,0.);
           tint=color*(sky*vec3(.32,.355,.41)+diffuse*vec3(1.45,1.34,1.21));
           // A valley haze layer lies below the upper ridges. Use the true
@@ -210,12 +229,18 @@
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
           // Distance-compressed panoramas are background only. They must
           // not occlude actual uncompressed valley and ridge geometry.
-          if(authentic>.5)gl_Position.z=gl_Position.w*.9997;
+          // Preserve depth ordering *within* each horizon layer. A
+          // single constant clip depth lets large far polygons overwrite
+          // nearby ridges and hide the outer road terrain.
+          if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
+          else if(authentic>.5)gl_Position.z=gl_Position.w*(.999991+.000007*remote);
         }
       `,
       fragmentShader:`
         uniform vec3 haze;
         uniform float weather;
+        uniform float authentic;
+        varying float boundary;
         uniform float night;
         uniform sampler2D detail,forestDetail;
         uniform float benchForest;
@@ -246,15 +271,16 @@
               ground=mix(ground,richer,forestMask*.87);
             }
           }
-          float fog=mix(air*(1.-benchForest*.18),.93,weather*(1.-.32*relief));
-          gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),1.);
+          float fog=mix(air*(1.-benchForest*.18),authentic>1.5?.82:.93,weather*(1.-.32*relief));
+          if(authentic>1.5 && boundary<.025)discard;
+          gl_FragColor=vec4(mix(ground,aerial,clamp(fog,0.,1.)),authentic>1.5?boundary:1.);
           #include <tonemapping_fragment>
           #include <${T.ShaderChunk.colorspace_fragment?'colorspace_fragment':'encodings_fragment'}>
         }
       `
     });
     const mesh=new T.Mesh(geo,mat);
-    mesh.name='Terrain · elevation atlas';
+    mesh.name=precise?'Terrain · geographic horizon':'Terrain · elevation atlas';
     mesh.frustumCulled=false;
     return mesh;
   }
@@ -315,12 +341,13 @@
   function makeFoothills(T,track,low,centre,detail) {
     const {route,stage:{id}}=track, {N,elevation,heading,east,north}=route;
     const authentic=route.layout==='authentic'&&root.GTAuthenticDEM?.[id];
-    const cell=authentic?(low?19:12):(low?17:11), span=authentic?(low?500:680):(low?220:300);
+    const cell=authentic?(low?16:11):(low?17:11), span=authentic?(low?500:680):(low?220:300);
     const range=Math.ceil(span/cell), radius=range+3;
     const minX=-Math.max(...east)-radius*cell, minZ=Math.min(...north)-radius*cell;
     const width=Math.ceil((-Math.min(...east)-minX)/cell)+radius+1;
     const height=Math.ceil((Math.max(...north)-minZ)/cell)+radius+1;
     const count=width*height, nearest=new Int32Array(count).fill(-1);
+    const cutRadius=authentic?cell*.707+3:41;
     const distance=new Float32Array(count).fill(Infinity);
     const ceiling=new Float32Array(count).fill(Infinity);
     for(let i=0;i<N;i+=3) {
@@ -330,7 +357,7 @@
         const dz=(j-z)*cell, base=j*width;
         for(let k=u-radius;k<=u+radius;k++) {
           const dx=(k-x)*cell, d2=dz*dz+dx*dx, n=base+k;
-          if (d2<41*41 && ceiling[n]>elevation[i]) ceiling[n]=elevation[i];
+          if (d2<cutRadius*cutRadius && ceiling[n]>elevation[i]) ceiling[n]=elevation[i];
           if (d2<distance[n]) {
             distance[n]=d2;
             nearest[n]=i;
@@ -349,12 +376,18 @@
       const z=zoneTable.find(z=>i/N>=z.startFrac && i/N<z.endFrac);
       if(!z) continue;
       const f=i/N, key=z.id;
-      shore[i]=key==='clifton'||key==='dodarya'||key==='hanna-lake' ? 1 : 0;
+      shore[i]=!authentic && ['clifton','dodarya','hanna-lake'].includes(key) ? 1 : 0;
       const edge=smooth(0,.012,Math.min(f-z.startFrac,z.endFrac-f));
       if(desert && key!=='jinnah-road') natural[i]=.38+edge*.62;
       if(wooded && (id==='murree'||key==='margalla'||key==='shakarparian')) natural[i]=edge;
     }
     const pos=new Float32Array(count*3), rgb=new Uint8Array(count*3);
+    // The old arcade shore is aligned to station fractions, not coordinates.
+    // Only actual DEM-confirmed Karachi sea is eligible for a water surface;
+    // protect the whole road shelf and never infer an inland lake from height.
+    const seaFlags=authentic&&id==='karachi'?new Uint8Array(count):null;
+    const seaLevel=seaFlags ? .3-authentic.altitude : 0;
+    const markWater=(a,dem,y,d)=>{if(seaFlags&&dem!==null&&dem<=seaLevel-.08&&y<seaLevel&&d>85)seaFlags[a]=1;};
     const color=groundColor(T,id), amplitude=settings[id][2];
     for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
       const a=i+j*width, k=nearest[a], x=minX+i*cell, z=minZ+j*cell, v=a*3;
@@ -364,6 +397,7 @@
         const dem=authentic?sampleAuthentic(route,id,x,z):null;
         pos[v+1]=dem===null?-300:dem-centre.y;
         if(dem!==null)color(rgb,v,.45+.2*noise(x/125,z/125),.95);
+        markWater(a,dem,dem,Infinity);
         continue;
       }
       const d=Math.sqrt(distance[a]);
@@ -393,15 +427,20 @@
       if(authentic){
         const dem=sampleAuthentic(route,id,x,z);
         if(dem!==null){
-          const blend=smooth(wet?125:26,wet?200:100,d);
+          const blend=smooth(19,122,d);
           const relief=(grit-.5)*2.1+(ridge-.5)*2.5+(broad-.5)*1.6;
-          y=mixTerrain(elevation[k]-2.8,dem+relief,blend);
+          y=mixTerrain(elevation[k]-2.15,dem+relief,blend);
+          if(seaFlags&&dem<=seaLevel-.08&&d>85)y=Math.min(y,seaLevel-.35);
+          markWater(a,dem,y,d);
         }
       }
-      if(d<start) {
-        const cap=authentic&&!Number.isFinite(ceiling[a])?elevation[k]-3:ceiling[a]-3;
-        y=Math.min(y,cap);
-      }
+      if(authentic){
+        // Only the immediate pavement reserve is a hard ceiling. The old
+        // 41 m cut lowered adjacent higher switchback legs to the lower
+        // road, creating airborne road ribbons and an abrupt outer wall.
+        if(Number.isFinite(ceiling[a]))y=Math.min(y,ceiling[a]-2.45);
+        else if(d<16)y=Math.min(y,elevation[k]-2.3);
+      } else if(d<start)y=Math.min(y,ceiling[a]-3);
       // The route defines the local substrate only. Sink the edge of the
       // patch beneath the far field where distant map relief takes over.
       if(!authentic)y-=smooth(span*.62,span*.86,d)*(Math.max(0,h)+22);
@@ -447,6 +486,25 @@
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
     mesh.frustumCulled=false;
+    let water=null;
+    if(seaFlags){
+      const positions=[];
+      // Use only fully confirmed cells; shore fringe remains dry and no
+      // rectangular water surface can cut across a bridge or shore road.
+      const pt=a=>positions.push(pos[3*a],seaLevel-centre.y,pos[3*a+2]);
+      for(let j=0;j<height-1;j++)for(let i=0;i<width-1;i++){
+        const a=j*width+i,b=a+width;
+        if(!(seaFlags[a]&&seaFlags[a+1]&&seaFlags[b]&&seaFlags[b+1]))continue;
+        pt(a);pt(b);pt(a+1);pt(a+1);pt(b);pt(b+1);
+      }
+      if(positions.length){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+        g.computeVertexNormals();
+        water=new T.Mesh(g,new T.MeshPhongMaterial({color:0x26556a,emissive:0x132b37,emissiveIntensity:.34,shininess:66,side:T.DoubleSide}));
+        water.name='Terrain · mapped sea';
+      }
+    }
     let lastX=-1000,lastZ=-1000;
     function crop(base) {
       const gx=Math.round((-east[base]-minX)/cell);
@@ -497,9 +555,9 @@
       const h=a*3+1,row=width*3;
       const y=du+dv<=1 ? pos[h]*(1-du-dv)+pos[h+3]*du+pos[h+row]*dv :
         pos[h+row+3]*(du+dv-1)+pos[h+row]*(1-du)+pos[h+3]*(1-dv);
-      return {y:y+centre.y,k};
+      return {y:y+centre.y,k,water:!!(seaFlags&&(seaFlags[a]||seaFlags[a+1]||seaFlags[a+width]||seaFlags[a+width+1]))};
     }
-    return {mesh,crop,surface};
+    return {mesh,crop,surface,water};
   }
   function dispose(scene) {
     const pool=pools.get(scene);
@@ -530,25 +588,31 @@
       if(photo) detail.repeat.set(2.8,2.8);
       const foothills=makeFoothills(T,track,low,centre,detail);
       const horizon=makeHorizon(T,id,low,detail,authentic);
+      // A separate geographically aligned mid/far terrain fills the gap
+      // between the moving cut mesh and the very broad distance atlas.
+      const precise=authentic?makeHorizon(T,id,low,detail,true,true,route,centre):null;
       const group=new T.Group();
       group.name='Terrain · '+id;
       group.add(foothills.mesh,horizon);
+      if(precise)group.add(precise);
+      if(foothills.water)group.add(foothills.water);
       const sun=scene.children.find(obj=>obj.isDirectionalLight);
       scene.add(group);
-      pool={route,low,centre,group,foothills,horizon,sun,detail};
+      pool={route,low,centre,group,foothills,horizon,precise,sun,detail};
       pools.set(scene,pool);
     }
-    const {group,centre,horizon,sun,foothills}=pool;
+    const {group,centre,horizon,precise,sun,foothills}=pool;
     const yaw=route.heading[base]+path.yaws[behind], s=Math.sin(yaw), c=Math.cos(yaw);
     const dx=route.east[base]+centre.x, dz=centre.z-route.north[base];
     group.rotation.y=yaw;
     group.position.set(path.xs[behind]+c*dx+s*dz,
       path.ys[behind]+centre.y-route.elevation[base],path.zs[behind]-s*dx+c*dz);
     foothills.crop(base);
-    const u=horizon.material.uniforms;
+    for(const layer of [horizon,precise].filter(Boolean)){
+    const u=layer.material.uniforms;
     const forestPhoto=root.GTBenchmark?.canopy?.();
-    u.benchForest.value=forestPhoto&&root.GTBenchmark.active(id,base)?1:0;
-    u.forest.value=(id==='islamabad'||(id==='murree'&&u.benchForest.value>.5))?1:0;
+    u.benchForest.value=forestPhoto&&(route.layout==='authentic'&&(id==='murree'||id==='islamabad')||root.GTBenchmark.active(id,base))?1:0;
+    u.forest.value=(id==='islamabad'||(id==='murree'&&(route.layout==='authentic'||u.benchForest.value>.5)))?1:0;
     u.forestDetail.value=forestPhoto||pool.detail;
     if(sun) u.sun.value.copy(sun.position).normalize();
     if(scene.fog) {
@@ -557,6 +621,7 @@
       u.weather.value=clamp((density-.0037)*123,0,.9);
     }
     u.night.value=clamp(nightFactor||0);
+    }
   }
-  root.GTTerrain={update,dispose,surface:scene=>pools.get(scene)?.foothills.surface,sampleAuthentic};
+  root.GTTerrain={update,dispose,surface:(scene,route)=>{const p=pools.get(scene);return p&&(!route||p.route===route)?p.foothills.surface:null;},sampleAuthentic};
 })(window);

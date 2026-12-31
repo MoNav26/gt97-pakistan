@@ -61,3 +61,18 @@ assert.ok(save.best['murree-osm1']);assert.ok(save.best['murree-authentic1']);
 save.settings.routeLayout='authentic';const r=launch('time','murree');assert.ok(r.ghost);assert.equal(r.track.recordKey,'murree-authentic1');
 save.settings.difficulty='rookie';drive(launch('quick','murree'));
 console.log('Completed authentic and arcade timed laps and authentic full AI race; separate records and ghosts passed.');
+
+for(const city of ['karachi','lahore','islamabad','peshawar','quetta']){
+  for(const layout of ['arcade','authentic']){
+    save.settings.routeLayout=layout;
+    const r=launch('time',city);drive(r);
+    const key=city+(layout==='arcade'?'-osm1':'-authentic1');
+    assert.equal(r.track.recordKey,key);
+    assert.ok(save.best[key].lap);
+    assert.equal(save.ghosts[key].pts.at(-1)[1],r.track.length);
+    assert.equal(save.runHistory.at(-1).route,key);
+  }
+  save.settings.routeLayout='authentic';save.settings.difficulty='rookie';
+  drive(launch('quick',city));
+}
+console.log('All six arcade and authentic timed laps, authentic AI races and separate saves passed.');

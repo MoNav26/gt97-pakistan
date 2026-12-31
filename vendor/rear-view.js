@@ -86,7 +86,7 @@
       if(i>first) {
         const band=(a,b,color)=>quad(x0+a*w0,y0-.5,x0+b*w0,y0-.5,x+b*w,y+.5,x+a*w,y+.5,color);
         const zone=zones?.find(z=>n>=z.startFrac*route.N && n<z.endFrac*route.N)?.id;
-        const coastSide=zone==='clifton'||zone==='dodarya'||zone==='hanna-lake';
+        const coastSide=route.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zone);
         const rural=(hill&&zone!=='mall-road')||(dry&&zone!=='jinnah-road')||
           zone==='margalla'||zone==='shakarparian'||zone==='iqbal_park';
         if(coastSide)band(-14,-1.31,water);

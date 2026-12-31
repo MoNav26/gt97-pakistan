@@ -41,6 +41,7 @@ def bake(city):
  return dict(x0=x0,z0=z0,step=step,width=len(xs),height=len(zs),altitude=alt,data=base64.b64encode(deci.tobytes()).decode())
 if __name__=='__main__':
  import sys
- cities=sys.argv[1:] or list(routes); out={}
+ cities=sys.argv[1:] or list(routes); dest=root/'assets/terrain-pipeline/authentic-dem.js'
+ out=json.loads(dest.read_text('utf8').split('window.GTAuthenticDEM=',1)[1].strip().rstrip(';')) if dest.exists() else {}
  for city in cities:out[city]=bake(city)
- dest=root/'assets/terrain-pipeline/authentic-dem.js';dest.write_text('// Real elevation data from https://registry.opendata.aws/terrain-tiles/ (SRTM/GMTED2010/ETOPO1).\nwindow.GTAuthenticDEM='+json.dumps(out,separators=(',',':'))+';\n',encoding='utf8')
+ dest.write_text('// Real elevation data from https://registry.opendata.aws/terrain-tiles/ (SRTM/GMTED2010/ETOPO1).\nwindow.GTAuthenticDEM='+json.dumps(out,separators=(',',':'))+';\n',encoding='utf8')

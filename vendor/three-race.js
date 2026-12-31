@@ -2097,10 +2097,10 @@
   function applyStage(stage) {
     const key = stage.id || 'default';
     const layout=stage.layout||'arcade';
-    if (S.stageKey === key) {
-      if(S.stageLayout!==layout){S.stageLayout=layout;buildSkyline(stage);}
-      return;
-    }
+    // A layout change shares models and city identity but not stations,
+    // footprints, clearance or landmark eligibility. Rebuild the placement
+    // caches so switching back and forth cannot retain stale roadside props.
+    if (S.stageKey === key && S.stageLayout===layout) return;
     let pack;
     S.stageKey = key;S.stageLayout=layout;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
@@ -2156,8 +2156,8 @@
       S.skyMesh.material.needsUpdate = true;
     }
     const fogCol = p.fog || p.haze || '#6c5a52';
-    S.baseFogDensity = (isRain ? 0.0068 : 0.0036) * TIER_CFG[PERF.tier].fogMul;
-    S.baseFogFar = isRain ? 185 : 310;
+    S.baseFogDensity = (isRain ? (layout==='authentic'?.0038:.0068) : 0.0036) * TIER_CFG[PERF.tier].fogMul;
+    S.baseFogFar = isRain ? (layout==='authentic'?300:185) : 310;
     if (PERF.tier === 'low') {
       S.scene.fog = new window.THREE.Fog(fogCol, 28, S.baseFogFar);
     } else {
@@ -2258,7 +2258,14 @@
     clearStageMaps();
     if (mod && typeof mod.buildLandmark === 'function' && Array.isArray(mod.landmarkPlacements)) {
       const THREE = window.THREE;
+      // These landmarks are kilometres (or hundreds of metres) from
+      // the mapped circuit; leave their arcade placements intact but do not
+      // pretend they are roadside on the real layout. Geographic models
+      // will use their actual coordinates in a future landmark pass.
+      const distant={karachi:['teentalwar','frere','mazar'],islamabad:['faisal'],
+        lahore:['minar','badshahi'],peshawar:['babkhyber'],quetta:['hanna','bolancrags','fort'],murree:['ridge']};
       for (const lp of mod.landmarkPlacements) {
+        if(stage.layout==='authentic'&&distant[stage.id]?.includes(lp.id))continue;
         try {
           const obj = mod.buildLandmark(THREE, lp.id, { THREE, seed: Math.round((lp.frac || 0) * 1000), placement: lp, stage });
           if (!obj) continue;
@@ -2526,7 +2533,7 @@
     return minY;
   }
 
-  function updateRibbons(baseIdx) {
+  function updateRibbons(baseIdx,track) {
     const { xs, ys, zs } = BUF;
     const rPos = S.roadGeo.attributes.position.array;
     const rNorm = S.roadGeo.attributes.normal.array;
@@ -2541,6 +2548,8 @@
     const rbPos = S.rightBermGeo ? S.rightBermGeo.attributes.position.array : null;
     const lbUv = S.leftBermGeo ? S.leftBermGeo.attributes.uv.array : null;
     const rbUv = S.rightBermGeo ? S.rightBermGeo.attributes.uv.array : null;
+    const route=track?.route, real=route?.layout==='authentic';
+    const land=real?window.GTTerrain?.surface(S.scene,route):null;
     const strips = lbPos && rbPos ? [rPos,lPos,rMPos,lbPos,rbPos] : [rPos,lPos,rMPos];
 
     for (let i = 0; i <= TOTAL_SEGS; i++) {
@@ -2573,10 +2582,20 @@
       if (lbPos && rbPos) {
         const innerX = ROAD_HALF_W + rumbleW;
         const outerX = innerX + bermW;
-        lbPos[i * 6 + 0] = cx - outerX; lbPos[i * 6 + 1] = cy - 0.14;  lbPos[i * 6 + 2] = cz;
+        let leftY=-.14,rightY=-.14;
+        if(real){
+          const j=((baseIdx+i-LOOK_BEHIND)%route.N+route.N)%route.N, a=route.heading[j];
+          const c=Math.cos(a),s=Math.sin(a);
+          const apron=off=>{
+            const h=land?.(-route.east[j]+c*off,route.north[j]+s*off)?.y;
+            return Math.max(-12,Math.min(-.14,Number.isFinite(h)?h-route.elevation[j]-.12:-2.6));
+          };
+          leftY=apron(-outerX);rightY=apron(outerX);
+        }
+        lbPos[i * 6 + 0] = cx - outerX; lbPos[i * 6 + 1] = cy + leftY;  lbPos[i * 6 + 2] = cz;
         lbPos[i * 6 + 3] = cx - innerX; lbPos[i * 6 + 4] = cy + 0.015; lbPos[i * 6 + 5] = cz;
         rbPos[i * 6 + 0] = cx + innerX; rbPos[i * 6 + 1] = cy + 0.015; rbPos[i * 6 + 2] = cz;
-        rbPos[i * 6 + 3] = cx + outerX; rbPos[i * 6 + 4] = cy - 0.14;  rbPos[i * 6 + 5] = cz;
+        rbPos[i * 6 + 3] = cx + outerX; rbPos[i * 6 + 4] = cy + rightY;  rbPos[i * 6 + 5] = cz;
         lbUv[i * 4 + 0] = 1; lbUv[i * 4 + 1] = worldSeg * 0.25;
         lbUv[i * 4 + 2] = 0; lbUv[i * 4 + 3] = worldSeg * 0.25;
         rbUv[i * 4 + 0] = 0; rbUv[i * 4 + 1] = worldSeg * 0.25;
@@ -3564,10 +3583,11 @@
     }
     const contBaseIdx = Math.round(S.totalZ / segLen - basePct);
     const minY = sampleTrackPath(track, baseIdx, basePct);
-    updateRibbons(contBaseIdx);
+    updateRibbons(contBaseIdx,track);
     window.GTRuts?.update(window.THREE,S.roadMat,race,contBaseIdx,baseIdx);
 
     // Keep ground plane strictly beneath the lowest visible downhill segment & scroll texture locked to road!
+    S.groundMesh.visible = track.route?.layout!=='authentic';
     S.groundMesh.position.y = Math.min(-0.6, minY - 0.5);
     if (S.groundMesh.material.map) {
       S.groundMesh.material.map.offset.y = -((S.totalZ / segLen) * ROAD_SEG_LEN / 18.75) % 1;
@@ -3704,7 +3724,7 @@
     if(lots && (S.lastAcousticSegment!==baseIdx || !race.acousticWalls)){
       S.lastAcousticSegment=baseIdx;
       let left=0,right=0;
-      const shore=['clifton','dodarya','hanna-lake'].includes(S.currentZone?.id);
+      const shore=track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(S.currentZone?.id);
       for(let j=-12;j<=12;j+=6){
         const n=(Math.round(baseIdx/6)*6+j+track.N)%track.N;
         const seg=track.segments[n];
@@ -3873,12 +3893,15 @@
             const z = getZoneForFrac(S.stageMod, ws / Math.max(1, track.N));
             const leftKind = pickZonePropKind(z, 'left', ws);
             const pickRight = pickZonePropKind(z, 'right', ws);
-            const rightKind = ['clifton','dodarya','hanna-lake'].includes(z?.id) && /beachhut|building|hotel|house|dhaba|shop|wall|compound|parked|billboard/i.test(pickRight)
+            const rightKind = track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(z?.id) && /beachhut|building|hotel|house|dhaba|shop|wall|compound|parked|billboard/i.test(pickRight)
               ? (ws % 4 ? 'gazebo' : 'tree') : pickRight;
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
             const slot = (kind, side) => {
               if (retiredBuilding.test(kind)) return null;
+              // Giant decorative cliff meshes predate the real DEM. Their
+              // separated dodecahedron/rock cap can float above a road cut.
+              if(track.route?.layout==='authentic'&&/cliffoutcrop/i.test(kind))return null;
               // The district batch owns this plot. Keep overhead banners and
               // wires, but never drop another ground prop through a kiosk.
               if (lots?.sites[ws*2+(side>0?1:0)] && !/bunting|overheadbanner|wire/i.test(kind)) return null;
@@ -3911,7 +3934,7 @@
               rightOff: !rightObj ? 0 : (rightSpan ? 0 : ensureRoadClearance(rightObj, 1, rawROff, rYaw, rk.includes('lamp'))),
               rightYaw: rYaw
             };
-            if(S.stageObj.id==='murree'){
+            if(S.stageObj.id==='murree'||track.route?.layout==='authentic'){
               // Skip unsafe plots, including the opposite leg of a switchback.
               for(const key of ['left','right'])if(pe[key]&&!pe[key+'Span']&&
                 !murreeClearance(track.route,ws,pe[key],pe[key+'Off'],pe[key+'Yaw'])){
@@ -4368,7 +4391,7 @@
           if (ws === 0 || ws === track.N - 1) continue;
           const segZone = S.stageMod ? getZoneForFrac(S.stageMod, ws / Math.max(1, track.N)) : null;
           const zoneId = segZone ? segZone.id : '';
-          const isWaterZone = zoneId === 'clifton' || zoneId === 'dodarya' || zoneId === 'hanna-lake';
+          const isWaterZone = track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zoneId);
           const isGreenVerge = (S.stageObj && (S.stageObj.city === 'Murree' || S.stageObj.city === 'Quetta')) ||
             zoneId === 'margalla' || zoneId === 'shakarparian' || zoneId === 'iqbal_park';
           const pi = k + LOOK_BEHIND;

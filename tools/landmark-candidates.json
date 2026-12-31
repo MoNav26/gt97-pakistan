@@ -1,0 +1,896 @@
+{
+  "source": "OpenStreetMap contributors, ODbL; candidate audit only",
+  "cities": {
+    "karachi": [
+      {
+        "name": "Teen Talwar",
+        "osm_type": "node",
+        "osm_id": 3677499728,
+        "reference_url": "https://www.openstreetmap.org/node/3677499728",
+        "lat": 24.8338179,
+        "lon": 67.033666,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 1035,
+        "tags": {
+          "historic": "memorial"
+        }
+      },
+      {
+        "name": "Frere Hall",
+        "osm_type": "node",
+        "osm_id": 3735483787,
+        "reference_url": "https://www.openstreetmap.org/node/3735483787",
+        "lat": 24.8475202,
+        "lon": 67.0330882,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 2544,
+        "tags": {}
+      },
+      {
+        "name": "Mazar-e-Quaid-e-Azam",
+        "osm_type": "node",
+        "osm_id": 12151865936,
+        "reference_url": "https://www.openstreetmap.org/node/12151865936",
+        "lat": 24.8748644,
+        "lon": 67.0393359,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 5609,
+        "tags": {
+          "historic": "wayside_shrine"
+        }
+      }
+    ],
+    "lahore": [
+      {
+        "name": "General Post Office",
+        "osm_type": "node",
+        "osm_id": 2944029700,
+        "reference_url": "https://www.openstreetmap.org/node/2944029700",
+        "lat": 31.5656648,
+        "lon": 74.3134333,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 32,
+        "tags": {}
+      },
+      {
+        "name": "Shalimar Gardens",
+        "osm_type": "way",
+        "osm_id": 232344024,
+        "reference_url": "https://www.openstreetmap.org/way/232344024",
+        "lat": 31.5870572,
+        "lon": 74.3824978,
+        "mapped_extent_m": [
+          659.4,
+          463.4
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 5705,
+        "tags": {
+          "name:en": "Shalimar Gardens"
+        },
+        "mapped_bounding_rect_m": [
+          625.3,
+          367.9
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 168.7,
+        "footprint_hull_latlon": [
+          [
+            31.5895374,
+            74.3800552
+          ],
+          [
+            31.5853017,
+            74.3810107
+          ],
+          [
+            31.5852566,
+            74.3810216
+          ],
+          [
+            31.5840902,
+            74.3813391
+          ],
+          [
+            31.5840746,
+            74.3813672
+          ],
+          [
+            31.5842368,
+            74.3826676
+          ],
+          [
+            31.5842547,
+            74.3827735
+          ],
+          [
+            31.5842728,
+            74.3828805
+          ],
+          [
+            31.5845468,
+            74.3841653
+          ],
+          [
+            31.5848193,
+            74.3848708
+          ],
+          [
+            31.585414,
+            74.3849405
+          ],
+          [
+            31.586453,
+            74.3846945
+          ],
+          [
+            31.590024,
+            74.3829055
+          ],
+          [
+            31.5900397,
+            74.3828774
+          ],
+          [
+            31.590034,
+            74.382844
+          ],
+          [
+            31.5895609,
+            74.3800742
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      },
+      {
+        "name": "Historic General Post Office Building",
+        "osm_type": "way",
+        "osm_id": 290912172,
+        "reference_url": "https://www.openstreetmap.org/way/290912172",
+        "lat": 31.5658473,
+        "lon": 74.3130416,
+        "mapped_extent_m": [
+          99.8,
+          85.7
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 46,
+        "tags": {
+          "building": "yes"
+        },
+        "mapped_bounding_rect_m": [
+          90.1,
+          87.2
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 166.6,
+        "footprint_hull_latlon": [
+          [
+            31.5655686,
+            74.3125899
+          ],
+          [
+            31.5653957,
+            74.3126435
+          ],
+          [
+            31.5655429,
+            74.3133627
+          ],
+          [
+            31.5655798,
+            74.3134538
+          ],
+          [
+            31.565718,
+            74.3134933
+          ],
+          [
+            31.5658196,
+            74.3134391
+          ],
+          [
+            31.5662989,
+            74.3129611
+          ],
+          [
+            31.5661557,
+            74.3127836
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      },
+      {
+        "name": "Minar-e-Pakistan",
+        "osm_type": "way",
+        "osm_id": 842487188,
+        "reference_url": "https://www.openstreetmap.org/way/842487188",
+        "lat": 31.5925112,
+        "lon": 74.309498,
+        "mapped_extent_m": [
+          17.4,
+          18.4
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 2795,
+        "tags": {
+          "height": "62"
+        },
+        "mapped_bounding_rect_m": [
+          18.1,
+          17.3
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 86.2,
+        "footprint_hull_latlon": [
+          [
+            31.5925319,
+            74.3094012
+          ],
+          [
+            31.5924863,
+            74.3094073
+          ],
+          [
+            31.5924553,
+            74.3094358
+          ],
+          [
+            31.5924326,
+            74.3094847
+          ],
+          [
+            31.5924358,
+            74.3095408
+          ],
+          [
+            31.5924611,
+            74.3095804
+          ],
+          [
+            31.5925022,
+            74.3095947
+          ],
+          [
+            31.592538,
+            74.3095902
+          ],
+          [
+            31.5925724,
+            74.3095627
+          ],
+          [
+            31.5925899,
+            74.3095174
+          ],
+          [
+            31.5925885,
+            74.3094693
+          ],
+          [
+            31.5925696,
+            74.3094251
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      }
+    ],
+    "islamabad": [
+      {
+        "name": "Faisal Mosque",
+        "osm_type": "node",
+        "osm_id": 13749742203,
+        "reference_url": "https://www.openstreetmap.org/node/13749742203",
+        "lat": 33.7299845,
+        "lon": 73.0380352,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 900,
+        "tags": {}
+      },
+      {
+        "name": "Pakistan Monument",
+        "osm_type": "node",
+        "osm_id": 13749742207,
+        "reference_url": "https://www.openstreetmap.org/node/13749742207",
+        "lat": 33.6931888,
+        "lon": 73.0685985,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 3024,
+        "tags": {
+          "tourism": "attraction"
+        }
+      },
+      {
+        "name": "Daman-e-Koh",
+        "osm_type": "way",
+        "osm_id": 721588453,
+        "reference_url": "https://www.openstreetmap.org/way/721588453",
+        "lat": 33.7393497,
+        "lon": 73.0556824,
+        "mapped_extent_m": [
+          360.5,
+          328.3
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 1029,
+        "tags": {
+          "tourism": "attraction"
+        },
+        "mapped_bounding_rect_m": [
+          411.9,
+          187.5
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 145.8,
+        "footprint_hull_latlon": [
+          [
+            33.740119,
+            73.0539094
+          ],
+          [
+            33.738299,
+            73.0551325
+          ],
+          [
+            33.7377191,
+            73.0566238
+          ],
+          [
+            33.7377414,
+            73.0569457
+          ],
+          [
+            33.7382856,
+            73.0574553
+          ],
+          [
+            33.7385399,
+            73.0573856
+          ],
+          [
+            33.7408329,
+            73.0555269
+          ],
+          [
+            33.7409803,
+            73.0547199
+          ],
+          [
+            33.7404938,
+            73.0541186
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      }
+    ],
+    "peshawar": [
+      {
+        "name": "Bab-e-Khyber",
+        "osm_type": "node",
+        "osm_id": 2611993733,
+        "reference_url": "https://www.openstreetmap.org/node/2611993733",
+        "lat": 34.0025046,
+        "lon": 71.3800142,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 16150,
+        "tags": {
+          "historic": "yes"
+        }
+      },
+      {
+        "name": "Cunningham Clock Tower",
+        "osm_type": "node",
+        "osm_id": 5755501822,
+        "reference_url": "https://www.openstreetmap.org/node/5755501822",
+        "lat": 34.0097907,
+        "lon": 71.5757614,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 139,
+        "tags": {
+          "tourism": "attraction"
+        }
+      },
+      {
+        "name": "Mahabat Khan Mosque",
+        "osm_type": "way",
+        "osm_id": 695744476,
+        "reference_url": "https://www.openstreetmap.org/way/695744476",
+        "lat": 34.0106314,
+        "lon": 71.5732292,
+        "mapped_extent_m": [
+          43.1,
+          50.2
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 35,
+        "tags": {
+          "building": "no"
+        },
+        "mapped_bounding_rect_m": [
+          50.0,
+          43.3
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 89.7,
+        "footprint_hull_latlon": [
+          [
+            34.0108265,
+            71.5731728
+          ],
+          [
+            34.0108243,
+            71.5729569
+          ],
+          [
+            34.0104386,
+            71.5729596
+          ],
+          [
+            34.0104375,
+            71.5731258
+          ],
+          [
+            34.0104363,
+            71.5735014
+          ],
+          [
+            34.0108143,
+            71.5734907
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      },
+      {
+        "name": "Qilla Balahisar",
+        "osm_type": "relation",
+        "osm_id": 11550518,
+        "reference_url": "https://www.openstreetmap.org/relation/11550518",
+        "lat": 34.012686,
+        "lon": 71.5696323,
+        "mapped_extent_m": [
+          283.1,
+          247.1
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 136,
+        "tags": {
+          "historic": "fort",
+          "building": "yes"
+        },
+        "mapped_bounding_rect_m": [
+          248.1,
+          233.0
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 106.1,
+        "footprint_hull_latlon": [
+          [
+            34.0121081,
+            71.5682936
+          ],
+          [
+            34.0120517,
+            71.568305
+          ],
+          [
+            34.0120131,
+            71.5683314
+          ],
+          [
+            34.0119838,
+            71.5683654
+          ],
+          [
+            34.0117605,
+            71.5692192
+          ],
+          [
+            34.0114097,
+            71.5706813
+          ],
+          [
+            34.0114055,
+            71.5707254
+          ],
+          [
+            34.0114055,
+            71.5707782
+          ],
+          [
+            34.0114139,
+            71.5708299
+          ],
+          [
+            34.0115162,
+            71.5708803
+          ],
+          [
+            34.0116101,
+            71.5709105
+          ],
+          [
+            34.0122469,
+            71.5709508
+          ],
+          [
+            34.0122949,
+            71.5709533
+          ],
+          [
+            34.0133732,
+            71.5709709
+          ],
+          [
+            34.0134317,
+            71.5709596
+          ],
+          [
+            34.0134481,
+            71.5709477
+          ],
+          [
+            34.0135026,
+            71.570908
+          ],
+          [
+            34.0135423,
+            71.5708538
+          ],
+          [
+            34.0136112,
+            71.5706422
+          ],
+          [
+            34.0139664,
+            71.5691671
+          ],
+          [
+            34.0139557,
+            71.5690844
+          ],
+          [
+            34.0139268,
+            71.5690274
+          ],
+          [
+            34.013875,
+            71.568987
+          ],
+          [
+            34.0121373,
+            71.5682962
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      }
+    ],
+    "quetta": [
+      {
+        "name": "Hanna Dam",
+        "osm_type": "way",
+        "osm_id": 860496133,
+        "reference_url": "https://www.openstreetmap.org/way/860496133",
+        "lat": 30.2550637,
+        "lon": 67.0959551,
+        "mapped_extent_m": [
+          53.3,
+          6.2
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 7246,
+        "tags": {}
+      },
+      {
+        "name": "Miri Fortress",
+        "osm_type": "way",
+        "osm_id": 860498472,
+        "reference_url": "https://www.openstreetmap.org/way/860498472",
+        "lat": 30.2100293,
+        "lon": 67.0087618,
+        "mapped_extent_m": [
+          580.5,
+          599.5
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 1540,
+        "tags": {
+          "historic": "fort",
+          "tourism": "attraction"
+        },
+        "mapped_bounding_rect_m": [
+          588.2,
+          564.9
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 105.5,
+        "footprint_hull_latlon": [
+          [
+            30.2118661,
+            67.0065955
+          ],
+          [
+            30.2113703,
+            67.0061705
+          ],
+          [
+            30.2097869,
+            67.0056534
+          ],
+          [
+            30.2097236,
+            67.0056463
+          ],
+          [
+            30.2096665,
+            67.0056864
+          ],
+          [
+            30.2084504,
+            67.0073062
+          ],
+          [
+            30.2084218,
+            67.0073605
+          ],
+          [
+            30.2080627,
+            67.0080972
+          ],
+          [
+            30.2074383,
+            67.0094171
+          ],
+          [
+            30.2074036,
+            67.0100687
+          ],
+          [
+            30.2076709,
+            67.0112965
+          ],
+          [
+            30.2076831,
+            67.0113272
+          ],
+          [
+            30.2093972,
+            67.011875
+          ],
+          [
+            30.2096461,
+            67.0118774
+          ],
+          [
+            30.2115335,
+            67.0116342
+          ],
+          [
+            30.2123354,
+            67.0109347
+          ],
+          [
+            30.2123969,
+            67.0108305
+          ],
+          [
+            30.212421,
+            67.0107466
+          ],
+          [
+            30.2124408,
+            67.0106348
+          ],
+          [
+            30.2126398,
+            67.0092408
+          ],
+          [
+            30.2126493,
+            67.0091684
+          ],
+          [
+            30.212655,
+            67.0090631
+          ],
+          [
+            30.2126531,
+            67.0089907
+          ],
+          [
+            30.2125488,
+            67.0082009
+          ],
+          [
+            30.2118988,
+            67.0066545
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      },
+      {
+        "name": "Hanna Lake حنا جھیل",
+        "osm_type": "relation",
+        "osm_id": 3980892,
+        "reference_url": "https://www.openstreetmap.org/relation/3980892",
+        "lat": 30.2559288,
+        "lon": 67.1009888,
+        "mapped_extent_m": [
+          929.1,
+          981.5
+        ],
+        "geometry_type": "mapped geometry",
+        "approx_center_to_source_road_m": 7656,
+        "tags": {
+          "natural": "water",
+          "name:en": "Hanna Lake"
+        },
+        "mapped_bounding_rect_m": [
+          898.5,
+          805.8
+        ],
+        "long_axis_bearing_deg_clockwise_from_north": 40.7,
+        "footprint_hull_latlon": [
+          [
+            30.2558355,
+            67.0958878
+          ],
+          [
+            30.2548393,
+            67.0960705
+          ],
+          [
+            30.2527471,
+            67.0988712
+          ],
+          [
+            30.2519352,
+            67.1001778
+          ],
+          [
+            30.2517263,
+            67.1007223
+          ],
+          [
+            30.2518188,
+            67.1009592
+          ],
+          [
+            30.2521066,
+            67.10157
+          ],
+          [
+            30.2529753,
+            67.1029567
+          ],
+          [
+            30.2573073,
+            67.1060372
+          ],
+          [
+            30.2574616,
+            67.1060898
+          ],
+          [
+            30.2578175,
+            67.1060473
+          ],
+          [
+            30.2585212,
+            67.1053608
+          ],
+          [
+            30.2588111,
+            67.1050623
+          ],
+          [
+            30.2597546,
+            67.1038329
+          ],
+          [
+            30.2598123,
+            67.1036896
+          ],
+          [
+            30.2601314,
+            67.101288
+          ],
+          [
+            30.2601132,
+            67.1011568
+          ],
+          [
+            30.2587187,
+            67.0983004
+          ],
+          [
+            30.2573088,
+            67.0961881
+          ],
+          [
+            30.2561033,
+            67.095909
+          ]
+        ],
+        "note": "Bounding hull of mapped geometry, not necessarily individual structure footprint. Validate facade orientation separately."
+      }
+    ],
+    "murree": [
+      {
+        "name": "Pindi Point",
+        "osm_type": "node",
+        "osm_id": 366080415,
+        "reference_url": "https://www.openstreetmap.org/node/366080415",
+        "lat": 33.8929056,
+        "lon": 73.3794159,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 1716,
+        "tags": {
+          "tourism": "attraction"
+        }
+      },
+      {
+        "name": "Kashmir Point",
+        "osm_type": "node",
+        "osm_id": 366080451,
+        "reference_url": "https://www.openstreetmap.org/node/366080451",
+        "lat": 33.9173976,
+        "lon": 73.4110469,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 704,
+        "tags": {
+          "tourism": "attraction"
+        }
+      },
+      {
+        "name": "Kashmir Point",
+        "osm_type": "node",
+        "osm_id": 4082034590,
+        "reference_url": "https://www.openstreetmap.org/node/4082034590",
+        "lat": 33.9141273,
+        "lon": 73.4046674,
+        "mapped_extent_m": [
+          0.0,
+          0.0
+        ],
+        "geometry_type": "point only",
+        "approx_center_to_source_road_m": 13,
+        "tags": {
+          "tourism": "attraction"
+        }
+      }
+    ]
+  }
+}
