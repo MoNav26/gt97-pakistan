@@ -9,6 +9,7 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
+<meta name="application-version" content="87.0">
 <meta itemprop="description" content="Independent browser street racing across six Pakistani cities, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
@@ -8309,7 +8310,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
     </div>
 
     <div class="hud-map">
-      <span class="hud-kicker">Sector</span>
+      <span id="hudMapKicker" class="hud-kicker">Sector</span>
       <canvas id="minimap" aria-hidden="true"></canvas>
       <div class="hud-map-legend">▲ You · ● Rival · ◉ P1</div>
     </div>
@@ -14118,9 +14119,9 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/route-geometry.js?v=85.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
 <script src="./vendor/terrain.js?v=85.0"></script>
-<script src="./vendor/infill/islamabad-rc1.js?v=87.0-rc1"></script>
-<script src="./vendor/infill/islamabad-rc2-city.js?v=87.0-rc2"></script>
-<script src="./vendor/city-blocks.js?v=87.0-rc2"></script>
+<script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
+<script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
+<script src="./vendor/city-blocks.js?v=87.0"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
@@ -15296,6 +15297,7 @@ window.NFS_CAR_PHOTOS = {};
     $('hudBest').textContent = best && best.lap ? fmtTime(best.lap) : '--:--.--';
     $('hudCarName').textContent = car.name;
     $('hudStageName').textContent = stage.name;
+    $('hudMapKicker').textContent=stage.id==='islamabad'&&stage.layout==='authentic'?'Sector · © OSM':'Sector';
     $('hudRadio').textContent = cityRadio(stage);
     $('raceMsg').textContent = '';
     if ($('raceMsg2')) $('raceMsg2').textContent = '';
@@ -17824,6 +17826,10 @@ window.NFS_CAR_PHOTOS = {};
     if(selector.options?.[1])selector.options[1].disabled=!supported;
     selector.value=s.layout==='authentic'?'authentic':'arcade';
     $('routeLayoutNote').textContent=supported?'Separate records, ghosts and medals for each layout.':gameMode==='multiplayer'?'Multiplayer currently uses Arcade circuits.':'Authentic terrain is being prepared for this circuit.';
+    if(s.id==='islamabad'&&s.layout==='authentic'){
+      const note=$('routeLayoutNote');note.append(' · Geographic data © OpenStreetMap contributors, OpenCities, Overture and Open Buildings. ');
+      const a=document.createElement('a');a.href='./credits.html#section-6';a.target='_blank';a.rel='noopener';a.textContent='Map credits';a.style.color='#f6c675';note.append(a);
+    }
     $('stageName').textContent = s.name;
     $('stageProvince').textContent = provinceShort(s.province);
     $('stageTime').textContent = timeWord(s.timeLabel);

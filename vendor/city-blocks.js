@@ -546,7 +546,7 @@
     if(seed%2)box(x,z,.72,.76,seed%3===1?0:2.23,1.25,finishes[3]);
   }
 
-  // Optional RC2 comparison: the OpenCities city base map is identical
+  // v87 middle-distance layer: the OpenCities city base map is identical
   // to RC1. Its farther residential fabric is drawn as ground-aligned,
   // low-rise merged tiles, separate from the existing foreground system.
   function farCity(T,scene,route,surface,low,generated,woods) {
@@ -682,14 +682,16 @@
     const extra=root.GTInfill?.[id];
     const matched=extra && extra.N===route.N && extra.start===route.start;
     const originalRows=route.buildings.concat(matched?extra.buildings:[]);
-    // Only add verified nonoverlapping, georeferenced low houses in the
-    // authentic route. The pilot is opt-in; ?rc1-pilot=1 enables it.
+    // v87 enables the verified low-rise near/middle-distance layers only
+    // on the authentic Islamabad route. Comparison flags are local QA aids:
+    // city-infill=off restores the predecessor, city-infill=near omits far tiles.
     const rc=root.GTRC1Islamabad;
+    const query=new URLSearchParams(root.location?.search||'');
+    const variant=query.get('city-infill') || (query.has('rc1-pilot')?'near':'full');
     const pilot=id==='islamabad' && route.layout==='authentic' && rc?.N===route.N &&
       rc.start===route.start && Math.abs(rc.origin[0]-route.originE)<.01 &&
-      Math.abs(rc.origin[1]-route.originN)<.01 &&
-      (root.location && /(?:^|[?&])rc[12]-pilot(?:[=&]|$)/.test(root.location.search));
-    const rc2=pilot && /(?:^|[?&])rc2-pilot(?:[=&]|$)/.test(root.location?.search||'');
+      Math.abs(rc.origin[1]-route.originN)<.01 && variant!=='off';
+    const rc2=pilot && variant!=='near';
     const rows=pilot?originalRows.concat(rc.buildings):originalRows;
     const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
       : {woods:new Map(),bases:new Map()};

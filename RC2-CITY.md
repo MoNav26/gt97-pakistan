@@ -1,6 +1,6 @@
-# Islamabad middle-distance pilot (RC2 comparison)
+# v87 authentic Islamabad city infill (RC2 comparison)
 
-Run the isolated worktree's index.html via local HTTP and append `?rc2-pilot=1`, then select Islamabad → Authentic. `?rc1-pilot=1` retains the earlier verified near-city pilot without middle-distance tiles; neither flag changes live GT97. No other stage/layout is enabled. The original race, road surface, terrain, vehicles, physics, foreground and RC1 near detailing stay unchanged.
+v87 enables the near and middle-distance city layers by default on **Islamabad → Authentic**. For matched local comparisons, `?city-infill=near` retains the earlier verified near-city geometry without middle-distance tiles; `?city-infill=off` restores the predecessor. No other stage/layout is changed. The original race, road surface, terrain, vehicles, physics, foreground and RC1 near detailing stay unchanged.
 
 ## Source and scope
 
@@ -12,7 +12,7 @@ All building coordinates stay in the actual fitted world frame; 192m merged tile
 
 ## Credits and rebuild
 
-Base map: [OpenCities Twin Streets RC1](https://github.com/MoNav26/opencities/releases/tag/v0.1.0-rc1); OpenCities code MIT, map inputs © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) including Microsoft Global ML Building Footprints (ODbL 1.0), [Google Open Buildings and 2.5D Temporal Dataset](https://sites.research.google/gr/open-buildings/temporal/) (CC BY 4.0, and ODbL where applicable). Adapted city pack under ODbL 1.0, source IDs preserved, independent renderer. RC2 local bundle not represented as published release. Keep source notices with all distributed data.
+Base map: [OpenCities Twin Streets RC1](https://github.com/MoNav26/opencities/releases/tag/v0.1.0-rc1); OpenCities code MIT, map inputs © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) including Microsoft Global ML Building Footprints (ODbL 1.0), [Google Open Buildings and 2.5D Temporal Dataset](https://sites.research.google/gr/open-buildings/temporal/) (CC BY 4.0, and ODbL where applicable). Adapted city pack under ODbL 1.0, source IDs preserved, independent renderer. RC2 package was verified locally during implementation and is not represented here as a published release. Keep source notices with all distributed data.
 
 Rebuild from the verified RC2 data directory using `python tools/bake-rc2-city.py <RC2 data directory>`. No external network. Validate `node tests/rc2-city.cjs`, `node tests/offline.cjs`; actual browser comparison `python tests/rc2-city-browser.py` (headless Chrome separate from user browser). All screenshot results are in screenshots/rc2-city.
 
@@ -28,3 +28,9 @@ High and low renderer unit checks at ten stations (including lap seam): exactly 
 These are stationary headless-game render counts, not measured FPS or a physical mobile benchmark. Existing high/low quality settings actually selected. The scene change is deliberately subtle: at the open Khayaban-e-Iqbal bend, station 768, the far-right previously empty horizon now contains lightweight city fabric; low tier also has small additions in the background at Street 45. Dense foreground offices and tree rows occlude most new far buildings, so do not oversell the change. Existing RC1 checks, all six offline city packs and all 18 arcade/authentic timed and authentic AI race regressions passed.
 
 See screenshots/rc2-city/comparison-high.jpg, comparison-low.jpg, comparison-skyline-detail.jpg and stats.json (local evidence, not tracked in Git).
+
+## v87 release gate
+
+The default live route now enables the same verified geometry only on authentic Islamabad. The comparison flags remain available for diagnostic purposes. v87.0 cache and HTML application-version metadata identify the release; stage selection includes full map attribution and a link to the geographic credits, and the race HUD receives the short © OSM label where the sector kicker is visible.
+
+The browser release smoke exercised the actual title/menu, garage, circuit controls, normal countdown and player acceleration (no teleport, race-state forcing or signed-in browser). Desktop high authentic: 27.3 km/h at 3.28s, 27 tile batches prepared; Android-size emulated low/touch authentic: 27.8 km/h at 3.35s, 20 tile batches prepared; desktop high arcade: 27.2 km/h at 3.32s, zero added tile batches. All returned to the main menu, no local HTTP asset failures or renderer/page errors. The two tier renderer tests, offline cache and all 18 race regressions passed again. Mobile test used browser emulation, not physical device FPS.

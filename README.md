@@ -2,6 +2,8 @@
 
 A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
+**v87:** Authentic Islamabad adds screened, geographically aligned low-rise city background and middle-distance infill, based on the unchanged OpenCities RC1/RC2 base scene. Existing foreground, handling, arcade circuits and other cities are unchanged. [Data provenance and validation](RC2-CITY.md) · [Map credits](https://monav26.github.io/gt97-pakistan/credits.html#section-6).
+
 ## Play
 
 [Play Grand Trunk ’97 · GT Pakistan](https://monav26.github.io/gt97-pakistan/). Independent browser street racer.

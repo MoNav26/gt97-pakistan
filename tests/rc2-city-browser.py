@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  for low, enabled in ((False,False),(False,True),(True,False),(True,True)):
   pg=b.new_page(viewport={"width":1280,"height":720},service_workers="block")
   errors=[];pg.on("pageerror",lambda e:errors.append(str(e)))
-  q="?visual-test&rc2-pilot=1" if enabled else "?visual-test&rc1-pilot=1"
+  q="?visual-test" if enabled else "?visual-test&city-infill=near"
   pg.goto(f"http://127.0.0.1:{server.server_port}/index.html{q}",wait_until="domcontentloaded",timeout=90000)
   pg.wait_for_function("!!window.NFS_GAME",timeout=90000)
   pg.evaluate("""quality=>{let g=NFS_GAME;Object.assign(g.save.settings,{music:false,sfx:false,quality,routeLayout:'authentic'});g.startRace('time',g.cars.findIndex(c=>c.id==='civic96'),g.stages.findIndex(s=>s.id==='islamabad'),{layout:'authentic',seed:9703,laps:1})}""","low" if low else "high")

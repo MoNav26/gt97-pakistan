@@ -26,7 +26,7 @@ for(const [n,h,...ring] of rc.buildings){
 const track={stage,route,N:route.N,segments:Array.from(route.junction,junction=>({junction}))};
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)]));
 function run(enabled,low) {
- global.location={search:enabled?'?rc2-pilot=1':'?rc1-pilot=1'};
+ global.location={search:enabled?'':'?city-infill=near'};
  const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x88bbee,.004);
  const results=[];
  const stations=[0,768,1632,1824,2208,2904,3168,3480,4008,route.N-1];
