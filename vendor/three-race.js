@@ -1293,6 +1293,7 @@
     return Math.min(maxW / cw, maxH / ch);
   }
   function effectiveDpr(w, h) {
+    if(S.attractMode)return Math.max(.33,Math.min(1,1280/Math.max(1,w),720/Math.max(1,h)));
     const dev = window.devicePixelRatio || 1;
     const limit = resolutionLimit(w, h);
     const mobCap = S.isMob ? Math.min(1.5, PERF.dprCap) : PERF.dprCap;
@@ -3564,7 +3565,10 @@
     if (!race || !ensureInit()) return false;
     const warming = warmField && race.loading;
     if (document.hidden) { PERF.lastT = 0; return true; } // pause rendering while tab hidden
-    if (window.NFSPlatform && typeof window.NFSPlatform.get === 'function') {
+    if (race.attract && S.attractMode) {
+      if(PERF.tier!=='med')applyTier('med');
+      PERF.lastT=0;
+    } else if (window.NFSPlatform && typeof window.NFSPlatform.get === 'function') {
       const q = window.NFSPlatform.get('quality');
       PERF.manualHigh = q === 'high';
       if (q === 'low' || q === 'med' || q === 'high') {
@@ -3680,7 +3684,8 @@
       const back=reach*Math.cos(shot.yaw);
       const cx=targetPx+Math.sin(shot.yaw)*reach;
       S.camera.position.set(Math.max(-7.3,Math.min(7.3,cx)),shot.lift+back*Math.tan(grade),-back);
-      S.camera.lookAt(targetPx,(p.car.dims?.[2]||1.4)*.53,0);
+      const pan=shot.attract?1.3:0;
+      S.camera.lookAt(targetPx+Math.cos(shot.yaw)*pan,(p.car.dims?.[2]||1.4)*.53,-Math.sin(shot.yaw)*pan);
       S.camera.fov=shot.fov+Math.max(0,1-S.camera.aspect)*26;
       S.camera.updateProjectionMatrix();
     }
@@ -4944,6 +4949,27 @@
     return true;
   }
 
+  // Attract uses the same renderer as the race, not another WebGL context.
+  function prepareAttract(stage,host) {
+    if(!host||S.attractMode||!isSupported())return false;
+    if((PERF.detected?PERF.autoTier:detectTier())==='low')return false;
+    if(!ensureInit())return false;
+    S.attractMode=true;
+    S.attractSetup={tier:PERF.tier,scale:PERF.resScale,css:S.canvas.style.cssText};
+    applyTier('med');PERF.resScale=1;
+    host.appendChild(S.canvas);
+    S.canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:0;';
+    S.lastDpr=0;
+    return Promise.resolve(prepare(stage));
+  }
+  function endAttract() {
+    if(!S.attractMode)return;
+    const old=S.attractSetup;S.attractMode=false;S.attractSetup=null;
+    hide();
+    if(S.canvas){document.body.insertBefore(S.canvas,document.getElementById('app')||null);S.canvas.style.cssText=old?.css||'position:fixed;inset:0;width:100vw;height:100vh;display:none;pointer-events:none;z-index:6;';S.canvas.style.display='none';}
+    if(old){applyTier(old.tier);PERF.resScale=old.scale;}
+    S.rig=null;S.lastDpr=0;S.stageKey='';S.playerKey='';PERF.lastT=0;
+  }
   function hide() {
     if (S.canvas) S.canvas.style.display = 'none';
     if (S.overlayCanvas) S.overlayCanvas.style.display = 'none';
@@ -4972,5 +4998,5 @@
     S.rig=null;
     PERF.lastT=0;
   }
-  window.NFSThreeRace = { endShot, isSupported, prepare, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
+  window.NFSThreeRace = { endShot, isSupported, prepare, prepareAttract, endAttract, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
 })();

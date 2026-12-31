@@ -6891,6 +6891,15 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #splashDrive{display:none;position:absolute;inset:auto 0 8% 31%;height:65%;z-index:1;background:none;pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,#000 16%,#000 100%),linear-gradient(180deg,transparent 0%,#000 9%,#000 88%,transparent 100%);mask-composite:intersect}
 #splashDrive .drive-screen{position:absolute;inset:0}
 #splashDriveCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+#splash .attract-live-layer{position:absolute;inset:0;z-index:3;opacity:0;pointer-events:none;transition:opacity .9s ease-in-out;overflow:hidden}
+#splash.live-attract .attract-live-layer{opacity:1}
+#splash:is(.live-attract,.loading-attract,.static-attract) #splashDrive{display:none!important}
+#splash .attract-live-label{position:absolute;right:clamp(15px,5vw,88px);bottom:clamp(56px,11vh,108px);z-index:3;display:grid;gap:3px;text-align:right;text-shadow:0 2px 12px #000;opacity:0;transition:opacity .9s ease-in-out;pointer-events:none}
+#splash.live-attract .attract-live-label{opacity:1}
+#splash .attract-live-label span{font:bold 10px var(--ui);letter-spacing:.22em;color:#ffce81}
+#splash .attract-live-label strong{font:italic 800 clamp(30px,4.7vw,72px)/.94 var(--display);text-transform:uppercase;color:white}
+#splash .attract-live-label em{font:600 clamp(10px,1vw,15px) var(--ui);letter-spacing:.10em;color:#dfebf7;font-style:normal;text-transform:uppercase}
+@media(prefers-reduced-motion:reduce){#splash :is(.attract-live-layer,.attract-live-label){transition:none}}
 #splashDrive .drive-caption{left:auto;right:4%;bottom:3%;text-align:right;border-left:0;border-right:2px solid #ffc35f}
 #splashDrive .drive-sun{top:var(--road-sun-y,12%);width:clamp(52px,10vw,180px)}
 #splash .attract-photo{filter:saturate(1.28) contrast(1.08) brightness(var(--attract-light,1.2))}
@@ -7231,7 +7240,9 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           <div class="attract-shot attract-peshawar" style="--shot-delay:24s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 04 / 06</span><strong>Peshawar</strong><em>Bazaars · Old town · night</em></div></div>
           <div class="attract-shot attract-quetta" style="--shot-delay:32s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 05 / 06</span><strong>Quetta</strong><em>Hill Pass · Mountain · dry</em></div></div>
           <div class="attract-shot attract-murree" style="--shot-delay:40s"><div class="attract-photo"></div><div class="attract-caption"><span>GT ’97 · CIRCUIT 06 / 06</span><strong>Murree</strong><em>Mountain Run · Highlands · rain</em></div></div>
+          <div class="attract-live-layer" aria-hidden="true"></div>
         </div>
+        <div class="attract-live-label" aria-hidden="true"><span>GT ’97 · LIVE DRIVE</span><strong id="attractLiveCity"></strong><em id="attractLiveRoute"></em></div>
         <script>
         (() => {
           const splash=document.getElementById('splash'), gallery=splash.querySelector('.attract-gallery');
@@ -14312,7 +14323,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/three-race.js?v=86.0"></script>
+<script src="./vendor/three-race.js?v=86.1-attract"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -14667,6 +14678,8 @@ window.NFS_CAR_PHOTOS = {};
 
   const screenIds = ['splash', 'mainMenu', 'garage', 'stageScreen', 'multiplayerScreen', 'options', 'credits', 'recordsScreen', 'driverScreen', 'pause', 'results', 'champScreen'];
   function showScreen(id) {
+    if(id!=='splash')stopLiveAttract('leaving');
+    else if(currentScreen!=='splash')stopLiveAttract('idle');
     if(currentScreen==='driverScreen'&&id!=='driverScreen')window.GTDriverCreator?.close();
     currentScreen = id;
     closeSongPanel();
@@ -15270,6 +15283,7 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function startRace(mode, carIdx, stageIdx, mpOpts) {
+    stopLiveAttract('leaving');
     // Release Garage WebGL context before racing so Android only ever holds 1 active WebGL context!
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.release) window.NFSThreeShowroom.release();
     const car = CARS[carIdx];
@@ -18696,12 +18710,95 @@ window.NFS_CAR_PHOTOS = {};
     host.dataset.driveCity=menuDrive.current;
     $('menuDriveCity').textContent=menuDrive.current.toUpperCase();
   }
+
+  // A title drive is an isolated renderer scene, never a real race: no
+  // startRace/updateRace, records, sound, player settings or input changes.
+  const liveAttract={state:'idle',token:0,scene:null,first:0,last:0,slow:0,frames:0,error:''};
+  const attractFractions={karachi:.075,lahore:.31,islamabad:.44,peshawar:.20,quetta:.26,murree:.16};
+  function liveAttractAllowed(){
+    return !TOUCH_DEVICE&&innerWidth>=900&&innerHeight>=540&&!save.settings.reducedMotion&&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches&&save.settings.quality!=='low'&&
+      (!navigator.deviceMemory||navigator.deviceMemory>=4)&&(!navigator.hardwareConcurrency||navigator.hardwareConcurrency>=4)&&
+      !!window.NFSThreeRace?.prepareAttract;
+  }
+  function stopLiveAttract(state='idle'){
+    const a=liveAttract;
+    if(a.state==='loading'||a.state==='live')window.NFSThreeRace?.endAttract?.();
+    a.token++;a.state=state;a.scene=null;a.first=a.last=a.slow=a.frames=0;
+    $('splash')?.classList.remove('live-attract','loading-attract','static-attract');
+    if(state==='fallback')$('splash')?.classList.add('static-attract');
+  }
+  function makeAttractScene(stage,car,livery){
+    // buildTrack dresses this independent copy, never the stored stage.
+    const deck={...stage,palette:{...stage.palette}},track=buildTrack(deck,970321);
+    track.traffic=[];track.context=[];track.potholes=[];
+    const p={car,eff:getEffectiveCar(car),color:paintColor(car,livery),livery,driverProfile:window.GTDrivers?.normalize(save.driver)||{},
+      z:Math.floor(track.N*(attractFractions[deck.id]||.1))*SEG_LEN,x:.025,speed:58,lap:0,steer:0,drift:0,bodyYaw:0,lean:0,squat:0,bounce:0,rpm:.35,
+      gear:3,damage:0,wreckTimer:0,respawnGhost:0,backfire:0,nitroActive:false,skid:0};
+    return {attract:true,mode:'time',stage:deck,track,car,player:p,rivals:[],seed:970321,laps:1,time:0,countdown:0,state:'racing',
+      shake:0,roll:0,camX:0,frameId:0,fx:{fog:deck.weather==='rain'?.35:0,dust:deck.weather==='dust'?.35:0,rain:deck.weather==='rain'?.65:0,gust:0},
+      hazards:[],potholes:[],event:{active:null,label:'',timer:0},sectorTimes:[],lapSplits:[],assist:{},cameraShot:{attract:true,yaw:-.24,radius:7.3,lift:2.6,fov:52}};
+  }
+  function beginLiveAttract(){
+    const a=liveAttract,host=document.querySelector('#splash .attract-live-layer');
+    if(!host||!liveAttractAllowed()){a.state='fallback';return;}
+    const source=document.querySelector('#splash .attract-gallery')?.dataset.current;
+    const raw=STAGES.find(s=>s.city===source)||STAGES[Math.floor(Math.random()*STAGES.length)];
+    const stage=layoutStage(raw,'time','authentic'),car=CARS[selectedCarIdx],livery=getLivery(car.id);
+    const token=++a.token;a.state='loading';a.error='';$('splash').classList.add('loading-attract');
+    window.NFSThreeShowroom?.release?.();
+    setTimeout(async()=>{
+      if(a.token!==token||currentScreen!=='splash')return;
+      try{
+        const scene=makeAttractScene(stage,car,livery);
+        const prepared=window.NFSThreeRace.prepareAttract(scene.stage,host);
+        if(prepared===false)throw new Error('attract unavailable');
+        await Promise.all([prepared,window.NFSCarModels?.preloadCars?.([car.id])]);
+        if(a.token!==token||currentScreen!=='splash')return;
+        a.scene=scene;a.state='live';a.last=performance.now();a.frames=a.slow=0;
+        $('attractLiveCity').textContent=scene.stage.city;
+        $('attractLiveRoute').textContent=scene.stage.name+' · '+timeWord(scene.stage.timeLabel);
+      }catch(e){if(a.token===token){a.error=String(e);stopLiveAttract('fallback');}}
+    },180);
+  }
+  function drawLiveAttract(now){
+    const a=liveAttract;
+    if(a.state==='leaving')return true;
+    if(!liveAttractAllowed()){
+      if(a.state!=='fallback')stopLiveAttract('fallback');
+      return true; // the rotating static gallery is the low-end fallback
+    }
+    if(a.state==='fallback')return true;
+    if(a.state==='idle'){
+      if(!a.first){a.first=now;$('splash').classList.add('loading-attract');}
+      if(now-a.first>600)beginLiveAttract();
+      return true;
+    }
+    if(a.state==='loading'||document.hidden)return true;
+    if(!a.scene||now-a.last<55)return true;
+    const r=a.scene,dt=Math.min(.09,Math.max(.016,(now-a.last)/1000));a.last=now;
+    const p=r.player,track=r.track;r.time+=dt;r.frameId++;
+    p.z=(p.z+p.speed/3.6*SEG_LEN/track.metresPerSegment*dt)%track.length;
+    p.steer=clamp(track.segments[Math.floor(p.z/SEG_LEN)%track.N].curve*.15,-.22,.22);
+    r.cameraShot.yaw=-.30+.22*Math.sin(r.time*.15);
+    r.cameraShot.radius=7.3+.65*Math.sin(r.time*.10);
+    r.cameraShot.lift=2.55+.22*Math.sin(r.time*.18);
+    const t=performance.now();
+    try{
+      if(!window.NFSThreeRace.render(r,'chase',false,now,SEG_LEN,dt,false))throw new Error('attract render unavailable');
+      if(++a.frames===1){$('splash').classList.remove('loading-attract');$('splash').classList.add('live-attract');}
+      if(a.frames>30){a.slow=performance.now()-t>100?a.slow+1:Math.max(0,a.slow-1);if(a.slow>=8){a.error='slow device';stopLiveAttract('fallback');}}
+    }catch(e){a.error=String(e);stopLiveAttract('fallback');}
+    return true;
+  }
+
   function drawDrivePreview(now){
     // Cap the decorative WebGL pass, and never render while a short-screen
     // layout hides the scene. The title and menu reuse one showroom context.
     if(currentScreen!=='mainMenu'&&currentScreen!=='splash')return;
     if(now-driveLast<48)return;driveLast=now;
     const title=currentScreen==='splash';
+    if(title&&drawLiveAttract(now))return;
     if(!title)ensureMenuCarCanvas();
     const cv=$(title?'splashDriveCanvas':'menuPreview'),host=title?$('splashDrive') : cv?.parentElement;
     if(!host||!cv||host.clientWidth<4||host.clientHeight<4||!sizeCanvas(cv))return;
@@ -19085,6 +19182,7 @@ window.NFS_CAR_PHOTOS = {};
 
   /* ---------------- button wiring ---------------- */
   function startFromSplash() {
+    stopLiveAttract('leaving');
     ensureAudio();
     sfx('click');
     fadeTo(() => { showScreen('mainMenu'); refreshMenu(); });
@@ -19471,6 +19569,7 @@ window.NFS_CAR_PHOTOS = {};
     window.NFS_GAME = {
       get race() { return race; },
       get screen() { return currentScreen; },
+      get attract() { return {state:liveAttract.state,city:liveAttract.scene?.stage.id,frames:liveAttract.frames,error:liveAttract.error}; },
       cars: CARS, stages: STAGES,
       keys, save, PERF,
       startRace, showScreen, goGarage, goStageSelect, goDriver, startSelectedRace,
