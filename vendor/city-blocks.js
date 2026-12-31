@@ -546,6 +546,129 @@
     if(seed%2)box(x,z,.72,.76,seed%3===1?0:2.23,1.25,finishes[3]);
   }
 
+  // Optional RC2 comparison: the OpenCities city base map is identical
+  // to RC1. Its farther residential fabric is drawn as ground-aligned,
+  // low-rise merged tiles, separate from the existing foreground system.
+  function farCity(T,scene,route,surface,low,generated,woods) {
+    const data=root.GTRC2City;
+    if(!surface || !data || data.N!==route.N || data.start!==route.start ||
+       Math.abs(data.origin[0]-route.originE)>.01 || Math.abs(data.origin[1]-route.originN)>.01) return null;
+    const colors=[0xd7d1c2,0xc3c8c0,0xc4b59b,0xded6be,0xbeb8ab,0xd6d8d0].map(x=>new T.Color(x));
+    // A small neutral repeating panel adds restrained distant window/roof
+    // cues. It cannot compete with the existing textured near architecture.
+    const cv=document.createElement('canvas');cv.width=128;cv.height=128;
+    const ctx=cv.getContext('2d');
+    ctx.fillStyle='#ddddcf';ctx.fillRect(0,0,128,128);
+    ctx.fillStyle='#c4bead';ctx.fillRect(0,0,128,7);ctx.fillRect(0,64,128,7);
+    for(let y=17;y<120;y+=64)for(let x=5;x<127;x+=44){
+      ctx.fillStyle='#b6afa0';ctx.fillRect(x,y,33,29);
+      ctx.fillStyle='#777e79';ctx.fillRect(x+3,y+3,27,22);
+      ctx.fillStyle='#aeb2a3';ctx.fillRect(x+15,y+3,2,22);
+      ctx.fillStyle='#ded9ca';ctx.fillRect(x,y+28,33,4);
+    }
+    ctx.fillStyle='#ddddcf';ctx.fillRect(112,0,16,128); // roof swatch
+    const tex=new T.CanvasTexture(cv);tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.sRGBEncoding;
+    const mat=new T.MeshLambertMaterial({map:tex,vertexColors:true,side:T.DoubleSide});
+    const active=new Map(), tiles=data.tiles, tileSize=data.tileSize;
+    // Do not erase the original individual homes or foliage to fit actual
+    // additional middle-distance candidates. Reserve their conservative
+    // AABBs (tree trunks only; canopy overlap is natural).
+    const reserved=new Map(), cell=32;
+    function insert(l,r,t,b){
+      for(let iz=Math.floor(t/cell);iz<=Math.floor(b/cell);iz++)
+        for(let ix=Math.floor(l/cell);ix<=Math.floor(r/cell);ix++){
+          const k=ix+':'+iz;if(!reserved.has(k))reserved.set(k,[]);
+          reserved.get(k).push([l,r,t,b]);
+        }
+    }
+    for(const [n,,...ring] of generated){
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      const c=Math.cos(route.heading[n]),s=Math.sin(route.heading[n]);
+      for(let i=0;i<ring.length;i+=2){
+        const x=-route.east[n]+c*ring[i]-s*ring[i+1],z=route.north[n]+s*ring[i]+c*ring[i+1];
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z);
+      }
+      if(Number.isFinite(l))insert(l-1.5,r+1.5,t-1.5,b+1.5);
+    }
+    for(const trees of woods.values())for(const [x,y,z] of trees)insert(x-1.1,x+1.1,z-1.1,z+1.1);
+    function conflicts(ring){
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(let i=0;i<ring.length;i+=2){l=Math.min(l,ring[i]);r=Math.max(r,ring[i]);t=Math.min(t,ring[i+1]);b=Math.max(b,ring[i+1]);}
+      for(let iz=Math.floor(t/cell);iz<=Math.floor(b/cell);iz++)
+        for(let ix=Math.floor(l/cell);ix<=Math.floor(r/cell);ix++)
+          for(const [a,z,c,d] of reserved.get(ix+':'+iz)||[])
+            if(l<z&&r>a&&t<d&&b>c)return true;
+      return false;
+    }
+    // Each tile is one combined mesh. Only terrain-supported sites with a
+    // coherent ground envelope are admitted. Walls follow each corner's
+    // terrain height, avoiding floating building foundations.
+    function create(tx,tz,rows){
+      const ps=[],uv=[],cs=[];let accepted=0;
+      const color=(col,shade)=>cs.push(col.r*shade,col.g*shade,col.b*shade);
+      const vert=(x,y,z,u,v,col,shade)=>{ps.push(x,y,z);uv.push(u,v);color(col,shade);};
+      for(let index=0;index<rows.length;index++){
+        const [h,hint,...ring]=rows[index];
+        if(ring.length<6||ring.length%2||conflicts(ring))continue;
+        const coords=[],ground=[];
+        for(let i=0;i<ring.length;i+=2){
+          const g=surface(ring[i],ring[i+1]);
+          if(!g||g.water||!Number.isFinite(g.y))break;
+          coords.push(new T.Vector2(ring[i],ring[i+1]));ground.push(g.y);
+        }
+        if(coords.length!==ring.length/2)continue;
+        const lo=Math.min(...ground),hi=Math.max(...ground);
+        if(hi-lo>4.5)continue;
+        const roof=hi+h,seed=Math.abs(Math.imul(Math.round(ring[0])*31+Math.round(ring[1]),0x45d9f3b))%colors.length;
+        const col=colors[(seed+hint)%colors.length],floors=Math.max(1,Math.round(h/3.25));
+        for(let i=0;i<coords.length;i++){
+          const j=(i+1)%coords.length,a=coords[i],b=coords[j],len=a.distanceTo(b);
+          if(len<.3)continue;
+          const u=Math.max(.4,len/8),v=floors*.5,shade=i%2?.92:1;
+          const lowA=ground[i]-.25,lowB=ground[j]-.25;
+          vert(a.x,roof,a.y,0,v,col,shade);vert(b.x,roof,b.y,u,v,col,shade);vert(a.x,lowA,a.y,0,0,col,.83*shade);
+          vert(b.x,roof,b.y,u,v,col,shade);vert(b.x,lowB,b.y,u,0,col,.83*shade);vert(a.x,lowA,a.y,0,0,col,.83*shade);
+        }
+        for(const tri of T.ShapeUtils.triangulateShape(coords,[]))
+          for(const i of tri){const a=coords[i];vert(a.x,roof,a.y,.96,.5,col,.9);}
+        accepted++;
+      }
+      if(!ps.length)return null;
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(ps,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setAttribute('color',new T.Float32BufferAttribute(cs,3));
+      geo.computeVertexNormals();geo.computeBoundingSphere();
+      const mesh=new T.Mesh(geo,mat);
+      mesh.name='OpenCities middle-distance tile';mesh.userData.buildings=accepted;
+      mesh.visible=false;scene.add(mesh);return mesh;
+    }
+    function update(base,x,y,z,yaw){
+      const bx=-route.east[base],bz=route.north[base],radius=low?375:510;
+      const nearest=(tx,tz)=>Math.hypot(Math.max(tx*tileSize-bx,0,bx-(tx+1)*tileSize),
+        Math.max(tz*tileSize-bz,0,bz-(tz+1)*tileSize));
+      // One tile band of preparation/retention prevents repeated allocations.
+      // Distance is genuine world-space, so a nearby return-leg never blends
+      // into a distant station or stretches a building along the route.
+      for(const tile of tiles){
+        const [tx,tz,rows]=tile,key=tx+':'+tz,d=nearest(tx,tz);
+        if(d<radius+48&&!active.has(key))active.set(key,{tile,mesh:create(tx,tz,rows)});
+      }
+      for(const [key,entry] of active){
+        const [tx,tz]=entry.tile, d=nearest(tx,tz), mesh=entry.mesh;
+        if(d>radius+130){if(mesh){scene.remove(mesh);mesh.geometry.dispose();}active.delete(key);continue;}
+        if(!mesh)continue;
+        mesh.visible=d<radius;mesh.rotation.y=yaw;mesh.position.set(x,y,z);
+      }
+    }
+    function dispose(){
+      for(const {mesh} of active.values())if(mesh){scene.remove(mesh);mesh.geometry.dispose();}
+      active.clear();tex.dispose();mat.dispose();
+    }
+    return {update,dispose,low};
+  }
+
   function build(scene,track,T,surface,low) {
     const route=track.route, id=track.stage.id, chunks=new Map();
     const mat=facade(T,id);
@@ -565,7 +688,8 @@
     const pilot=id==='islamabad' && route.layout==='authentic' && rc?.N===route.N &&
       rc.start===route.start && Math.abs(rc.origin[0]-route.originE)<.01 &&
       Math.abs(rc.origin[1]-route.originN)<.01 &&
-      (root.location && new URLSearchParams(root.location.search).has('rc1-pilot'));
+      (root.location && /(?:^|[?&])rc[12]-pilot(?:[=&]|$)/.test(root.location.search));
+    const rc2=pilot && /(?:^|[?&])rc2-pilot(?:[=&]|$)/.test(root.location?.search||'');
     const rows=pilot?originalRows.concat(rc.buildings):originalRows;
     const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
       : {woods:new Map(),bases:new Map()};
@@ -703,13 +827,14 @@
         meshes.push({n:chunk*40+20,mesh:tiles,roofCount:roofP.length/3});
       }
     }
-    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface,artVersion,rc1Added:pilot?rc.buildings.length:0};
+    return {route,mat,roofMat,leaves,extra,byChunk,chunks,materialize,surface,artVersion,rc1Added:pilot?rc.buildings.length:0,far:rc2?farCity(T,scene,route,surface,low,rows.slice(originalRows.length+rc.buildings.length),woods):null};
   }
   function update(scene,track,path,base,behind,low) {
     const surface=root.GTTerrain?.surface?.(scene);
     let pool=pools.get(scene);
     if(pool && (pool.route!==track.route || pool.surface!==surface || pool.extra!==root.GTInfill?.[track.stage.id]||pool.artVersion!==(root.GTBenchmark?.version?.(track.stage.id)||0))) {
       for (const group of pool.chunks.values()) for (const {mesh} of group) {scene.remove(mesh); mesh.geometry.dispose();}
+      pool.far?.dispose();
       pool.leaves?.map.dispose();pool.leaves?.dispose();
       pool.mat.map.dispose(); pool.mat.emissiveMap.dispose(); pool.mat.roughnessMap.dispose();
       pool.mat.dispose();pool.roofMat.map?.dispose();pool.roofMat.dispose();pools.delete(scene);pool=null;
@@ -722,6 +847,7 @@
     const c=Math.cos(yaw), s=Math.sin(yaw);
     const x=path.xs[behind]+c*route.east[base]-s*route.north[base];
     const z=path.zs[behind]-s*route.east[base]-c*route.north[base];
+    pool.far?.update(base,x,path.ys[behind]-route.elevation[base],z,yaw);
     // Prefetch a chunk beyond both ends, including the last partial chunk.
     const ahead=low?86:160;
     for (const chunk of pool.byChunk.keys()) {
