@@ -108,8 +108,8 @@ const document = {
   exitFullscreen: noop
 };
 
-module.exports = function startHarness({mapped=false}={}) {
-const local = new Map();
+module.exports = function startHarness({mapped=false,initialSave=null}={}) {
+const local = new Map(initialSave?[['nfs2pk_save_v1',JSON.stringify(initialSave)]]:[]);
 const raf = [];
 let webglFrames = 0;
 const car = {

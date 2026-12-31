@@ -1,14 +1,9 @@
 Grand Trunk ’97 · GT Pakistan — 3D Car Models (`assets/models/*.glb`)
 
-All 32 roster cars use GLBs normalized by vendor/car-models.js.
+All 24 roster cars use GLBs normalized by vendor/car-models.js.
 
-Original replacements (v86.5, 2026-12-31)
-- e30-original.glb: Original period compact sport saloon from the repository’s procedural Blender E30 builder, with no badges.
-- city03-original.glb: Independently designed tall compact hatchback, generated from hand-authored dimensions and loft stations, with no badges.
-Rebuild with Blender 4.5 LTS in background mode: `blender --background --python tools/blender/build_e30.py` and `blender --background --python tools/blender/build_city03.py`.
-- lancer-original.glb, accord-original.glb, potohar-original.glb: Original compact sport sedan, period saloon, and off-road SUV from the local procedural builders.
-- lancer03-original.glb, e46-original.glb, w210-original.glb: Three independent period sedans from distinct local station recipes in `tools/blender/build_original_sedans.py`. Build with `blender --background --python tools/blender/build_lancer.py`, `build_accord.py`, `build_potohar.py` and `build_original_sedans.py` in the same folder.
-All eight use our local `nfs_style_lib.py`; no imported third-party mesh or textures. The game preserves the roster/handling identifiers and supplies the animated driver steering and single live rearview mirror. The earlier imported assets for these eight slots were withdrawn because their claimed permissions did not establish reliable authorization for underlying commercial-game-derived or otherwise insufficiently authorized geometry. The former source files and prior attribution are preserved only in the repository’s existing history, not shipped in the current release.
+Retired roster (v86.7, 2026-12-31)
+Eight vehicle slots and their independently generated interim replacements were retired from the current playable game. Their files and build recipes are preserved in the local project archive and previous Git revisions; only the remaining 24 vehicles are deployed. The earlier source-license uncertainty is documented in previous history; no history was rewritten.
 
 Original 1990 Suzukis (v75)
 Run npm ci and node tools/build-suzukis.mjs from the project root.

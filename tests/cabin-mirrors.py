@@ -1,4 +1,4 @@
-"""Actual source/race car mirror regression. Every 32 model inspected in
+"""Actual source/race car mirror regression. Every 24 model inspected in
 real game driver seat; only surveyed central mirror geometry is removed.
 Exterior side mirrors and vehicle bounds are preserved; live mirror state
 and HUD fallback verified from real camera projection."""
@@ -21,4 +21,4 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    for k in ['noMirror','liveMirror']:(root/'scratch'/f'after-{id}-{k}.jpg').write_bytes(base64.b64decode(out.pop(k).split(',')[1]))
    results.append(out);print(id,json.dumps(out),flush=True)
    if (id in expected)!=(out['race']>0) or out['race']!=out['showroom'] or not out['state']['liveTexture'] or out['state']['physical']!=out['state']['shown'] or out['state']['hud']!=('hidden' if out['state']['physical'] else '') or not out['restored']:bad.append(out)
-  (root/'scratch'/'mirror-regression.json').write_text(json.dumps(results,indent=2));b.close();assert not errors,errors;assert not bad,bad;print('All 32 variants: documented source-mirror removal consistent in race/showroom, one shared live mirror or HUD fallback, and camera cleanup passed.',flush=True)
+  (root/'scratch'/'mirror-regression.json').write_text(json.dumps(results,indent=2));b.close();assert not errors,errors;assert not bad,bad;print('All 24 variants: documented source-mirror removal consistent in race/showroom, one shared live mirror or HUD fallback, and camera cleanup passed.',flush=True)

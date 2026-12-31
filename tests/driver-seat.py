@@ -24,5 +24,5 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    if not(out['center']<=62 and out['clear']>=5 and out['restored'] and out['eye'][1]<out['roof'] and all((not g['visible'] and not g['ok']) or (g['visible'] and g['ok'] and g['contactOK'] and max(g['contact'].values())<=out['gripThreshold']) for g in out['grips'])):bad.append(out)
   assert not bad,bad
   assert not errors,errors
-  print('All 32 direct driver-seat central road views, visible grip or camera-only invisible-avatar fallback, preserved model scale and temporary state restoration passed.',flush=True)
+  print('All 24 direct driver-seat central road views, visible grip or camera-only invisible-avatar fallback, preserved model scale and temporary state restoration passed.',flush=True)
   b.close()

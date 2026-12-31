@@ -21,11 +21,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    a.click()
   credit=info.value;credit.wait_for_load_state('domcontentloaded')
   assert credit.locator('h1').inner_text()=='Asset credits & licensing'
-  assert credit.locator('tr[data-file^="assets/models/"]:not([data-file*="/people/"]):not([data-file*="/env/"])').count()==32
+  assert credit.locator('tr[data-file^="assets/models/"]:not([data-file*="/people/"]):not([data-file*="/env/"])').count()==24
   assert credit.locator('tr[data-file="assets/models/sunny.glb"] a[href="https://creativecommons.org/licenses/by-nc-sa/4.0/"]').count()==1
   assert credit.locator('tr[data-file="assets/models/corolla02.glb"] a[href="https://creativecommons.org/licenses/by-nc-sa/4.0/"]').count()==1
   assert credit.locator('tr[data-file="assets/models/cuore2000.glb"] a[href="https://creativecommons.org/licenses/by-nc/4.0/"]').count()==1
-  assert credit.locator('tr[data-file]').count()>=140
+  assert credit.locator('tr[data-file]').count()>=132
   for width,height in [(1280,800),(390,844),(360,640)]:
    credit.set_viewport_size({'width':width,'height':height});credit.wait_for_timeout(100)
    assert credit.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
@@ -35,7 +35,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
   ctx.set_offline(True)
   offline=ctx.new_page();offline.goto(url+'credits.html',wait_until='domcontentloaded')
   assert offline.locator('h1').inner_text()=='Asset credits & licensing'
-  assert offline.locator('tr[data-file]').count()>=140
+  assert offline.locator('tr[data-file]').count()>=132
   assert not errors,errors
-  print('Actual menu link, desktop/mobile accessibility, 32 vehicle credit records, CC NC/SA exact links and offline HTML passed.',flush=True)
+  print('Actual menu link, desktop/mobile accessibility, 24 vehicle credit records, CC NC/SA exact links and offline HTML passed.',flush=True)
   b.close()

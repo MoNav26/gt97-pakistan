@@ -70,7 +70,7 @@ function setActive(carRoot,active,p){
   state.id=p.car.id;
   // Taller source dashboard/hood in these exports needs a few centimeters
   // more eye clearance and a flatter gaze; their road stays centered.
-  const tall=['e46','accord03','sunny','merc70'].includes(state.id),f=state.fit;
+  const tall=['accord03','sunny','merc70'].includes(state.id),f=state.fit;
   state.eye.y=Math.min(f.roof-.115,f.wheelY+(tall?.345:.338)*(f.scale||1));
   state.gaze=tall?.052:.098;
  }
@@ -157,8 +157,8 @@ function cameraEye(carRoot){
 // Only augment missing visible details: the actual car and actual RHD wheel
 // are always rendered. Specific poor/baked/incomplete cabins get a modest
 // instrument binnacle and, for those with exposed engine/body mesh, fascia.
-const needPod=new Set(['merc70','w123','mehran','swift','margalla','starlet','potohar','alto2000','bolan','pajero','civic95','civic96','accord','accord03','cultus2000','baleno99','e30','e46','w210','city03','corolla02','lancer03','civic01']);
-const needFascia=new Set(['starlet','accord','cultus2000','civic95']);
+const needPod=new Set(['merc70','w123','mehran','swift','margalla','starlet','alto2000','bolan','pajero','civic95','civic96','accord03','cultus2000','baleno99','corolla02','civic01']);
+const needFascia=new Set(['starlet','cultus2000','civic95']);
 function fillInterior(carRoot,state,car){
  if(!needPod.has(car.id)&&!needFascia.has(car.id))return null;
  const T=root.THREE,f=state.fit,s=f.scale||1,d=carRoot.userData,g=new T.Group();
@@ -219,7 +219,7 @@ function createWipers(carRoot,q){
   const x=side*half*.48,y=Math.max(f.wheelY+.12*s,q.eye.y-.24*s);
   const hit=glassIntersection(carRoot,q,x,y),above=glassIntersection(carRoot,q,x,y+.13*s);
   const z=hit?hit.z-.018:Math.min((d.len||4.1)*.43,f.wheelZ+.45*s);
-  const slope=hit&&above?clamp((above.z-hit.z)/(.13*s),-.80,.05):['bolan','potohar'].includes(q.id)?-.13:-.50;
+  const slope=hit&&above?clamp((above.z-hit.z)/(.13*s),-.80,.05):['bolan'].includes(q.id)?-.13:-.50;
   const mount=new T.Group(),pivot=new T.Group();
   mount.position.set(x,y+.006,z);mount.rotation.x=Math.atan(slope);g.add(mount);mount.add(pivot);
   const len=clamp(f.roof-y-.085,.25,.49),arm=len*.62,blade=len*.56;

@@ -42,4 +42,4 @@ for(let n=0;n<=7;n++){
   assert.equal(game.race.player.nitroMax,Math.round(100+UPGRADE_GAIN[n]*25));
   assert.ok(game.race.rivals.every(v=>Object.values(v.upgrades).every(lv=>lv>=0&&lv<=n)),n);
 }
-console.log('Seven-tier progression, legacy migration, costs and race tuning passed for all 32 cars.');
+console.log('Seven-tier progression, legacy migration, costs and race tuning passed for all 24 cars.');

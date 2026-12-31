@@ -53,7 +53,7 @@ function verifyWheels(id, model, wheels, scene, removedFactoryMirror=0) {
     if (id==='khyber' && !/tyre|tire|wheel/i.test(o.material.name)) return;
     assert.ok(new THREE.Box3().setFromObject(o,true).min.y>.05,id+' static tread on '+o.name);
   });
-  if (['fx','mehran','swift','civic95','accord','lancer03'].includes(id)) {
+  if (['fx','mehran','swift','civic95'].includes(id)) {
     assert.equal(triangleCount(model),triangleCount(scene)-removedFactoryMirror,id+' lost or duplicated non-mirror triangles');
   }
 }
@@ -61,7 +61,7 @@ async function run() {
   const html=fs.readFileSync('index.html','utf8');
   const roster=require('node:vm').runInNewContext(html.match(/window\.NFS_CARS\s*=\s*(\[[\s\S]*?\n\]);/)[1]);
   for (const spec of roster) {
-    const id=spec.id, f=id+(['e30','city03','lancer','lancer03','e46','w210','accord','potohar'].includes(id)?'-original':'')+'.glb';
+    const id=spec.id, f=id+'.glb';
     const data=fs.readFileSync('assets/models/'+f);
     const {scene}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
     NFSCarModels.registerExternalModel(id,scene);
@@ -76,7 +76,7 @@ async function run() {
     assert.ok(appearance.userData.cabinGlow.intensity>baseIntensity,id+' pulse did not react');
     NFSCarModels.updateAppearance(appearance,0,1,true);
     assert.ok(Math.abs(appearance.userData.cabinGlow.intensity-.36)<1e-4,id+' reduced motion not steady');
-    const isolated=['accord','cultus2000','pajero','w123','sunny','corolla','e30','city03','lancer','lancer03','e46','w210','potohar'].includes(id);
+    const isolated=['cultus2000','pajero','w123','sunny','corolla'].includes(id);
     const livery=isolated?{rimColor:'#ffaa00',rimFinish:'polished',bodyFinish:'matte'}:undefined;
     const grid=NFSCarModels.buildCar(spec,'#e46622',{detail:'race',livery});
     if(isolated){
@@ -107,8 +107,6 @@ async function run() {
       for(const m of [part.material].flat())
         assert.ok(!m.transmission,id+' race lens scheduled a second scene render');
     });
-    if(id==='lancer03' || id==='e30')
-      assert.ok(batches<100,id+' lost rigid material batching');
     if(id==='civic96'){
       const lamps=grid.userData.brakeMats;
       assert.ok(lamps.length && lamps.every(m=>m.emissiveMap),'Civic diffuser');
@@ -260,7 +258,7 @@ async function run() {
   }
   people.dispose();
   assert.equal(street.children.length,0);
-  assert.ok(roster.length>=32,'missing roster models');
+  assert.ok(roster.length===24,'24-car roster expected');
   console.log(roster.length+' models verified, '+roster.length+' animated wheel sets');
 }
 run().catch(e=>{ console.error(e);process.exitCode=1; });

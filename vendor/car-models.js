@@ -277,17 +277,13 @@
     merc70:[[34,55,13,0,2238],[66,55,13,0,-2264]],
     w123:[[56,53,13,0,2366],[71,53,13,0,-2334]],
     fx:[[42,53,13,0,1651],[42,53,13,0,-1562]],
-    potohar:[[44,44,13,0,1700],[44,44,13,0,-1580]],
     khyber:[[31,39,13,0,1838]],
     starlet:[[34,40,13,0,1840],[60,40,13,0,-1756]],
     sunny:[[48,55,13,0,2199],[72,47,13,0,-2062]],
-    e30:[[37,41,13,0,2162],[61,35,16,0,-2065]],
     hilux:[[59,47,13,0,2385],[61,46,13,0,-2193]],
-    accord:[[33,40,19,0,2151],[72,42,17,0,-2014]],
     audi100:[[49,50,13,0,2401],[79,53,13,0,-2301]],
     pajero:[[68,46,13,0,1981],[92,33,16,44,-1625]],
     mehran:[[49,39,13,0,1654],[47,43,13,0,-1656]],
-    lancer:[[45,42,13,0,2140],[74,47,13,0,-2071]],
     bolan:[[46,44,13,0,1531],[46,44,13,0,-1601]],
     corolla:[[45,45,13,0,2184],[51,44,13,0,-2190]],
     civic95:[[49,42,13,0,2201],[55,42,13,0,-2206]],
@@ -297,12 +293,8 @@
     santro2000:[[49,40,13,0,1782],[49,40,13,0,-1776]],
     cultus2000:[[38,45,13,0,1830],[67,55,16,0,-1768]],
     civic01:[[40,54,13,0,2228],[79,40,13,0,-2128]],
-    e46:[[46,45,13,0,2241],[79,36,16,0,-2159]],
-    w210:[[41,45,13,0,2408],[71,45,13,0,-2357]],
-    city03:[[46,44,13,0,1935],[76,42,13,0,-1878]],
     accord03:[[47,54,13,0,2336],[86,55,13,0,-2259]],
     corolla02:[[42,38,17,0,2265],[82,42,13,0,-2187]],
-    lancer03:[[30,46,13,0,2156],[45,36,16,0,-2212]],
   };
   function fitPlates(root,id){
     if(!mounts[id] || typeof document==='undefined')return;
@@ -586,10 +578,10 @@
   // Model-specific visual & silhouette recipes for all 21 Pakistani classics
   // Global chassis equivalents:
   //   fx: Alto SS80 | mehran: Alto CA71/SB308 | khyber: Cultus SA310 | swift: Swift EA/SF413
-  //   starlet: EP80 | city95: City SX8 | bolan: Carry ST90 | potohar: Jimny SJ410
+  //   starlet: EP80 | city95: City SX8 | bolan: Carry ST90
   //   hilux: N80 | margalla: Swift Sedan SF413 | civic95: EG8 | civic96: EK
-  //   corolla: AE101 | sunny: Sentra B13 | lancer: CB/CD | pajero: L040/V20
-  //   merc70: W114 | accord: CB7 | e30: E30 | w123: W123 | audi100: C3
+  //   corolla: AE101 | sunny: Sentra B13 | pajero: L040/V20
+  //   merc70: W114 | w123: W123 | audi100: C3
   const MODEL_PROFILES = {
     fx:       { nose: 'fx',      tail: 'hatch',   belt: 0.54,  noseY: 0.455,tailY: 0.55, cabW: 0.85, rF: 0.07, rR: -0.38, bF: 0.24, bR: -0.46, bumpers: 'black',   trim: 'black',  wheels: 'steel',  rearWiper: false },
     mehran:   { nose: 'mehran',  tail: 'hatch',   belt: 0.56,  noseY: 0.495,tailY: 0.565,cabW: 0.86, rF: 0.10, rR: -0.36, bF: 0.26, bR: -0.45, bumpers: 'black',   trim: 'black',  wheels: 'steel',  rearWiper: true  },
@@ -598,18 +590,14 @@
     starlet:  { nose: 'starlet', tail: 'hatch',   belt: 0.54,  noseY: 0.455,tailY: 0.555,cabW: 0.85, rF: 0.10, rR: -0.36, bF: 0.27, bR: -0.45, bumpers: 'body',    trim: 'black',  wheels: 'alloy',  spoiler: 'hatchLip', rearWiper: true },
     city95:   { nose: 'city95',  tail: 'sedan',   belt: 0.535, noseY: 0.445,tailY: 0.545,cabW: 0.85, rF: 0.13, rR: -0.20, bF: 0.30, bR: -0.35, bumpers: 'body',    trim: 'black',  wheels: 'alloy' },
     bolan:    { nose: 'bolan',   tail: 'tall',    belt: 0.52,  noseY: 0.48, tailY: 0.54, cabW: 0.96, rF: 0.41, rR: -0.45, bF: 0.48, bR: -0.48, bumpers: 'black',   trim: 'black',  wheels: 'steel',  roofRack: 'basket', slidingTrack: true },
-    potohar:  { nose: 'potohar', tail: 'tall',    belt: 0.57,  noseY: 0.56, tailY: 0.57, cabW: 0.88, rF: 0.14, rR: -0.44, bF: 0.21, bR: -0.47, bumpers: 'black',   trim: 'black',  wheels: 'steel',  roofRack: 'bars', spareTire: true, flares: true, mudflaps: true },
     hilux:    { nose: 'hilux',   tail: 'tall',    belt: 0.56,  noseY: 0.52, tailY: 0.55, cabW: 0.86, rF: 0.14, rR: -0.06, bF: 0.27, bR: -0.09, bumpers: 'chrome',  trim: 'chrome', wheels: 'steel',  rollBar: true, flares: true, mudflaps: true },
     margalla: { nose: 'margalla',tail: 'sedan',   belt: 0.545, noseY: 0.465,tailY: 0.54, cabW: 0.84, rF: 0.13, rR: -0.21, bF: 0.28, bR: -0.34, bumpers: 'body',    trim: 'black',  wheels: 'alloy' },
     civic95:  { nose: 'civic95', tail: 'civic95', belt: 0.505, noseY: 0.415,tailY: 0.53, cabW: 0.83, rF: 0.10, rR: -0.22, bF: 0.31, bR: -0.36, bumpers: 'body',    trim: 'black',  wheels: 'alloy',  dualExhaust: true, fogLamps: true },
     civic96:  { nose: 'civic96', tail: 'civic96', belt: 0.525, noseY: 0.44, tailY: 0.54, cabW: 0.84, rF: 0.12, rR: -0.21, bF: 0.29, bR: -0.35, bumpers: 'body',    trim: 'black',  wheels: 'alloy',  spoiler: 'lip', dualExhaust: true, fogLamps: true },
     corolla:  { nose: 'corolla', tail: 'corolla', belt: 0.545, noseY: 0.46, tailY: 0.54, cabW: 0.84, rF: 0.14, rR: -0.21, bF: 0.29, bR: -0.35, bumpers: 'body',    trim: 'chrome', wheels: 'alloy' },
     sunny:    { nose: 'sunny',   tail: 'sedan',   belt: 0.545, noseY: 0.465,tailY: 0.54, cabW: 0.84, rF: 0.14, rR: -0.20, bF: 0.28, bR: -0.34, bumpers: 'body',    trim: 'chrome', wheels: 'alloy' },
-    lancer:   { nose: 'lancer',  tail: 'sedan',   belt: 0.525, noseY: 0.435,tailY: 0.54, cabW: 0.83, rF: 0.12, rR: -0.21, bF: 0.29, bR: -0.35, bumpers: 'body',    trim: 'black',  wheels: 'rally',  spoiler: 'wing', dualExhaust: true, fogLamps: true },
     pajero:   { nose: 'pajero',  tail: 'tall',    belt: 0.55,  noseY: 0.53, tailY: 0.56, cabW: 0.90, rF: 0.13, rR: -0.44, bF: 0.25, bR: -0.47, bumpers: 'chrome',  trim: 'chrome', wheels: 'alloy',  roofRack: 'rails', bullBar: true, spareTire: true, flares: true, runningBoards: true, mudflaps: true, rearWiper: true },
     merc70:   { nose: 'merc70',  tail: 'merc',    belt: 0.55,  noseY: 0.54, tailY: 0.535,cabW: 0.81, rF: 0.11, rR: -0.20, bF: 0.25, bR: -0.32, bumpers: 'chrome',  trim: 'chrome', wheels: 'chrome' },
-    accord:   { nose: 'accord',  tail: 'corolla', belt: 0.51,  noseY: 0.42, tailY: 0.53, cabW: 0.84, rF: 0.12, rR: -0.22, bF: 0.30, bR: -0.35, bumpers: 'body',    trim: 'chrome', wheels: 'alloy',  dualExhaust: true, fogLamps: true },
-    e30:      { nose: 'e30',     tail: 'e30',     belt: 0.53,  noseY: 0.47, tailY: 0.535,cabW: 0.81, rF: 0.09, rR: -0.22, bF: 0.24, bR: -0.32, bumpers: 'chrome',  trim: 'chrome', wheels: 'mesh',   spoiler: 'lip', sharkNose: true, dualExhaust: true, fogLamps: true },
     w123:     { nose: 'w123',    tail: 'merc',    belt: 0.55,  noseY: 0.52, tailY: 0.54, cabW: 0.84, rF: 0.13, rR: -0.20, bF: 0.27, bR: -0.33, bumpers: 'chrome',  trim: 'chrome', wheels: 'chrome' },
     audi100:  { nose: 'audi100', tail: 'audi100', belt: 0.525, noseY: 0.435,tailY: 0.545,cabW: 0.85, rF: 0.13, rR: -0.24, bF: 0.32, bR: -0.39, bumpers: 'body',    trim: 'chrome', wheels: 'aero',   dualExhaust: true }
   };
@@ -1049,18 +1037,15 @@
   // Exact inspected wheel material identities; processed only inside the
   // independently extracted wheel pivots. Preserve rubber, brakes and badges.
   const RIM_MATS={
-    accord:['Rim_Metal'],
     w123:['material'],sunny:['material'],corolla:['GLASS'],pajero:['Material.011','Material.002'],
-    merc70:['material'],fx:['material_19'],potohar:['Rim_Metal'],
+    merc70:['material'],fx:['material_19'],
     khyber:['t5rrims1','t5rspoke1'],swift:['WheelFinish'],starlet:['Material.006'],
-    margalla:['WheelFinish'],e30:['Rim_Metal'],
-    audi100:['rim.062'],mehran:['Color_M02_1'],lancer:['Rim_Metal'],
+    margalla:['WheelFinish'],
+    audi100:['rim.062'],mehran:['Color_M02_1'],
     bolan:['Rims','Rims_Gray'],civic95:['Metal'],civic96:['Silver_MAT'],
     baleno99:['disc'],alto2000:['Silver'],cuore2000:['material','rim_second'],
-    santro2000:['material'],civic01:['material'],e46:['Rim_Metal'],
-    w210:['Rim_Metal'],city03:['Rim_Metal'],
-    accord03:['material'],corolla02:['chrome_2','rims2'],lancer03:['Rim_Metal']
-  };
+    santro2000:['material'],civic01:['material'],
+    accord03:['material'],corolla02:['chrome_2','rims2']};
   const REPAIRED_RIMS=new Set(['mehran','santro2000','hilux','audi100','bolan']);
   // These scans have no separate hubcap material. Sample the unmodified
   // atlas in linear space, restricting the finish to light, outward-facing
@@ -1079,27 +1064,13 @@
       maskFinish(m,o.material,local,wheel.position.x>0?1:-1);
       o.material=m;
     });
-    if(id!=='accord' || !paintHex)return;
-    inner.traverse(o=>{
-      if(!o.isMesh || wheelParts.has(o) || !bodyPanel(id,o,o.material) || !o.material.map)return;
-      const m=new THREE.MeshPhysicalMaterial({clearcoat:.8,clearcoatRoughness:.15});
-      THREE.MeshStandardMaterial.prototype.copy.call(m,o.material);
-      m.defines={STANDARD:'',PHYSICAL:''};
-      m.color.set(paintHex);
-      if(+THREE.REVISION<152 && THREE.ColorManagement?.legacyMode)m.color.convertSRGBToLinear();
-      m.metalness=.32;m.roughness=.24;
-      applyBodyFinish(m,livery?.bodyFinish);
-      // Keep the scanned shading detail on glass and trim. Reduce only
-      // the high-frequency normal relief under the paint mask.
-      maskFinish(m,o.material,o.matrixWorld.clone(),0);
-      o.material=m;
-    });
+
   }
 
   // Install after rigid batching so the transform matches the final vertices.
   // Keep factory normal and metal/roughness maps outside the painted region.
   function maskFinish(m,source,space,side){
-    m.customProgramCacheKey=()=>side?'atlas-wheel':'atlas-accord';
+    m.customProgramCacheKey=()=>side?'atlas-wheel':'atlas-body';
     m.onBeforeCompile=shader=>{
       shader.uniforms.finishSpace={value:space};
       shader.uniforms.finishSide={value:side};
@@ -1189,7 +1160,7 @@
     const isVan = bodyType === 'van';
     const isPickup = bodyType === 'pickup';
     const isHatch = bodyType === 'hatch';
-    const isSport = !!(prof.dualExhaust || id === 'civic95' || id === 'civic96' || id === 'e30' || id === 'audi100' || id === 'accord' || id === 'lancer');
+    const isSport = !!(prof.dualExhaust || id === 'civic95' || id === 'civic96' || id === 'audi100');
     const isMerc = id === 'merc70' || id === 'w123';
 
     const paintHex = colorHex || (car.colors && car.colors[0]) || '#d8d4c8';
@@ -1209,7 +1180,7 @@
       : new THREE.MeshStandardMaterial({ color: paintCol, metalness: 0.48, roughness: 0.25 });
 
     applyBodyFinish(paintMat,opts.livery?.bodyFinish);
-    const wStyle = prof.wheels || cfg.wheels || (isMerc ? 'chrome' : (id === 'fx' || id === 'mehran' || id === 'bolan' || id === 'potohar') ? 'steel' : 'alloy');
+    const wStyle = prof.wheels || cfg.wheels || (isMerc ? 'chrome' : (id === 'fx' || id === 'mehran' || id === 'bolan') ? 'steel' : 'alloy');
 
     const mats = {
       body: paintMat,
@@ -1234,9 +1205,9 @@
       well: shMats.well
     };
 
-    const bumpKind = prof.bumpers || cfg.bumpers || (isMerc || id === 'e30' ? 'chrome' : (isHatch && id !== 'swift' && id !== 'starlet') || isVan ? 'black' : 'body');
+    const bumpKind = prof.bumpers || cfg.bumpers || (isMerc ? 'chrome' : (isHatch && id !== 'swift' && id !== 'starlet') || isVan ? 'black' : 'body');
     const bumperMat = bumpKind === 'chrome' ? mats.chrome : bumpKind === 'black' ? mats.trim : mats.bodyDark;
-    const accentTrimMat = (prof.trim === 'chrome' || isMerc || id === 'e30') ? mats.chrome : mats.trim;
+    const accentTrimMat = (prof.trim === 'chrome' || isMerc) ? mats.chrome : mats.trim;
 
     const g = new THREE.Group();
     const wr = Math.min(isBig ? 0.39 : 0.33, Math.max(0.24, H * (cfg.wr || 0.20)));
@@ -1425,7 +1396,7 @@
 
     // Spoilers
     if (prof.spoiler === 'lip') {
-      addBox(g, W * 0.88, 0.05, 0.14, 0, tailY + 0.048, -L / 2 + 0.14, id === 'e30' ? mats.trim : mats.body, high);
+      addBox(g, W * 0.88, 0.05, 0.14, 0, tailY + 0.048, -L / 2 + 0.14, mats.body, high);
     } else if (prof.spoiler === 'wing') {
       addBox(g, W * 0.90, 0.045, 0.16, 0, tailY + 0.12, -L / 2 + 0.14, mats.body, high);
       for (const sx of [-1, 1]) addBox(g, 0.05, 0.11, 0.12, sx * W * 0.34, tailY + 0.06, -L / 2 + 0.14, mats.body, high);
@@ -1480,21 +1451,7 @@
     const hy = clearance + (noseY - clearance) * 0.64;
     const nose = prof.nose || id;
 
-    if (nose === 'e30') {
-      // BMW E30: quad round headlamps + twin chrome kidney grille
-      addBox(g, W * 0.90, 0.145, 0.026, 0, hy, fz - 0.004, mats.trim);
-      for (const sx of [-1, 1]) {
-        for (const ox of [0.22, 0.34]) {
-          const bezel = new THREE.Mesh(getCylGeo(0.072, 0.072, 0.032, high ? 18 : 12), mats.trimGloss);
-          bezel.rotation.x = Math.PI / 2; bezel.position.set(sx * W * ox, hy, fz); g.add(bezel);
-          const lens = new THREE.Mesh(getCylGeo(0.058, 0.058, 0.038, high ? 18 : 12), mats.lamp);
-          lens.rotation.x = Math.PI / 2; lens.position.set(sx * W * ox, hy, fz + 0.008); g.add(lens);
-        }
-        addBox(g, W * 0.085, 0.08, 0.026, sx * W * 0.44, hy - 0.01, fz + 0.004, mats.amber);
-        addBox(g, W * 0.068, 0.175, 0.03, sx * W * 0.052, hy + 0.01, fz + 0.006, mats.chrome);
-        addBox(g, W * 0.048, 0.145, 0.034, sx * W * 0.052, hy + 0.01, fz + 0.009, mats.trim);
-      }
-    } else if (nose === 'merc70' || nose === 'w123') {
+    if (nose === 'merc70' || nose === 'w123') {
       // Mercedes W114 (vertical stacked headlamps!) vs W123 (wide horizontal housings)
       const grW = nose === 'merc70' ? W * 0.26 : W * 0.32;
       const grH = nose === 'merc70' ? 0.30 : 0.26;
@@ -1537,18 +1494,18 @@
         addBox(g, W * 0.21, 0.11, 0.034, sx * W * 0.33, hy, fz + 0.008, mats.lamp);
         addBox(g, W * 0.065, 0.105, 0.034, sx * W * 0.455, hy, fz + 0.008, mats.amber);
       }
-    } else if (nose === 'potohar' || nose === 'bolan') {
+    } else if (nose === 'bolan') {
       // Iconic round headlamps in wide black bezel grille (Potohar jeep & Bolan microvan)
       addBox(g, W * 0.88, 0.18, 0.03, 0, hy, fz + 0.004, mats.trim);
       for (let s = -2; s <= 2; s++) {
-        addBox(g, nose === 'potohar' ? 0.024 : W * 0.34, nose === 'potohar' ? 0.14 : 0.016, 0.036, nose === 'potohar' ? s * W * 0.065 : 0, nose === 'potohar' ? hy : hy + s * 0.028, fz + 0.008, mats.trimGloss);
+        addBox(g, W * 0.34, 0.016, 0.036, 0, hy + s * 0.028, fz + 0.008, mats.trimGloss);
       }
       for (const sx of [-1, 1]) {
         const hl = new THREE.Mesh(getCylGeo(0.072, 0.072, 0.038, high ? 16 : 10), mats.lamp);
         hl.rotation.x = Math.PI / 2; hl.position.set(sx * W * 0.33, hy, fz + 0.010); g.add(hl);
         addBox(g, W * 0.065, 0.055, 0.034, sx * W * 0.43, hy - 0.05, fz + 0.008, mats.amber);
       }
-    } else if (nose === 'civic95' || nose === 'civic96' || nose === 'accord') {
+    } else if (nose === 'civic95' || nose === 'civic96') {
       // Sleek Honda face: minimal slot (EG/Accord) or trapezoidal honeycomb grille (EK) + wide crystal lamps
       const grW = nose === 'civic96' ? W * 0.30 : W * 0.34;
       const grH = nose === 'civic96' ? 0.11 : 0.075;
@@ -1566,8 +1523,8 @@
       // Corolla, Sunny, Lancer, City, Hilux, Pajero, Suzuki hatches/Margalla
       addBox(g, W * 0.40, 0.13, 0.03, 0, hy - 0.008, fz + 0.005, mats.trim);
       addBox(g, W * 0.38, 0.024, 0.036, 0, hy + 0.006, fz + 0.008, accentTrimMat);
-      if (nose === 'lancer'&&!ORIGINAL_CAR_ASSETS[id]) addBox(g, 0.068, 0.058, 0.04, 0, hy, fz + 0.011, mats.badgeRed);
-      else if (nose === 'corolla' || nose === 'hilux') addBox(g, 0.09, 0.045, 0.04, 0, hy, fz + 0.011, mats.chrome);
+
+      if (nose === 'corolla' || nose === 'hilux') addBox(g, 0.09, 0.045, 0.04, 0, hy, fz + 0.011, mats.chrome);
       for (const sx of [-1, 1]) {
         addBox(g, W * 0.23, 0.125, 0.03, sx * W * 0.32, hy, fz + 0.004, mats.trim);
         addBox(g, W * 0.195, 0.096, 0.036, sx * W * 0.32, hy, fz + 0.009, mats.lamp);
@@ -1602,17 +1559,7 @@
         addBox(g, W * 0.13, 0.044, 0.036, sx * W * 0.27, ry - 0.035, rz - 0.006, mats.reverse);
         addBox(g, W * 0.11, 0.044, 0.036, sx * W * 0.40, ry - 0.035, rz - 0.006, mats.amber);
       }
-    } else if (tail === 'e30') {
-      // E30: the unmistakable upright red/amber/clear rectangular clusters
-      // with a dark number-plate recess between them.
-      addBox(g, W * 0.38, 0.15, 0.032, 0, ry, rz, mats.trim);
-      for (const sx of [-1, 1]) {
-        addBox(g, W * 0.27, 0.16, 0.032, sx * W * 0.34, ry, rz, mats.trimGloss);
-        addBox(g, W * 0.11, 0.11, 0.040, sx * W * 0.40, ry + 0.010, rz - 0.008, mats.brake);
-        addBox(g, W * 0.082, 0.11, 0.040, sx * W * 0.30, ry + 0.010, rz - 0.008, mats.amber);
-        addBox(g, W * 0.054, 0.11, 0.040, sx * W * 0.21, ry + 0.010, rz - 0.008, mats.reverse);
-      }
-    } else if (tail === 'merc') {
+    }  else if (tail === 'merc') {
       // W114/W123 long, horizontal ribbed lenses and a broad chrome trunk bar.
       addBox(g, W * 0.88, 0.032, 0.040, 0, ry + 0.09, rz - 0.008, mats.chrome);
       for (const sx of [-1, 1]) {
@@ -1753,16 +1700,14 @@
   }
 
   // Optional external .glb sculpted car model registry (assets/models/<carId>.glb)
-  const GLB_MANIFEST = new Set([
-    'e30', 'civic95', 'civic96', 'corolla', 'hilux',
-    'sunny', 'lancer', 'pajero', 'swift', 'w123', 'merc70', 'audi100',
-    'fx', 'mehran', 'khyber', 'starlet', 'margalla', 'accord', 'bolan', 'potohar',
+  const GLB_MANIFEST = new Set([ 'civic95', 'civic96', 'corolla', 'hilux',
+    'sunny', 'pajero', 'swift', 'w123', 'merc70', 'audi100',
+    'fx', 'mehran', 'khyber', 'starlet', 'margalla', 'bolan',
     'alto2000', 'cultus2000', 'cuore2000', 'santro2000',
-    'civic01', 'corolla02', 'city03', 'lancer03', 'baleno99',
-    'accord03', 'e46', 'w210'
-  ]);
+    'civic01', 'corolla02', 'baleno99',
+    'accord03']);
   // Independently generated first-party replacements. Distinct names deliberately never hit the old cached asset URLs.
-  const ORIGINAL_CAR_ASSETS={e30:"e30-original",city03:"city03-original",lancer:"lancer-original",lancer03:"lancer03-original",e46:"e46-original",w210:"w210-original",accord:"accord-original",potohar:"potohar-original"};
+  const ORIGINAL_CAR_ASSETS={};
   const GLB_YAW_FIX = {};
   const EXTERNAL_MODELS = new Map();
   const MODEL_VERSIONS = new Map();
@@ -1819,7 +1764,6 @@
     }
   }
   const CAR_BODY_MATS = {
-    accord:     ['Body_Paint'],
     pajero:     ['Material'],
     bolan:      ['S_Boya'],
     alto2000:   ['Alto_Paint'],
@@ -1831,13 +1775,10 @@
     baleno99:   ['paint_low'],
     civic95:    ['MI_CarPaint_LightBlue_CC_FinalCar_Combined_v4'],
     civic96:    ['Body_MAT'],
-    e30:        ['Body_Paint'],
     fx:         ['carpaint'],
     hilux:      ['material_2_16'],
     khyber:     ['Body_Rusty'],
-    lancer:     ['Body_Paint'],
     merc70:     ['carpaint'],
-    potohar:    ['Body_Paint'],
     sunny:      ['carpaint'],
     w123:       ['carpaint'],
     corolla:    ['RED_STOP_LIGHT'],
@@ -1847,12 +1788,7 @@
     santro2000: ['Carpaint'],
     civic01:    ['carpaint'],
     corolla02:  ['Super_White_II_040', 'Paint1', '0131_Silver2'],
-    city03:     ['Body_Paint'],
-    lancer03:   ['Body_Paint'],
-    accord03:   ['carpaint'],
-    e46:        ['Body_Paint'],
-    w210:       ['Body_Paint']
-  };
+    accord03:   ['carpaint']};
 
   // Some exporters reused a trim or lens material on separate painted parts.
   // Identify these by *both* object and material before cloning a paint finish.
@@ -2013,6 +1949,7 @@
   function loadExternalModel(carId, url) {
     if (typeof window === 'undefined' || !carId) return Promise.resolve(null);
     const k = String(carId);
+    if (!GLB_MANIFEST.has(k)) return Promise.resolve(null);
     if (EXTERNAL_MODELS.has(k)) return Promise.resolve(EXTERNAL_MODELS.get(k));
     if (PENDING_LOADS.has(k)) return PENDING_LOADS.get(k);
     if (window.location && window.location.protocol === 'file:') return Promise.resolve(null);
@@ -2064,9 +2001,7 @@
   const wheelEnvelopes = {
     fx:      {length:3.30, x:.575, y:.247, front:1.083, rear:-1.058, radius:.255, halfWidth:.110},
     mehran:  {length:3.30, x:.625, y:.262, front:1.136, rear:-1.144, radius:.277, halfWidth:.153, yaw:-.262},
-    civic95: {length:4.40, x:.709, y:.325, front:1.296, rear:-1.471, radius:.342, halfWidth:.125},
-    accord:  {length:4.32, x:.824, y:.280, front:1.290, rear:-1.120, radius:.319, rearRadius:.295, halfWidth:.150}
-  };
+    civic95: {length:4.40, x:.709, y:.325, front:1.296, rear:-1.471, radius:.342, halfWidth:.125}};
 
   // Assign entire connected islands, never cut triangles out of the body.
   // Zero is the body, 1..4 identify the four corners. Work on private arrays
@@ -2238,21 +2173,17 @@
   const EXHAUST_APERTURES={
     fx:[[ -.375,.245,-1.610,.030,1]], mehran:[[-.375,.280,-1.563,.025]],
     khyber:[[.425,.245,-1.810,.030,1]], bolan:[[-.350,.355,-1.600,.030,1]],
-    starlet:[[.460,.200,-1.855,.035]], potohar:[[.450,.325,-1.580,.030,1]],
+    starlet:[[.460,.200,-1.855,.035]],
     hilux:[[-.435,.405,-2.390,.035,1]], margalla:[[.425,.140,-2.045,.030]],
     swift:[[.425,.140,-1.869,.030]], civic95:[[-.415,.335,-2.150,.035,1]],
     civic96:[[-.415,.275,-2.170,.040]], corolla:[[.475,.310,-1.954,.035]],
-    sunny:[[-.420,.335,-2.130,.035,1]], lancer:[[.520,.365,-2.096,.030],[.455,.365,-2.096,.030]],
+    sunny:[[-.420,.335,-2.130,.035,1]],
     pajero:[[.575,.525,-1.754,.038]], merc70:[[.505,.415,-2.292,.025],[.440,.415,-2.292,.025]],
-    accord:[[-.420,.260,-2.124,.040]], e30:[[.350,.254,-2.105,.028],[.426,.254,-2.105,.028]],
     w123:[[.450,.370,-2.300,.030,1]], audi100:[[.495,.365,-2.334,.025],[.425,.365,-2.334,.025]],
     alto2000:[[-.330,.175,-1.742,.025]], cultus2000:[[-.350,.150,-1.780,.025,1]],
     cuore2000:[[-.445,.255,-1.660,.028,1]], santro2000:[[-.350,.300,-1.750,.030,1]],
-    baleno99:[[-.438,.268,-2.029,.037]], city03:[[-.348,.250,-1.899,.025]],
-    corolla02:[[-.537,.276,-2.122,.027]], civic01:[[.305,.260,-2.026,.040]],
-    lancer03:[[-.489,.274,-2.178,.045]], accord03:[[-.482,.304,-2.223,.035]],
-    w210:[[.500,.280,-2.330,.030,1]], e46:[[.335,.305,-2.162,.030],[.255,.305,-2.162,.030],[-.245,.305,-2.162,.030],[-.330,.305,-2.162,.030]]
-  };
+    baleno99:[[-.438,.268,-2.029,.037]],
+    corolla02:[[-.537,.276,-2.122,.027]], civic01:[[.305,.260,-2.026,.040]], accord03:[[-.482,.304,-2.223,.035]]};
   let exhaustTipMaterial;
   function fitExhaustTip(root,outlet) {
     // One small shared lathed mesh, with a recessed mouth and rounded lip.
@@ -2289,25 +2220,17 @@
  fx:[0.001,1.226,0.194,0.179],
  khyber:[0.009,1.157,0.08,0.19],
  sunny:[-0.0,1.179,0.234,0.249],
- e30:[0,1.225,0.40,0.228],
  audi100:[-0.004,1.316,0.274,0.276],
  pajero:[-0.049,1.634,0.385,0.293],
  mehran:[0.002,1.348,0.21,0.24],
- lancer:[0,1.205,0.39,0.234],
  bolan:[0.066,1.58,0.924,0.191],
  corolla:[-0.0,1.254,0.407,0.212],
  civic96:[0.012,1.244,0.192,0.228],
  baleno99:[0,1.238,0.352,0.225],
  cuore2000:[0.003,1.215,0.46,0.223],
  civic01:[0.004,1.257,0.329,0.229],
- e46:[0,1.24,0.43,0.25],
- w210:[0,1.29,0.46,0.23],
- city03:[0,1.375,0.45,0.225],
  accord03:[-0.001,1.285,0.365,0.217],
- corolla02:[-0.003,1.324,0.378,0.266],
- lancer03:[0,1.30,0.42,0.23],
- accord:[0,1.235,0.43,0.23],potohar:[0,1.51,0.47,0.23]
-  };
+ corolla02:[-0.003,1.324,0.378,0.266]};
   const MIRROR_CUT_CACHE=new Map();
   function removeFactoryCabinMirror(root,id){
     const boxes=CABIN_MIRROR_CUTS[id],T=window.THREE;if(!boxes)return 0;
@@ -2426,7 +2349,7 @@
     // Strip stray low-vertex studio floors, cages, or backdrop planes on legacy
     // third-party GLBs so bounding-box normalization fits the actual vehicle.
     // The Lancer has low-poly bumper, glass and spoiler panels, no studio props.
-    if (!isBespokeGLB && carIdStr !== 'lancer03') {
+    if (!isBespokeGLB) {
       inner.updateMatrixWorld(true);
       const meshStats = [];
       const tmpSize = new THREE.Vector3();
@@ -2455,7 +2378,7 @@
       }
     }
 
-    // Measure & orient so longest horizontal axis runs along +Z (precise=true avoids inflated rotated wheel AABBs lifting potohar/corolla02!)
+    // Measure & orient so longest horizontal axis runs along +Z (precise=true avoids inflated rotated wheel AABBs lifting corolla02!)
     let box = new THREE.Box3().setFromObject(inner, true);
     let size = new THREE.Vector3();
     let center = new THREE.Vector3();
@@ -2481,22 +2404,7 @@
 
     // This export has two complete brake calipers at the origin, below the
     // tyres. Seat them inside the rims, fixed to the chassis, then re-ground.
-    if(carIdStr==='lancer03'&&!originalReplacement){
-      const k=targetL/4.48;
-      inner.traverse(o=>{
-        if(!o.isMesh || !/Calliper/.test(o.name)) return;
-        const c=new THREE.Box3().setFromObject(o,true).getCenter(new THREE.Vector3());
-        if(Math.abs(c.x)>.15*k || Math.abs(c.z)>.3*k) return;
-        const offset=new THREE.Matrix4().makeTranslation(.728*k,.309*k,(c.z>0?1.309:-1.26)*k);
-        o.matrixAutoUpdate=false;
-        o.matrix.copy(o.parent.matrixWorld).invert().multiply(offset).multiply(o.matrixWorld);
-      });
-      inner.updateMatrixWorld(true);
-      box.setFromObject(inner,true);
-      inner.position.y-=box.min.y;
-      box.getSize(size);
-      inner.updateMatrixWorld(true);
-    }
+
 
     // Only the right-hand side panes were exported on the Khyber. Reflect
     // their full transforms across the centred car, sharing the glass geometry.
@@ -2567,10 +2475,9 @@
       // Shared lens atlases include the brake/indicator colours. Replacing
       // them with the window tint turns complete lamp assemblies black.
       if (matLbl==='GlassLights' || matLbl==='Light_glass' ||
-          (carIdStr==='baleno99' && /light/i.test(o.name)) ||
-          (carIdStr==='w210' && /Kit/i.test(o.name) && /Glass/i.test(matLbl))) return;
+          (carIdStr==='baleno99' && /light/i.test(o.name))) return;
       const isNamedGlass = isCivic01Win ||
-        ((opts.driver||opts.livery?.tintStrength>0||opts.livery?.cabinMode&&opts.livery.cabinMode!=='off') && ((carIdStr==='bolan'&&matLbl==='Material_326')||(carIdStr==='potohar'&&matLbl==='Mat.4'))) ||
+        ((opts.driver||opts.livery?.tintStrength>0||opts.livery?.cabinMode&&opts.livery.cabinMode!=='off') && ((carIdStr==='bolan'&&matLbl==='Material_326'))) ||
         (carIdStr==='starlet' && matLbl==='Material.002') ||
         (carIdStr==='hilux' && matLbl==='material_6_16') || (glassIncludeRE.test(matLbl) && !glassExcludeRE.test(matLbl));
       const isExistingTrans = mats.some(m => m && m.transparent && m.opacity < 0.92) && !glassExcludeRE.test(matLbl);
@@ -2612,7 +2519,7 @@
         o.material = Array.isArray(o.material) ? rub : rub[0];
         return;
       }
-      // Normalize rough black plastic trim (fixes glossy lancer03 trim)
+      // Normalize rough black plastic trim
       if (/plasticroughblack|rough.*plastic|matte.*black/i.test(matLbl)) {
         const pl = mats.map((m) => {
           if (!m || !m.clone) return m;
@@ -2631,7 +2538,7 @@
     // transforms, anonymous meshes, or dozens of parts for a single alloy wheel.
     // Some exports pack several disconnected wheels into a single mesh.
     // Separate only parts that never cross the centre planes of the car.
-    const splitIds = ['w123','sunny','audi100','pajero','potohar','starlet','w210','corolla','civic01','e46'];
+    const splitIds = ['w123','sunny','audi100','pajero','starlet','corolla','civic01'];
     const profile=originalReplacement?null:wheelEnvelopes[carIdStr];
     const packed=new Map();
     if (!originalReplacement && (profile || splitIds.includes(carIdStr))) {
@@ -2704,9 +2611,8 @@
       const bounds = new THREE.Box3().setFromObject(o, true);
       const c = bounds.getCenter(new THREE.Vector3());
       const d = bounds.getSize(new THREE.Vector3());
-      if(profile || carIdStr==='lancer03'&&!originalReplacement){
-        const key=profile ? packed.get(o) :
-          (/^mWheel|_Wheel1A_/.test(o.name) ? 1+(c.x>0?1:0)+(c.z>0?2:0) : 0);
+      if(profile){
+        const key=packed.get(o);
         if(!key) return;
         if(!assembled.has(key)) assembled.set(key,new THREE.Box3());
         assembled.get(key).union(bounds);
@@ -2838,7 +2744,7 @@
                  (carIdStr==='hilux' && mats[0]?.name==='material_7_16') ||
                  (carIdStr==='bolan' && mats[0]?.name==='Stop') ||
                  (carIdStr==='starlet' && mats[0]?.name==='Material.017') ||
-                 (carIdStr==='e30' && /BMWM_LightGlass_Red/.test(lbl)) ||
+
                  /^BrakeLights|redglass/i.test(lbl) || mats.some(m => m && /redglass|brakelights|taillight/i.test(m.name || ''))) {
         const cloned = mats.map(m => (m && m.clone) ? m.clone() : m);
         cloned.forEach(m => { if (m && m.emissive && !nativeBrakeMats.includes(m)) { m.emissive.setHex(0xff1e18); m.emissiveIntensity = 0.25; nativeBrakeMats.push(m); } });
@@ -2874,13 +2780,11 @@
     // Real artist/Sketchfab GLBs already have sculpted lamps, bumpers, and plates —
     // Reserve generic overlays for unknown, bare shells.
     const bakedDetailIDs = new Set([
-      'mehran', 'fx', 'khyber', 'starlet', 'margalla', 'accord', 'bolan', 'potohar',
-      'merc70', 'w123', 'e30', 'civic95', 'civic96', 'corolla', 'pajero', 'hilux',
-      'lancer', 'swift', 'audi100', 'sunny',
+      'mehran', 'fx', 'khyber', 'starlet', 'margalla', 'bolan',
+      'merc70', 'w123', 'civic95', 'civic96', 'corolla', 'pajero', 'hilux', 'swift', 'audi100', 'sunny',
       'alto2000', 'cultus2000', 'cuore2000', 'santro2000',
-      'civic01', 'corolla02', 'city03', 'lancer03', 'baleno99',
-      'accord03', 'e46', 'w210'
-    ]);
+      'civic01', 'corolla02', 'baleno99',
+      'accord03']);
     const skipFakeOverlays = isBespokeGLB || (car && bakedDetailIDs.has(car.id));
     const hasDoc = typeof document !== 'undefined';
     const shMats = hasDoc ? getSharedMats() : null;
@@ -2920,7 +2824,7 @@
       addBox(root, plateW, 0.11, 0.016, 0, plateY, targetL / 2 + 0.014, plateMat);
       addBox(root, plateW, 0.11, 0.016, 0, plateY, -targetL / 2 - 0.014, plateMat);
       // Chrome exhaust tip(s) (dual on sport/GT models)
-      const glbSport = /^(civic95|civic96|lancer|e30|audi100)$/.test(String(car && car.id || ''));
+      const glbSport = /^(civic95|civic96|audi100)$/.test(String(car && car.id || ''));
       const exhCount = glbSport ? 2 : 1;
       for (let e = 0; e < exhCount; e++) {
         const x=targetW * .30+e*.09,y=.30,z=-targetL/2-.15;
@@ -3014,7 +2918,7 @@
   // Restrict tint to the upper cabin and, on the Accord, the non-paint
   // dark-blue window pixels. The head/tail lenses and painted shells stay intact.
   function atlasTint(root,car,livery,opts){
-    if(!['civic95','accord'].includes(car.id))return false;
+    if(car.id!=='civic95')return false;
     const T=window.THREE, d=root.userData, dims=car.dims||[4.1,1.7,1.4];
     root.updateMatrixWorld(true);
     const size=new T.Vector3(d.width||dims[1],d.hgt||dims[2],d.len||dims[0]);
@@ -3025,9 +2929,9 @@
     const coord=new T.Matrix4().makeScale(1/size.x,1/size.y,1/size.z).multiply(new T.Matrix4().makeTranslation(-box.min.x,-box.min.y,-box.min.z));
     root.traverse(o=>{
       if(!o.isMesh||Array.isArray(o.material)||!o.material)return;
-      const original=o.material, accord=car.id==='accord';
+      const original=o.material;
       const oldKey=original.customProgramCacheKey?.();
-      if(accord?oldKey!=='atlas-accord':original.name!=='GlassLights')return;
+      if(original.name!=='GlassLights')return;
       const space=coord.clone().multiply(o.matrixWorld),m=original.clone();delete m.userData._nfsShared;
       const compile=original.onBeforeCompile;m.customProgramCacheKey=()=>String(oldKey)+'-cabin-tint-'+car.id;
       m.onBeforeCompile=shader=>{
@@ -3036,7 +2940,7 @@
         shader.fragmentShader='varying vec3 gtTintPos; uniform vec3 gtTintColor; uniform float gtTintStrength;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
           float y=gtTintPos.y,z=gtTintPos.z;
           float windowMask=smoothstep(.54,.62,y)*(1.-smoothstep(.93,.99,y))*smoothstep(.015,.065,z)*(1.-smoothstep(.91,.985,z));
-          ${accord?'windowMask*= (1.-coverage)*(1.-smoothstep(.18,.55,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*smoothstep(-.025,.035,diffuseColor.b-diffuseColor.r);':''}
+
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.54+gtTintColor*.10,windowMask*gtTintStrength*.85);`);
       };
       o.material=m;count++;

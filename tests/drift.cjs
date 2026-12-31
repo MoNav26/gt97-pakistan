@@ -24,8 +24,8 @@ function measure(id,counter,hand=true,wet=0){
   assert.ok(Math.abs(p.x)<1.02,id+' stays on asphalt');
   return {onset,recovered};
 }
-const ordinary=measure('e30',false,false);
-const rearNeutral=measure('e30',false),rearCounter=measure('e30',true);
+const ordinary=measure('merc70',false,false);
+const rearNeutral=measure('merc70',false),rearCounter=measure('merc70',true);
 const front=measure('civic96',false),four=measure('pajero',false);
 assert.equal(ordinary.onset.drift,0);
 assert.ok(rearNeutral.onset.drift>front.onset.drift&&front.onset.drift>four.onset.drift);
@@ -34,9 +34,9 @@ assert.ok(rearNeutral.recovered.drift>.5,'Momentum must remain after steering/ha
 assert.ok(rearCounter.recovered.drift<rearNeutral.recovered.drift*.6,'Countersteer catches rather than instantly flips slide');
 assert.ok(rearCounter.recovered.drift>0,'Momentum still exists during catch');
 assert.ok(rearNeutral.onset.speed<ordinary.onset.speed,'Sliding costs speed');
-const wet=measure('e30',true,true,.7);
+const wet=measure('merc70',true,true,.7);
 assert.ok(wet.onset.drift>=rearCounter.onset.drift-.03,'Reduced wet grip does not make drifting harder');
-const p=launch('e30');p.x=-.8;
+const p=launch('merc70');p.x=-.8;
 Object.assign(g.keys,{up:true,right:true,handbrake:true});ticks(10);
 g.keys.right=false;ticks(12);
 const charged=p.driftCharge;

@@ -39,5 +39,5 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
   lod=page.evaluate("""()=>{const a=GTDrivers.addActor({body:'feminine'},{low:true});return {head:!!a.anatomy?.head,hands:!!a.anatomy?.hands,triangles:a.anatomy?.head?.geometry?.index?.count/3};}""")
   assert lod['head'] and not lod['hands'] and lod['triangles']<3500,lod
   assert not errors,errors
-  print('Actual male and feminine portraits, five-finger grip morph, 64 cabin combinations, and low LOD passed.',flush=True)
+  print('Actual male and feminine portraits, five-finger grip morph, 48 cabin combinations, and low LOD passed.',flush=True)
   browser.close()

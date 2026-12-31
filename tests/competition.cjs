@@ -64,7 +64,7 @@ function lap(city,carId='civic96',difficulty='racer'){
 let totalContacts=0;
 for(const id of Object.keys(GTRoutesData)) totalContacts+=lap(id).contacts;
 assert.ok(totalContacts<45,'frequent contact in the pack');
-for(const car of ['mehran','e46']){
+for(const car of ['mehran','accord03']){
   const times=['rookie','racer','elite'].map(level=>lap('karachi',car,level).time);
   assert.ok(times[0]>times[1]+4 && times[1]>times[2]+3,'difficulty should matter');
 }

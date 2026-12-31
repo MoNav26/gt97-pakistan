@@ -321,25 +321,23 @@ function solve2(a,b,c,target,pole){
  aim(a,b,elbow);aim(b,c,end);
 }
 // Measured from the roof surface above each real normalized driver seat.
-const roofCaps={"merc70":1.412,"w123":1.483,"fx":1.341,"potohar":1.66,"khyber":1.201,"swift":1.299,"starlet":1.219,"margalla":1.337,"sunny":1.318,"e30":1.346,"hilux":1.618,"accord":1.34,"audi100":1.404,"pajero":1.759,"mehran":1.418,"lancer":1.323,"bolan":1.649,"corolla":1.39,"civic95":1.368,"civic96":1.365,"baleno99":1.394,"alto2000":1.386,"cuore2000":1.361,"santro2000":1.524,"cultus2000":1.344,"civic01":1.375,"e46":1.39,"w210":1.423,"city03":1.505,"accord03":1.397,"corolla02":1.476,"lancer03":1.43};
+const roofCaps={"merc70":1.412,"w123":1.483,"fx":1.341,"khyber":1.201,"swift":1.299,"starlet":1.219,"margalla":1.337,"sunny":1.318,"hilux":1.618,"audi100":1.404,"pajero":1.759,"mehran":1.418,"bolan":1.649,"corolla":1.39,"civic95":1.368,"civic96":1.365,"baleno99":1.394,"alto2000":1.386,"cuore2000":1.361,"santro2000":1.524,"cultus2000":1.344,"civic01":1.375,"accord03":1.397,"corolla02":1.476};
 // Pelvis anchors at driver-side seat cushions (metres, normalized car space).
 // Calibrated against the actual source interior surfaces. Cars with baked or
 // absent interior detail use a conservative seat location rather than the roof.
 // Format: seat hip height, longitudinal hip anchor, base seatback rake (radians).
 const seatAnchors={
- merc70:[.55,-.035,.28],w123:[.59,.045,.30],fx:[.50,-.075,.34],potohar:[.64,-.06,.24],
+ merc70:[.55,-.035,.28],w123:[.59,.045,.30],fx:[.50,-.075,.34],
  khyber:[.37,-.105,.32],swift:[.41,-.30,.28],starlet:[.37,-.10,.32],margalla:[.41,.015,.26],
- sunny:[.45,.055,.35],e30:[.44,-.13,.30],hilux:[.59,-.19,.25],accord:[.45,-.12,.30],
- audi100:[.54,-.038,.35],pajero:[.73,-.045,.18],mehran:[.53,-.055,.27],lancer:[.43,-.12,.29],
+ sunny:[.45,.055,.35],hilux:[.59,-.19,.25],
+ audi100:[.54,-.038,.35],pajero:[.73,-.045,.18],mehran:[.53,-.055,.27],
  bolan:[.79,.69,.25],corolla:[.46,-.018,.33],civic95:[.43,-.14,.32],civic96:[.44,-.29,.39],
  baleno99:[.52,-.022,.37],alto2000:[.49,-.075,.22],cuore2000:[.43,-.09,.34],santro2000:[.55,-.12,.24],
- cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],e46:[.45,-.16,.34],w210:[.49,-.13,.27],
- city03:[.56,-.09,.25],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35],lancer03:[.47,-.12,.28]
-};
+ cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35]};
 function cabinFit(car,d,actor){
  const h=d.hgt||car.dims?.[2]||1.4,w=d.width||car.dims?.[1]||1.65,l=d.len||car.dims?.[0]||4.1;
- const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux','potohar'].includes(car.id),x=-clamp(w*.20,.29,.37);
- const legacyZ=l*(car.id==='bolan'?.245:car.id==='hilux'?.035:car.id==='potohar'?.025:car.id==='pajero'?.018:-.012),sitHeight=actor.headTop-actor.hip.y;
+ const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux'].includes(car.id),x=-clamp(w*.20,.29,.37);
+ const legacyZ=l*(car.id==='bolan'?.245:car.id==='hilux'?.035:car.id==='pajero'?.018:-.012),sitHeight=actor.headTop-actor.hip.y;
  // Keep wheel/dashboard and direct camera calibration independent of avatar height;
  // the creator's real adult stature is already normalized by addActor().
  const legacyScale=clamp((roof-(high?.065:.055)-Math.max(.28,roof*(high?.42:.30)))/Math.max(.65,sitHeight),.72,.98),legacyHip=roof-.063-sitHeight*legacyScale;
@@ -380,14 +378,14 @@ function hideOldWheel(carRoot){
 // same cabin/window region used by the existing tint shaders; the solid pass
 // still writes depth, and the transparent glass pass cannot draw body pixels.
 function splitAtlasWindows(carRoot,car,livery){
- if(!['accord','civic95','cultus2000'].includes(car.id))return;
+ if(!['civic95','cultus2000'].includes(car.id))return;
  const T=root.THREE,d=carRoot.userData;
  carRoot.updateMatrixWorld(true);
  const rootInverse=carRoot.matrixWorld.clone().invert(),candidates=[];
  const len=d.len,hgt=d.hgt;
  carRoot.traverse(o=>{
   const m=o.material,key=m?.customProgramCacheKey?.()||'';
-  if(o.isMesh&&!Array.isArray(m)&&(car.id==='accord'&&key.includes('atlas-accord')||car.id==='cultus2000'&&key==='cultus-cabin'||car.id==='civic95'&&m?.name==='GlassLights'))candidates.push(o);
+  if(o.isMesh&&!Array.isArray(m)&&(car.id==='cultus2000'&&key==='cultus-cabin'||car.id==='civic95'&&m?.name==='GlassLights'))candidates.push(o);
  });
  for(const o of candidates){
   const original=o.material,compile=original.onBeforeCompile,key=original.customProgramCacheKey?.()||'atlas',space=rootInverse.clone().multiply(o.matrixWorld);

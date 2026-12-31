@@ -1,6 +1,6 @@
 # Grand Trunk ’97 · GT Pakistan
 
-A browser-based street racer with six Pakistani routes and 32 cars. The local 3D models are shared between the garage and race. No build step is required.
+A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
 ## Play
 
@@ -17,7 +17,7 @@ Swipe sideways to rotate the car and vertically to scroll the garage. With a mou
 ## Race
 
 - **Six stages** span Karachi’s waterfront, Lahore’s old city, Islamabad’s avenues, Peshawar’s bazaars, Quetta’s hills and Murree’s rain.
-- **Vehicle motion** includes body roll, suspension movement and four animated wheel pivots on all 32 local car models.
+- **Vehicle motion** includes body roll, suspension movement and four animated wheel pivots on all 24 local car models.
 - **Roadside detail** includes district architecture, pedestrians, traffic, local landmarks, and light reflections that respond to weather and time of day.
 - **Three cameras** include chase, close chase and cockpit. Use `C` or **CAM** to cycle views.
 - **Rear-view mirror** follows the mapped road behind you and shows live vehicle positions. It uses cached vehicle sprites and simplified scenery, refreshed at up to 24 Hz or 12 Hz on low quality.
@@ -90,7 +90,7 @@ To rebuild the checked-in engine use Node 22, `npm ci` and `npm run build`. The 
 
 ## Reference photography
 
-The showroom renders all 32 cars in live 3D. Former PakWheels reference photographs are no longer embedded or shown in the active game; listing pages were consulted for dimensions and shapes. This is not permission to redistribute photographs.
+The showroom renders all 24 cars in live 3D. Former PakWheels reference photographs are no longer embedded or shown in the active game; listing pages were consulted for dimensions and shapes. This is not permission to redistribute photographs.
 
 ## Street data
 

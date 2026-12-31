@@ -497,20 +497,7 @@
     // Front face identity (symmetric left + right!)
     const fz = L / 2 + 0.008;
     const hy = clearance + bodyH * 0.62;
-    if (car.id === 'e30') {
-      // Iconic BMW E30 quad round lamps + twin kidney grille
-      for (const sx of [-1, 1]) {
-        for (const ox of [0.22, 0.32]) {
-          const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.03, 18), trimMat);
-          bezel.rotation.x = Math.PI / 2; bezel.position.set(sx * W * ox, hy, fz); g.add(bezel);
-          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.036, 18), lampMat);
-          lens.rotation.x = Math.PI / 2; lens.position.set(sx * W * ox, hy, fz + 0.006); g.add(lens);
-        }
-        addBox(g, W * 0.08, 0.075, 0.025, sx * W * 0.42, hy - 0.01, fz + 0.004, amberMat, false);
-        addBox(g, W * 0.065, 0.16, 0.028, sx * W * 0.05, hy + 0.01, fz + 0.004, chromeMat, false);
-        addBox(g, W * 0.048, 0.135, 0.032, sx * W * 0.05, hy + 0.01, fz + 0.006, trimMat, false);
-      }
-    } else if (car.id === 'merc70' || car.id === 'w123') {
+    if (car.id === 'merc70' || car.id === 'w123') {
       // Tall chrome Mercedes radiator grille + standing emblem + round/rect lamps
       addBox(g, W * 0.30, 0.24, 0.03, 0, hy + 0.03, fz + 0.005, chromeMat, false);
       addBox(g, W * 0.26, 0.20, 0.034, 0, hy + 0.03, fz + 0.008, trimMat, false);
@@ -526,9 +513,7 @@
       // Modern rectangular headlamps + grille + amber corners
       addBox(g, W * 0.36, 0.12, 0.026, 0, hy - 0.01, fz + 0.002, trimMat, false);
       addBox(g, W * 0.34, 0.022, 0.032, 0, hy, fz + 0.006, chromeMat, false);
-      if (car.id === 'lancer') {
-        addBox(g, 0.065, 0.055, 0.036, 0, hy, fz + 0.008, brakeMat, false);
-      }
+
       for (const sx of [-1, 1]) {
         addBox(g, W * 0.22, 0.115, 0.026, sx * W * 0.32, hy, fz, trimMat, false);
         addBox(g, W * 0.19, 0.088, 0.032, sx * W * 0.32, hy, fz + 0.005, lampMat, false);
@@ -555,7 +540,7 @@
       }
     }
     // Rear plate & exhaust
-    if (car.id === 'pajero' || car.id === 'potohar') {
+    if (car.id === 'pajero') {
       // Spare tire mounted on tailgate
       const spTire = new THREE.Mesh(new THREE.CylinderGeometry(wr * 0.92, wr * 0.92, 0.22, 24), rubberMat);
       spTire.rotation.x = Math.PI / 2; spTire.position.set(0, ry + 0.04, rz - 0.11); spTire.castShadow = true; g.add(spTire);
@@ -595,8 +580,8 @@
     }
 
     // Subtle sport lip spoiler on Lancer / Civic 96 / E30
-    if (car.id === 'lancer' || car.id === 'civic96' || car.id === 'e30') {
-      addBox(g, W * 0.88, 0.045, 0.12, 0, beltY + 0.055, -L / 2 + 0.12, car.id === 'e30' ? trimMat : paintMat);
+    if (car.id === 'civic96') {
+      addBox(g, W * 0.88, 0.045, 0.12, 0, beltY + 0.055, -L / 2 + 0.12, paintMat);
     }
 
     return g;

@@ -1,5 +1,5 @@
 """Adult cabin geometry regression using real game models and actual render.
-Player male/female at minimum/maximum creator heights, all 32 cars; before/after
+Player male/female at minimum/maximum creator heights, all 24 cars; before/after
 matched views can be saved in scratch. Driver avatar never globally shrunk."""
 import functools,http.server,threading,json,base64
 from pathlib import Path
@@ -22,4 +22,4 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
      if k in a:(root/'scratch'/f'after-{name}-{k}.jpg').write_bytes(base64.b64decode(a.pop(k).split(',')[1]))
     if a['maxY']>=a['fit']['roof'] or a['minX']<=-a['fit']['w']/2 or a['maxX']>=a['fit']['w']/2 or a['scale']!=[1,1,1] or not a['restored']:bad.append(a)
    results.extend(out);print(id,[(x['profile'], round(x['maxY']-x['fit']['roof'],3),round(x['hip'][1],3),round(x['hip'][2],3),round(x['minX'],3)) for x in out],flush=True)
-  (root/'scratch'/'adult-seats.json').write_text(json.dumps(results,indent=2));b.close();assert not errors,errors;assert not bad,[(a['id'],a['profile'],a['fit'],a['maxY']) for a in bad];print('All 32 adult driver cabins at both height limits, animation roof/side clearance and scale/restoration passed.',flush=True)
+  (root/'scratch'/'adult-seats.json').write_text(json.dumps(results,indent=2));b.close();assert not errors,errors;assert not bad,[(a['id'],a['profile'],a['fit'],a['maxY']) for a in bad];print('All 24 adult driver cabins at both height limits, animation roof/side clearance and scale/restoration passed.',flush=True)
