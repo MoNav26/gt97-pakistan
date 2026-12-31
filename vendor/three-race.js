@@ -2833,46 +2833,40 @@
       vg.addColorStop(1, `rgba(255,30,45,${pulse.toFixed(3)})`);
       ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     }
-    // Floating rival position + name pips ahead on the road (anti-overlap vertical nudge)
+    // Small, unboxed text above nearby cars. Never shift tags up across
+    // scenery or stack them in the driver's sightline; simply skip overlaps.
     if (hasPips) {
       ctx.save();
-      ctx.font = '800 10px "Segoe UI",system-ui,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const placed = [];
+      ctx.lineJoin = 'round'; ctx.lineWidth = 2.4;
+      const placed = [], seat = camMode === 'hood', compact = W < 700;
+      const nameFont = '600 ' + (seat || compact ? 10 : 11) + 'px "Segoe UI",system-ui,sans-serif';
+      const modelFont = '600 9px "Segoe UI",system-ui,sans-serif';
+      const limit = seat || compact ? 1 : 2;
       for (const pip of S.rivalPips) {
-        const txt = pip.ghost ? 'GHOST' : `#${pip.pos} ${pip.name}`;
-        const model = pip.model || '';
-        const nameFont = '800 10px "Segoe UI",system-ui,sans-serif';
-        const modelFont = '700 9px "Segoe UI",system-ui,sans-serif';
+        if (placed.length >= limit) break;
+        const first = (pip.name || '').trim().split(/\s+/)[0].slice(0,14);
+        const txt = pip.ghost ? 'GHOST' : `#${pip.pos} ${first}`;
+        const model = pip.ghost ? '' : pip.model;
         ctx.font = nameFont;
         const nw = ctx.measureText(txt).width;
         ctx.font = modelFont;
         const mw = ctx.measureText(model).width;
-        const tw = Math.min(W - 12, Math.max(36, nw + 14, mw + 14));
-        const th = model ? 28 : 18;
-        const px = Math.max(tw/2+5, Math.min(W-tw/2-5, pip.x));
-        let py = Math.max(58 + th/2, pip.y);
-        for (let tries = 0; tries < 4; tries++) {
-          const hit = placed.some(q => Math.abs(q.x - px) < (q.w + tw) * 0.52 && Math.abs(q.y - py) < (q.h + th)/2+3);
-          if (!hit) break;
-          py = Math.max(58 + th/2, py - th - 4);
-        }
-        if (placed.some(q => Math.abs(q.x-px) < (q.w+tw)*.52 && Math.abs(q.y-py)<(q.h+th)/2+3)) continue;
-        placed.push({ x: px, y: py, w: tw, h:th });
+        const tw = Math.max(nw, mw) + 5;
+        const th = model ? 22 : 12;
+        const px = pip.x, py = pip.y - th / 2 - 3;
+        if (px - tw/2 < 8 || px + tw/2 > W - 8 || py - th/2 < 56 || py + th/2 > H - 40) continue;
+        if (placed.some(q => Math.abs(q.x-px) < (q.w+tw)/2+6 && Math.abs(q.y-py)<(q.h+th)/2+5)) continue;
+        placed.push({x:px,y:py,w:tw,h:th});
         ctx.globalAlpha = pip.alpha;
-        ctx.fillStyle = pip.ghost ? 'rgba(20,60,82,0.84)' : 'rgba(10,14,26,0.86)';
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(px - tw / 2, py - th/2, tw, th, 4); else ctx.rect(px - tw / 2, py - th/2, tw, th);
-        ctx.fill();
-        ctx.strokeStyle = pip.ghost ? 'rgba(94,231,255,0.75)' : 'rgba(255,179,71,0.75)';
-        ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = 'rgba(8,13,20,.9)';
         ctx.font = nameFont;
-        ctx.fillStyle = pip.ghost ? '#9ef0ff' : '#fff6e0';
-        ctx.fillText(txt, px, py - (model ? 6 : 0), tw-10);
+        ctx.fillStyle = pip.ghost ? '#a9edf4' : '#f5eee0';
+        const ny = py - (model ? 5 : 0);
+        ctx.strokeText(txt,px,ny); ctx.fillText(txt,px,ny);
         if (model) {
-          ctx.font = modelFont;
-          ctx.fillStyle = pip.ghost ? '#9ef0ff' : '#ffd394';
-          ctx.fillText(model, px, py + 6, tw-10);
+          ctx.font = modelFont; ctx.fillStyle = '#e8c68e';
+          ctx.strokeText(model,px,py+6); ctx.fillText(model,px,py+6);
         }
       }
       ctx.restore();
@@ -4206,15 +4200,24 @@
           if (wg.userData.front) wg.rotation.y = -(r.bodyYaw || 0) * .5;
         }
       }
-      // Queue floating HUD name pip for rivals 4..26 segments ahead
-      if (race.state === 'racing' && race.time > 1.2 && !r.eliminated && dSeg > 3.5 && dSeg < 26) {
+      // Show tags only at useful following distances. In-seat visibility
+      // takes precedence over distant identities (still on results/standings).
+      const tagDistance = dSeg * ROAD_SEG_LEN;
+      const tagNear = camMode === 'hood' ? 9 : 5;
+      const tagFar = camMode === 'hood' ? 29 : 39;
+      if (!race.cameraShot && race.state === 'racing' && race.time > 1.2 &&
+          entry.mesh.visible && !r.eliminated && tagDistance > tagNear && tagDistance < tagFar) {
+        const edgeFade = Math.min(1, (tagDistance-tagNear)/3, (tagFar-tagDistance)/10);
         S.rivalPips.push({
-          worldX: entry.mesh.position.x, worldY: entry.mesh.position.y + 2.05, worldZ: entry.mesh.position.z,
-          name: (r.name || '').slice(0,20).toUpperCase(),
+          worldX: entry.mesh.position.x,
+          worldY: entry.mesh.position.y + (r.car.dims?.[2] || 1.45) + .12,
+          worldZ: entry.mesh.position.z,
+          name: (r.name || '').slice(0,20),
           model: window.NFSModelCode?.(r.car) || '',
           pos: aliveList.indexOf(r) + 1,
           ghost: !!r.ghost,
-          alpha: Math.max(0.35, Math.min(0.95, 1 - (dSeg - 3.5) / 26))
+          distance: tagDistance,
+          alpha: edgeFade * (camMode === 'hood' ? .72 : .85)
         });
       }
     }
@@ -4794,12 +4797,12 @@
         S.tmpVec.set(pip.worldX, pip.worldY, pip.worldZ).project(S.camera);
         if (S.tmpVec.z < -1 || S.tmpVec.z > 1) continue;
         const sx2 = (S.tmpVec.x * 0.5 + 0.5) * w, sy2 = (-S.tmpVec.y * 0.5 + 0.5) * h;
-        if (sx2 >= 24 && sx2 <= w - 24 && sy2 >= 52 && sy2 <= h - 40) {
-          projected.push({ x: sx2, y: sy2, name: pip.name, model: pip.model, pos: pip.pos, ghost: pip.ghost, alpha: pip.alpha });
+        if (pip.alpha > .12 && sx2 >= 24 && sx2 <= w - 24 && sy2 >= 52 && sy2 <= h - 40) {
+          projected.push({ x: sx2, y: sy2, name: pip.name, model: pip.model, pos: pip.pos, ghost: pip.ghost, alpha: pip.alpha, distance: pip.distance });
         }
       }
       // Prioritize the nearest competitors instead of stacking names over the next bend.
-      S.rivalPips = projected.sort((a,b)=>b.alpha-a.alpha).slice(0,w < 700 ? 2 : 3);
+      S.rivalPips = projected.sort((a,b)=>a.distance-b.distance);
     }
 
     // Subtle warm additive glow halos around closest visible streetlamps at dusk/night
