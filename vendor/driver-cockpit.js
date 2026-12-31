@@ -59,7 +59,7 @@ function setup(carRoot){
  // Real right-hand seat reference, forward of the head, just above wheel.
  // Leave clearance below roof and between eye and steering rim.
  const eye=new T.Vector3(f.x,Math.min(f.roof-.115,f.wheelY+.338*scale),f.z-.065*scale);
- const state={parent,eye,fit:f,active:false,heads:new Map(),glass:new Map(),panes:new Map(),cuts:[],extra:null};
+ const state={parent,eye,fit:f,mirrorAnchor:d.cabinMirrorAnchor,active:false,heads:new Map(),glass:new Map(),panes:new Map(),cuts:[],extra:null};
  d.driverSeatView=state;return state;
 }
 function setActive(carRoot,active,p){
@@ -249,17 +249,22 @@ function updateWipers(carRoot,race,rain,dt){
 // actual mirror is safely visible; portrait/occluded views use the HUD.
 function createMirror(q,out){
  const T=root.THREE,f=q.fit,s=f.scale||1,group=new T.Group(),frameMat=new T.MeshStandardMaterial({color:0x191d22,roughness:.86});
- const w=.30*s,h=.069*s,frame=new T.Mesh(new T.BoxGeometry(w+.014,h+.013,.018),frameMat);
+ const a=q.mirrorAnchor, w=clamp(a?.[3]||.25,.20,.285)*s,h=.065*s,frame=new T.Mesh(new T.BoxGeometry(w+.014,h+.013,.018),frameMat);
  const texture=new T.CanvasTexture(out);texture.colorSpace=T.SRGBColorSpace;texture._nfsOwned=true;
  const surface=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,side:T.FrontSide,toneMapped:false,fog:false}));surface.position.z=.010;
  group.add(frame,surface);group.name='Live cabin rear-view mirror';
  // Center of actual windshield, mesh-facing the measured eye, with enough
  // setback to sit on the interior side of the roof-mounted glass.
- group.position.set(0,f.roof-.115*s,f.z+.52*s);
+ group.position.set(clamp(a?.[0]||0,-.045,.045),Math.min(f.roof-.105*s,Math.max(f.roof-.155*s,a?.[1]||f.roof-.115*s)),Math.max(f.z+.52*s,a?.[2]||0));
  // The rear-facing normal is nearly opposite +Z; use an explicit cabin-up
  // reference to avoid rolling the rectangular mirror diagonally.
  group.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(q.eye,group.position,new T.Vector3(0,1,0)));
- q.parent.add(group);group.visible=false;return {group,surface,texture};
+ // One slim mount for the replacement housing rather than a floating screen.
+ const localUp=q.eye.clone().set(0,Math.max(.045,f.roof-.020-group.position.y),.035).applyQuaternion(group.quaternion.clone().invert());
+ const mountEnd=new T.Vector3(0,h*.25,-.012),mountTop=localUp,delta=mountTop.clone().sub(mountEnd);
+ const stem=new T.Mesh(new T.CylinderGeometry(.009*s,.012*s,delta.length(),8),frameMat);stem.position.copy(mountEnd).addScaledVector(delta,.5);stem.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());group.add(stem);
+ const mount=new T.Mesh(new T.BoxGeometry(.045*s,.014*s,.035*s),frameMat);mount.position.copy(mountTop);group.add(mount);
+ q.parent.add(group);group.visible=false;return {group,surface,texture,w};
 }
 function updateMirror(carRoot,camera,enabled,out){
  const q=carRoot?.userData?.driverSeatView;
@@ -267,7 +272,7 @@ function updateMirror(carRoot,camera,enabled,out){
  if(!q?.active||!enabled||out.dataset?.fallback==='1'||!camera){if(q?.mirror)q.mirror.group.visible=false;out.style.visibility='';return false;}
  if(!q.mirror)q.mirror=createMirror(q,out);
  const m=q.mirror,T=root.THREE,center=m.group.getWorldPosition(new T.Vector3()).project(camera),
-  a=m.surface.localToWorld(new T.Vector3(-.12,0,0)).project(camera),b=m.surface.localToWorld(new T.Vector3(.12,0,0)).project(camera);
+  a=m.surface.localToWorld(new T.Vector3(-m.w*.5,0,0)).project(camera),b=m.surface.localToWorld(new T.Vector3(m.w*.5,0,0)).project(camera);
  const pretty=Number.isFinite(center.x)&&center.z>-1&&center.z<1&&Math.abs(center.x)<.82&&center.y<.84&&center.y>-.70&&Math.abs(a.x-b.x)>.12&&Math.abs(a.x)<.99&&Math.abs(b.x)<.99;
  m.group.visible=pretty;out.style.visibility=pretty?'hidden':'';return pretty;
 }

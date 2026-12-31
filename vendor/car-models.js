@@ -1691,13 +1691,12 @@
     addBox(g, 0.012, 0.11, 0.14, -(W / 2 + 0.005), beltY - 0.10, -L * 0.32, mats.seam);
     addBox(g, W * 0.22, 0.032, 0.022, 0, Math.min(H - 0.06, beltY + 0.08), bR - 0.036, mats.brake);
 
-    // Showroom interior silhouette: dash cowl + twin front seat headrests + rear-view mirror visible through tinted glass
+    // Showroom interior silhouette: dash cowl and twin front seat headrests; the live cabin mirror is the only center mirror.
     if (high) {
       addBox(g, cabW * 0.78, 0.14, 0.26, 0, beltY + 0.04, bF - 0.18, mats.well);
       for (const sx of [-1, 1]) {
         addBox(g, cabW * 0.18, 0.16, 0.09, sx * cabW * 0.22, beltY + cabH * 0.34, (rF + rR) * 0.5 + 0.05, mats.trim);
       }
-      addBox(g, 0.14, 0.04, 0.03, 0, H - 0.10, rF - 0.04, mats.trim);
     }
 
     // 7. RECESSED WHEEL ARCHES, MUDFLAPS & DETAILED MULTI-SPOKE WHEELS
@@ -2262,6 +2261,88 @@
     tip.name='GT97 tailpipe';tip.position.set(x,y,z);tip.scale.set(r,.16,r);tip.rotation.x=Math.PI/2;
     root.add(tip);
   }
+  // Surveyed disconnected factory interior mirror housing, lens and mounting
+  // components in the normalized source-car frame. Never filter exterior door
+  // mirrors or a whole shared material. Models with no center mirror need no cut.
+  const CABIN_MIRROR_CUTS={
+    merc70:[["Object_27",-0.0201,1.2873,0.4462,-0.0015,1.3031,0.4614],["Object_51",-0.1073,1.267,0.4188,0.0878,1.3181,0.48],["Object_52",-0.105,1.2699,0.4201,0.0868,1.3184,0.4729],["@mirror",-0.1193,1.255,0.4068,0.0998,1.3301,0.492],["@mount",-0.045,1.28,0.38,0.04,1.39,0.52]],
+    fx:[["Object_26",-0.0885,1.2,0.1849,0.0904,1.2511,0.2026],["Object_26",-0.0278,1.2232,0.1992,0.0288,1.3051,0.2446],["@mirror",-0.1005,1.188,0.1729,0.1024,1.2631,0.2146]],
+    khyber:[["Rear_Mirror_Interior1_0",-0.0864,1.1298,0.0402,0.1039,1.1839,0.1205],["Rear_Mirror_Interior1_0",0.0109,1.1735,0.1497,0.0404,1.1928,0.1815],["Rear_Mirror_Interior1_0",0.0084,1.1554,0.0906,0.0325,1.1906,0.1547],["@mirror",-0.0984,1.1178,0.0282,0.1159,1.1959,0.1325]],
+    sunny:[["Object_10",-0.1244,1.1474,0.2197,0.1242,1.2108,0.2482],["Object_10",-0.0114,1.3042,0.1246,0.0133,1.3167,0.1473],["Object_10",-0.1179,1.1479,0.2192,0.1179,1.2104,0.2216],["@mirror",-0.1364,1.1354,0.2077,0.1362,1.2228,0.2602],["Object_10",-0.075,1.145,0.09,0.075,1.327,0.3]],
+    e30:[["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.0298,1.1737,0.3352,0.0272,1.2138,0.3507],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.0161,1.1851,0.3352,0.0036,1.2164,0.3682],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.0161,1.1173,0.3255,0.0103,1.2215,0.3686],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.0163,1.0707,0.346,0.0053,1.0826,0.3671],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.1145,1.0754,0.2875,0.1135,1.1501,0.3973],["BMWInterior1_Mesh_004_M_Interior_Max1_BMWM_GlassOpaque_Mirror",-0.1084,1.0811,0.2908,0.1124,1.1399,0.365],["@mirror",-0.1265,1.0634,0.2755,0.1255,1.1621,0.4093],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",0.0392,1.0736,0.3592,0.0652,1.0892,0.3852],["BMWInterior1_Mesh_004_M_Interior_Max_BMWM_Interior_Max1_0",-0.0765,1.0712,0.3251,-0.0504,1.0868,0.351]],
+    audi100:[["Object_6",-0.1416,1.2727,0.2161,0.1343,1.3587,0.3314],["@mirror",-0.1536,1.2607,0.2041,0.1463,1.3707,0.3434]],
+    pajero:[["Object_8",-0.1949,1.5895,0.3609,0.0978,1.6788,0.409],["@mirror",-0.2069,1.5775,0.3489,0.1098,1.6908,0.421]],
+    mehran:[["Material3004",-0.1182,1.3057,0.1573,0.1222,1.3907,0.2627],["Material3017",-0.1118,1.3101,0.1619,0.1143,1.3632,0.184],["@mirror",-0.1302,1.2937,0.1453,0.1342,1.4027,0.2747]],
+    lancer:[["LancerSM_Body_101_SM_Body_101_MI_Glass_112_LancerMI_Mirror_05",-0.1162,1.191,0.2707,0.0996,1.2483,0.3416],["LancerSM_Body_101_SM_Body_101_MI_Glass_113_LancerMI_Exhaust_2",-0.1161,1.1911,0.2708,0.0995,1.2482,0.3416],["LancerSM_Body_101_SM_Body_101_MI_Glass_114_LancerMI_Cabin_144",-0.1244,1.1849,0.2648,0.1098,1.2564,0.3534],["LancerSM_Body_101_SM_Body_101_MI_Glass_114_LancerMI_Cabin_144",-0.029,1.2898,0.2328,0.029,1.3296,0.2943],["LancerSM_Body_101_SM_Body_101_MI_Glass_114_LancerMI_Cabin_144",-0.0279,1.3135,0.2308,0.0279,1.3322,0.2373],["@mirror",-0.1364,1.1729,0.2528,0.1218,1.2684,0.3654],["@mount",-0.045,1.205,0.135,0.05,1.34,0.37]],
+    bolan:[["Object_21",0.051,1.6218,0.9249,0.0718,1.6783,0.9481],["Object_21",-0.0292,1.5452,0.8562,0.1619,1.6157,0.991],["Object_22",-0.0199,1.5514,0.8618,0.1558,1.61,0.9818],["@mirror",-0.0412,1.5332,0.8442,0.1739,1.6277,1.003]],
+    corolla:[["Object_14",-0.0111,1.251,0.4196,0.0096,1.2776,0.464],["Object_14",-0.1061,1.2267,0.3762,0.1054,1.2807,0.4372],["@mirror",-0.1181,1.2147,0.3642,0.1174,1.2927,0.4492]],
+    civic96:[["Honda_Civic_Body_Black_MAT_0",-0.1026,1.2087,0.1415,0.1258,1.2799,0.2427],["Honda_Civic_Body_Black_MAT_0",-0.0145,1.3032,0.1736,0.0254,1.3424,0.2025],["Honda_Civic_Body_Black_MAT_0",-0.014,1.3238,0.075,0.0294,1.3523,0.1299],["@mirror",-0.1146,1.1967,0.1295,0.1378,1.2919,0.2547]],
+    baleno99:[["int_mirror_l_interior_low_0",-0.0253,1.2568,0.2531,0.0253,1.3523,0.3632],["int_mirror_l_interior_low_0",-0.1126,1.2083,0.3368,0.1126,1.2672,0.3677],["@mirror",-0.1246,1.1963,0.3248,0.1246,1.2792,0.3797]],
+    cuore2000:[["BODY_black_0",-0.1088,1.176,0.4337,0.1145,1.2548,0.4871],["BODY_black_0",-0.0109,1.2207,0.4768,0.0111,1.2554,0.5258],["@mirror",-0.1208,1.164,0.4217,0.1265,1.2668,0.4991]],
+    civic01:[["Object_55",-0.1102,1.2255,0.3092,0.1191,1.2885,0.349],["Object_59",-0.1129,1.23,0.3154,0.1142,1.2798,0.3275],["@mirror",-0.1222,1.2135,0.2972,0.1311,1.3005,0.361],["@mount",-0.055,1.25,0.26,0.06,1.35,0.46]],
+    e46:[["bInterior5_Mesh_006_M_Interior_Max_bM_Interior_Max1_0",-0.1068,1.1701,0.2296,0.1459,1.2518,0.3294],["bInterior5_Mesh_006_M_Interior_Max_bM_Interior_Max1_0",0.0022,1.2047,0.2922,0.0219,1.2222,0.3186],["bInterior5_Mesh_006_M_Interior_Max_bM_Interior_Max1_0",-0.0244,1.203,0.2747,0.0456,1.3015,0.3858],["bInterior5_Mesh_006_M_Interior_Max1_bM_Opaque_ChromeSmooth_Ma",-0.0951,1.1887,0.2296,0.1403,1.2468,0.2943],["@mirror",-0.1188,1.1581,0.2176,0.1579,1.2638,0.3414],["@mount",-0.065,1.16,0.21,0.065,1.305,0.43]],
+    w210:[["mSM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4001",-0.0178,1.2885,0.3969,0.0178,1.3221,0.4358],["mSM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4001",-0.1363,1.2386,0.4116,0.0785,1.2982,0.442],["@mirror",-0.1483,1.2266,0.3996,0.0905,1.3102,0.454]],
+    city03:[["11_0_black_0",-0.0159,1.2961,0.443,0.0159,1.3553,0.5215],["11_0_black_0",-0.1062,1.2725,0.4143,0.1079,1.3302,0.4705],["@mirror",-0.1182,1.2605,0.4023,0.1199,1.3422,0.4825]],
+    accord03:[["Object_47",-0.11,1.2297,0.2936,0.1074,1.3394,0.4374],["@mirror",-0.122,1.2177,0.2816,0.1194,1.3514,0.4494]],
+    corolla02:[["Object_742",-0.1359,1.289,0.3447,0.1302,1.3594,0.4118],["Object_742",-0.022,1.3146,0.388,0.018,1.3583,0.4469],["Object_742",-0.0319,1.3352,0.3604,0.0275,1.4262,0.4605],["Object_745",-0.1308,1.2932,0.3511,0.1269,1.355,0.3976],["@mirror",-0.1479,1.277,0.3327,0.1422,1.3714,0.4238]],
+    lancer03:[["mInterior5_Mesh_008_M_Interior_Max_mM_Interior_Max1_0",-0.0151,1.2563,0.4108,0.0155,1.2841,0.4428],["mInterior5_Mesh_008_M_Interior_Max_mM_Interior_Max1_0",-0.01,1.1769,0.3714,0.013,1.1978,0.3892],["mInterior5_Mesh_008_M_Interior_Max_mM_Interior_Max1_0",-0.1124,1.1888,0.3453,0.1193,1.2565,0.4239],["mInterior5_Mesh_008_M_Interior_Max3_mM_Opaque_ChromeSmooth_Ma",-0.1124,1.1887,0.3453,0.1193,1.2566,0.3967],["@mirror",-0.1244,1.1768,0.3333,0.1313,1.2685,0.4359],["@mount",-0.05,1.18,0.3,0.05,1.335,0.48]]
+  };
+  const CABIN_MIRROR_ANCHORS={
+ merc70:[-0.01,1.293,0.449,0.195],
+ fx:[0.001,1.226,0.194,0.179],
+ khyber:[0.009,1.157,0.08,0.19],
+ sunny:[-0.0,1.179,0.234,0.249],
+ e30:[-0.001,1.113,0.342,0.228],
+ audi100:[-0.004,1.316,0.274,0.276],
+ pajero:[-0.049,1.634,0.385,0.293],
+ mehran:[0.002,1.348,0.21,0.24],
+ lancer:[-0.007,1.221,0.309,0.234],
+ bolan:[0.066,1.58,0.924,0.191],
+ corolla:[-0.0,1.254,0.407,0.212],
+ civic96:[0.012,1.244,0.192,0.228],
+ baleno99:[0,1.238,0.352,0.225],
+ cuore2000:[0.003,1.215,0.46,0.223],
+ civic01:[0.004,1.257,0.329,0.229],
+ e46:[0.02,1.211,0.28,0.253],
+ w210:[-0.029,1.268,0.427,0.215],
+ city03:[0.001,1.301,0.442,0.214],
+ accord03:[-0.001,1.285,0.365,0.217],
+ corolla02:[-0.003,1.324,0.378,0.266],
+ lancer03:[0.003,1.223,0.385,0.232]
+  };
+  const MIRROR_CUT_CACHE=new Map();
+  function removeFactoryCabinMirror(root,id){
+    const boxes=CABIN_MIRROR_CUTS[id],T=window.THREE;if(!boxes)return 0;
+    root.updateMatrixWorld(true);let removed=0;
+    root.traverse(o=>{
+      if(!o.isMesh||!o.geometry?.attributes?.position)return;
+      const meshName=o.name||'',label=meshName+' '+(o.material?.name||''),list=boxes.filter(b=>b[0]===meshName||b[0]==='@mount'||(b[0]==='@mirror'&&/mirror|miroir|retrovis|spiegel/i.test(label)));
+      if(!list.length)return;
+      const g=o.geometry,p=g.attributes.position,I=g.index,count=I?I.count:p.count;
+      if(!g.boundingBox)g.computeBoundingBox();const bounds=g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      if(!list.some(b=>bounds.max.x>=b[1]-.002&&bounds.min.x<=b[4]+.002&&bounds.max.y>=b[2]-.002&&bounds.min.y<=b[5]+.002&&bounds.max.z>=b[3]-.002&&bounds.min.z<=b[6]+.002))return;
+      const key=id+'|'+g.uuid+'|'+meshName+'|'+o.matrixWorld.elements.map(v=>v.toFixed(4)).join(',');
+      if(MIRROR_CUT_CACHE.has(key)){const hit=MIRROR_CUT_CACHE.get(key);if(hit){removed+=hit.removed;if(hit.geo)o.geometry=hit.geo;else o.visible=false;}return;}
+      const valid=list.map(b=>({min:new T.Vector3(b[1]-.0015,b[2]-.0015,b[3]-.0015),max:new T.Vector3(b[4]+.0015,b[5]+.0015,b[6]+.0015)}));
+      const inside=(v,b)=>v.x>=b.min.x&&v.x<=b.max.x&&v.y>=b.min.y&&v.y<=b.max.y&&v.z>=b.min.z&&v.z<=b.max.z;
+      const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),out=[],groups=[];let n=0;
+      const index=i=>I?I.getX(i):i;
+      const get=(v,i)=>v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+      const sourceGroups=g.groups.length?g.groups:[{start:0,count,materialIndex:0}];
+      for(const group of sourceGroups){const start=out.length,end=Math.min(count,group.start+group.count);
+       for(let i=group.start;i+2<end;i+=3){const ia=index(i),ib=index(i+1),ic=index(i+2);get(a,ia);get(b,ib);get(c,ic);
+        if(valid.some(box=>inside(a,box)&&inside(b,box)&&inside(c,box))){n++;continue;}out.push(ia,ib,ic);
+       }
+       if(out.length>start&&g.groups.length)groups.push({start,count:out.length-start,materialIndex:group.materialIndex});
+      }
+      if(!n){MIRROR_CUT_CACHE.set(key,null);return;}
+      removed+=n;let geo=null;
+      if(out.length){geo=g.clone();geo.setIndex(out);geo.clearGroups();for(const group of groups)geo.addGroup(group.start,group.count,group.materialIndex);geo.setDrawRange(0,Infinity);markShared(geo);o.geometry=geo;}else o.visible=false;
+      MIRROR_CUT_CACHE.set(key,{geo,removed:n});
+    });
+    return removed;
+  }
+
   function normalizeExternalCar(rawScene, car, colorHex, opts) {
     const THREE = window.THREE;
     opts = opts || {};
@@ -2862,6 +2943,7 @@
       }
     }
     paintRimWheels(wheels,carIdStr,opts.livery);
+    const removedFactoryMirrorTriangles=removeFactoryCabinMirror(inner,carIdStr);
     if (opts.detail==='race') {
       const lenses=raceLenses(inner);
       brakeMats=brakeMats.map(m=>lenses.get(m)||m);
@@ -2901,7 +2983,9 @@
       width: size.x || targetW,
       len: targetL,
       hgt: size.y || targetH,
-      isExternalGLB: true
+      isExternalGLB: true,
+      factoryMirrorRemoved:removedFactoryMirrorTriangles,
+      cabinMirrorAnchor:CABIN_MIRROR_ANCHORS[carIdStr]||null
     };
     return root;
   }
