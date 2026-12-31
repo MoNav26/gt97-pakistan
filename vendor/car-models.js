@@ -2042,6 +2042,19 @@
     return tag;
   }
 
+  // Opaque imports can carry a bogus transmission extension (notably the
+  // Audi's rubber, chassis, chrome and interior). Never convert those solids
+  // into alpha-blended race lenses. Preserve the cloned material's appearance.
+  function solidMaterial(m) {
+    const c=m.clone();
+    c.transparent=false; c.opacity=1; c.depthWrite=true;
+    c.alphaTest=0;
+    if(c.transmission!==undefined){c.transmission=0;c.thickness=0;}
+    c.userData={...c.userData,gtSolidTrim:true};
+    delete c.userData._nfsShared;
+    return c;
+  }
+
   // Mint a separate race material only when transmission would force a second
   // whole-scene render. Thin indicator and window covers keep their original
   // tint, alpha, maps and normal response. Garage materials remain untouched.
@@ -2050,6 +2063,12 @@
     function adapt(m) {
       if(!m || m.userData?.gtBodyPaint || m.userData?.gtRimPaint || !(m.transmission>0)) return m;
       if(!swapped.has(m)) {
+        // The alpha-opaque glTF materials are solids, not glazing. The
+        // all-24 audit found no genuine transmissive lenses with this flag.
+        if (!m.transparent && m.opacity>=.999 && !m.userData?.gtGlass) {
+          swapped.set(m,solidMaterial(m));
+          return swapped.get(m);
+        }
         const thin=m.clone();
         thin.transmission=0;
         thin.thickness=0;
@@ -2444,6 +2463,14 @@
         const ds = nmats.map(m => { if (!m || !m.clone) return m; const c = m.clone(); c.side = THREE.DoubleSide; return c; });
         o.material = Array.isArray(o.material) ? ds : ds[0];
       }
+      // The Audi C3 asset exports glass transmission=1 on opaque surfaces.
+      // Repair the exact wrong material identities in both garage and race
+      // before chrome, tyre and other finish passes. Real glass stays intact.
+      if(carIdStr==='audi100') {
+        const fix = m => m && /^(chrome|mattemetal|rim|tire|mirror|black|interior|carpaint|Material__\d+)\.\d+$/.test(m.name||'') && m.transmission>0
+          ? solidMaterial(m) : m;
+        o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material);
+      }
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const matLbl = mats.map(m => m && m.name || '').join(' ');
       if (carIdStr==='cultus2000' && bodyPanel(carIdStr,o,o.material)) {
@@ -2453,6 +2480,18 @@
       if ((carIdStr==='hilux' && /^material_9_16/.test(o.name)) ||
           (carIdStr==='starlet' && matLbl==='Material.005')) {
         o.material = new THREE.MeshStandardMaterial({color:0x232529,roughness:.82});
+        return;
+      }
+      // The older Corolla's GLASS was also assigned to non-glass objects:
+      // Object_11 = front/rear emblems; Object_13 = window seals, wipers,
+      // grille, bumper, rocker/arch liners and underbody. Object_10 contains
+      // the actual seven windows and lamp covers; those remain transparent.
+      if(carIdStr==='corolla' && matLbl==='GLASS' && /^Object_(11|13)$/.test(o.name)) {
+        const trim=solidMaterial(mats[0]);
+        trim.color.setHex(o.name==='Object_11'?0x4c5055:0x22252a);
+        trim.roughness=o.name==='Object_11'?.38:.83;
+        trim.metalness=o.name==='Object_11'?.58:.04;
+        o.material=trim;
         return;
       }
       // The Corolla exporter assigned the window material to the alloy

@@ -95,6 +95,27 @@ async function run() {
       }
       scene.traverse(o=>assert.ok(!o.material?.userData?.gtRimPaint,id+' shared material changed'));
     }
+    // Opaque wheel, rocker, underbody, bumper and interior materials must
+    // stay opaque in garage and race; the real Audi/Corolla panes remain glass.
+    for (const root of [model,grid.children[0]]) {
+      let solid=0,glazing=0;
+      root.traverse(part=>{
+        if(!part.isMesh)return;
+        for(const m of [part.material].flat()){
+          if(m.userData.gtGlass && m.transparent)glazing++;
+          const audiSolid=id==='audi100' && /^(chrome|mattemetal|rim|tire|mirror|black|interior|carpaint|Material__\d+)\.\d+$/.test(m.name);
+          const corollaSolid=id==='corolla' && m.userData.gtSolidTrim;
+          if(audiSolid||corollaSolid||m.userData.gtSolidTrim){
+            assert.ok(!m.transparent && m.opacity===1 && m.depthWrite && !m.transmission,id+' transmissive solid '+m.name);
+            solid++;
+          }
+        }
+      });
+      if(id==='audi100'||id==='corolla') {
+        assert.ok(solid>=2,id+' expected repaired solids');
+        assert.ok(glazing>0,id+' genuine window transparency lost');
+      }
+    }
     const gridModel=grid.children[0];
     const bounds=new THREE.Box3().setFromObject(gridModel,true);
     assert.equal(triangleCount(gridModel),triangleCount(model),id+' batching lost triangles');
