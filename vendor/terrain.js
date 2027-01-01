@@ -233,7 +233,7 @@
           // single constant clip depth lets large far polygons overwrite
           // nearby ridges and hide the outer road terrain.
           if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
-          else if(authentic>.5)gl_Position.z=gl_Position.w*(.999991+.000007*remote);
+          else gl_Position.z=gl_Position.w*(.999991+.000007*remote);
         }
       `,
       fragmentShader:`

@@ -2804,6 +2804,9 @@
       const bend = segments[n].curve;
       const junction = segments[n].junctionGap;
       const zone = mod.zones.find(a => f >= a.startFrac && f < a.endFrac)?.id;
+      const rockShelf=(x,y,z,w,h,d,col,yaw=0,roll=0,pitch=0)=>{
+        if(window.GTRouteGeometry?.footprintClear(route,n,x,z,w+h*.08,d+h*Math.abs(Math.sin(pitch)),yaw)!==false)put('shelf',x,y,z,w,h,d,col,yaw,roll,pitch);
+      };
       const rural = (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
         zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
       const sea = race.track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zone);
@@ -3083,8 +3086,8 @@
         if (rural && !water && !lodgeSite && !compoundSite && clearance>38 && radius>44 && offset%6===0) {
           if ((hill || dry) && race.track.route?.layout!=='authentic') {
             const h = (dry ? 3.1 : 2.4) + (seed%10)*.54;
-            put('shelf',at(26),y-.27,z,8+seed%3,h,11,dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
-            if (!low && !far) put('shelf',at(18),y-.09,z,4,h*.35,6,dry?0xe4b799:0xaaa997,seed);
+            rockShelf(at(26),y-.27,z,8+seed%3,h,11,dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
+            if (!low && !far) rockShelf(at(18),y-.09,z,4,h*.35,6,dry?0xe4b799:0xaaa997,seed);
           }
           if (!dry) {
             for(let j=0;j<(far||low?1:2);j++) {
@@ -3129,9 +3132,8 @@
           const h=1.24+(seed%6)*.31,d=31+seed%6;
           for(let j=0;j<(low?2:4);j++){
             const along=j*1.88-2.9,ground=y-.12-along*Math.tan(grade);
-            put(dry?'shelf':'spray',at(d+1.7*Math.sin(j+seed)),ground+(dry?-.29:h*.39),along,
-              h*(dry?1.74:2.2),h,dry?h*1.82:1,dry?0xdcb98b:hill?0x81996d:0xa8be72,
-              seed+j*2.23,sway,.21);
+            if(dry)rockShelf(at(d+1.7*Math.sin(j+seed)),ground-.29,along,h*1.74,h,h*1.82,0xdcb98b,seed+j*2.23,sway,.21);
+            else put('spray',at(d+1.7*Math.sin(j+seed)),ground+h*.39,along,h*2.2,h,1,hill?0x81996d:0xa8be72,seed+j*2.23,sway,.21);
           }
         }
         const midGreen=rural || parks.has(zone) || (id==='islamabad' && site==='garden');

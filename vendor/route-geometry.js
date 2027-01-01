@@ -2,7 +2,7 @@
 // Heading is clockwise from north. Three's chase camera looks down +Z, with +X left.
 (function (root) {
   'use strict';
-  const cache = new Map(), step = 2.4;
+  const cache = new Map(), routeBins=new WeakMap(), footprintCache=new WeakMap(), step = 2.4;
   const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
   function smooth(input, sigma) {
     const n = input.length, radius = Math.ceil(sigma*3);
@@ -126,7 +126,7 @@
     // street can be far away in traversal order. Protect it globally.
     const bins=new Map(), cell=48;
     const binKey=(x,z)=>x+','+z;
-    if(authentic)for(let i=0;i<N;i++){
+    for(let i=0;i<N;i++){
       const k=binKey(Math.floor(east[i]/cell),Math.floor(north[i]/cell));
       if(!bins.has(k))bins.set(k,[]);
       bins.get(k).push(i);
@@ -141,11 +141,11 @@
         const lateral=dz*s-dx*c, side=lateral>0 ? left : right;
         side[i]=Math.min(side[i], Math.max(0,Math.abs(lateral)-10));
       };
-      if(authentic){
+      {
         const u=Math.floor(east[i]/cell),v=Math.floor(north[i]/cell);
         for(let j=v-4;j<=v+4;j++)for(let k=u-4;k<=u+4;k++)
           for(const n of bins.get(binKey(k,j))||[])check(n);
-      }else for (let k=-155; k<=155; k++)check((i+N+k)%N);
+      }
     }
     // Project real crossing ways to the nearest straight, keeping a usable
     // distance from the grid and from neighbouring junctions. 1 left, 2 right.
@@ -173,6 +173,7 @@
       }
     }
     const route = {N,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN};
+    routeBins.set(route,bins);
     cache.set(key,route);
     return route;
   }
@@ -194,5 +195,28 @@
     }
     return minY;
   }
-  root.GTRouteGeometry={get,sample};
+  // Exact stationary footprint guard for irregular rock shelves. The local
+  // rectangle is conservative and samples all nearby route legs via the same
+  // spatial bins, not just adjacent traversal stations. Cache deterministic
+  // geometry parameters so wider cinematic windows do not increase frame work.
+  function footprintClear(route,station,x,z,w,d,yaw=0,pad=8.85) {
+    if(!route)return true;
+    const bins=routeBins.get(route);if(!bins)return true;
+    let cache=footprintCache.get(route);if(!cache)footprintCache.set(route,cache=new Map());
+    const key=[station,x,z,w,d,yaw,pad].join(',');if(cache.has(key))return cache.get(key);
+    const h=route.heading[station],c=Math.cos(h),s=Math.sin(h),cy=Math.cos(yaw),sy=Math.sin(yaw);
+    const e=route.east[station]-x*c+z*s,n=route.north[station]+x*s+z*c;
+    const radius=Math.hypot(w,d)+pad,cell=48;
+    let clear=true;
+    outer: for(let v=Math.floor((n-radius)/cell);v<=Math.floor((n+radius)/cell);v++)
+      for(let u=Math.floor((e-radius)/cell);u<=Math.floor((e+radius)/cell);u++)
+        for(const j of bins.get(u+','+v)||[]){
+          const de=route.east[j]-e,dn=route.north[j]-n,xx=-de*c+dn*s,zz=de*s+dn*c;
+          const lx=xx*cy-zz*sy,lz=xx*sy+zz*cy;
+          const dx=Math.max(Math.abs(lx)-w,0),dz=Math.max(Math.abs(lz)-d,0);
+          if(dx*dx+dz*dz<pad*pad){clear=false;break outer;}
+        }
+    if(cache.size<20000)cache.set(key,clear);return clear;
+  }
+  root.GTRouteGeometry={get,sample,footprintClear};
 })(window);

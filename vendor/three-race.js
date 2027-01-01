@@ -992,24 +992,40 @@
     return baseOff + (side < 0 ? -push : push);
   }
 
-  // Murree's hairpins can have a second carriageway beside a prop. Test
-  // the *entire* low mesh footprint, not only the object's origin, once
-  // against the true closed metric route. Road samples are 2.4m apart.
-  function murreeClearance(route, ws, obj, offset, yaw) {
+  // Every circuit can loop back to another road leg. Test the complete
+  // low mesh footprint against the closed metric route. Landmarks and
+  // terrain-like props also include their upper masses.
+  const roadClearanceBins=new WeakMap(), roadClearanceCell=48;
+  function routeClearance(route, ws, obj, offset, yaw, height=0, full=false, pad=ROAD_HALF_W+1.25) {
     if(!route || !obj) return true;
     const T=window.THREE, box=new T.Box3(), part=new T.Box3();
-    obj.position.set(offset,0,0); obj.rotation.y=yaw||0;
+    obj.position.set(offset,height,0); obj.rotation.y=yaw||0;
     obj.updateMatrixWorld(true);
-    obj.traverse(ch=>{if(ch.isMesh){part.setFromObject(ch);if(part.min.y<4.5)box.union(part);}});
+    obj.traverse(ch=>{if(ch.isMesh){part.setFromObject(ch);if(full||part.min.y<4.5+height)box.union(part);}});
     if(box.isEmpty())return true;
     const c=Math.cos(route.heading[ws]),s=Math.sin(route.heading[ws]);
-    const pad=ROAD_HALF_W+1.25;
-    for(let j=0;j<route.N;j++) {
-      const de=route.east[j]-route.east[ws],dn=route.north[j]-route.north[ws];
-      const x=-de*c+dn*s,z=de*s+dn*c;
-      const dx=Math.max(box.min.x-x,0,x-box.max.x),dz=Math.max(box.min.z-z,0,z-box.max.z);
-      if(dx*dx+dz*dz<pad*pad && route.elevation[j]-route.elevation[ws]>box.min.y-4.5 && route.elevation[j]-route.elevation[ws]<box.max.y+1.5)return false;
+    let bins=roadClearanceBins.get(route);
+    const cell=roadClearanceCell,key=(x,z)=>x+','+z;
+    if(!bins){
+      bins=new Map();
+      for(let j=0;j<route.N;j++){
+        const k=key(Math.floor(route.east[j]/cell),Math.floor(route.north[j]/cell));
+        let list=bins.get(k);if(!list)bins.set(k,list=[]);list.push(j);
+      }
+      roadClearanceBins.set(route,bins);
     }
+    const e=route.east[ws],n=route.north[ws],ex=[],nz=[];
+    for(const x of [box.min.x-pad,box.max.x+pad])for(const z of [box.min.z-pad,box.max.z+pad]){
+      ex.push(e-x*c+z*s);nz.push(n+x*s+z*c);
+    }
+    for(let v=Math.floor(Math.min(...nz)/cell);v<=Math.floor(Math.max(...nz)/cell);v++)
+      for(let u=Math.floor(Math.min(...ex)/cell);u<=Math.floor(Math.max(...ex)/cell);u++)
+        for(const j of bins.get(key(u,v))||[]){
+          const de=route.east[j]-e,dn=route.north[j]-n;
+          const x=-de*c+dn*s,z=de*s+dn*c;
+          const dx=Math.max(box.min.x-x,0,x-box.max.x),dz=Math.max(box.min.z-z,0,z-box.max.z);
+          if(dx*dx+dz*dz<pad*pad && route.elevation[j]-route.elevation[ws]>box.min.y-4.5 && route.elevation[j]-route.elevation[ws]<box.max.y+1.5)return false;
+        }
     return true;
   }
 
@@ -2332,6 +2348,7 @@
             frac: lp.frac || 0,
             side,
             offsetX,
+            plannedOffsetX: offsetX,
             offsetY: typeof lp.offsetY === 'number' ? lp.offsetY : 0,
             yawOffset: typeof lp.yawOffset === 'number' ? lp.yawOffset : 0,
             radius: lmRadius,
@@ -3821,7 +3838,7 @@
               }
             });
             S.scene.add(glbLm);
-            lm.obj = glbLm;
+            lm.obj = glbLm; lm.roadSafe=undefined; lm.offsetX=lm.plannedOffsetX;
           }
           clearStageMaps(true);
           S.lastNightFac = -1;
@@ -3898,9 +3915,14 @@
               le.obj.visible = true;
               le.obj.userData._smashKey = 'LAMP_' + ws;
               le.obj.userData.kind = 'lamp';
-              place(le.obj, pi, le.side * (ROAD_HALF_W + 1.4), 0, 0);
+              const lampOff=le.side * (ROAD_HALF_W + 1.4),lampYaw=le.side<0?0:Math.PI;
+              if(le.roadSafe===undefined)le.roadSafe=routeClearance(track.route,ws,le.obj,lampOff,lampYaw,0,false,ROAD_HALF_W+.25);
+              if(!le.roadSafe)le.obj.visible=false;
+              else {
+              place(le.obj, pi, lampOff, 0, 0);
               le.obj.rotation.y = yaws[pi] + (le.side < 0 ? 0 : Math.PI);
               S.visibleLamps.push(le.obj);
+              }
             }
           }
         }
@@ -3952,12 +3974,18 @@
               rightOff: !rightObj ? 0 : (rightSpan ? 0 : ensureRoadClearance(rightObj, 1, rawROff, rYaw, rk.includes('lamp'))),
               rightYaw: rYaw
             };
-            if(S.stageObj.id==='murree'||track.route?.layout==='authentic'){
-              // Skip unsafe plots, including the opposite leg of a switchback.
-              for(const key of ['left','right'])if(pe[key]&&!pe[key+'Span']&&
-                !murreeClearance(track.route,ws,pe[key],pe[key+'Off'],pe[key+'Yaw'])){
-                pe[key].visible=false; S.scene.remove(pe[key]); disposeObj(pe[key]); pe[key]=null;
+            // Move conflicting roadside objects outward where the complete
+            // plot is safe; do not leave collision-sized objects in a lane.
+            for(const key of ['left','right'])if(pe[key]&&!pe[key+'Span']){
+              const side=key==='left'?-1:1,full=/cliff|rock/i.test(pe[key+'Kind']);
+              let safe=false;
+              for(const shift of [0,4,8,16,24]){
+                const off=pe[key+'Off']+side*shift;
+                if(space(ws,off,3)&&routeClearance(track.route,ws,pe[key],off,pe[key+'Yaw'],0,full)){
+                  pe[key+'Off']=off;safe=true;break;
+                }
               }
+              if(!safe){pe[key].visible=false; S.scene.remove(pe[key]); disposeObj(pe[key]); pe[key]=null;}
             }
             S.wsPropMap.set(ws, pe);
           }
@@ -4119,9 +4147,15 @@
         const lmWs = Math.round(lm.frac * track.N) % track.N;
         const lmSeg = relDist(lmWs * segLen, p.z) / segLen;
         const lmBuf = LOOK_BEHIND + lmSeg + basePct;
-        if(S.stageObj.id==='murree' && lm.roadSafe===undefined){
-          lm.offsetX=ensureRoadClearance(lm.obj,lm.side,lm.offsetX,lm.yawOffset,false);
-          lm.roadSafe=murreeClearance(track.route,lmWs,lm.obj,lm.offsetX,lm.yawOffset);
+        if(lm.roadSafe===undefined){
+          const off=ensureRoadClearance(lm.obj,lm.side,lm.offsetX,lm.yawOffset,false);
+          lm.roadSafe=false;
+          for(const shift of [0,5,10,20,35,55,80]){
+            const candidate=off+lm.side*shift;
+            if(space(lmWs,candidate,14)&&routeClearance(track.route,lmWs,lm.obj,candidate,lm.yawOffset,lm.offsetY,true)){
+              lm.offsetX=candidate;lm.roadSafe=true;break;
+            }
+          }
         }
         // visibility cull: skip behind camera and beyond tier draw distance (frustum culling handles the rest)
         if (lm.roadSafe!==false && space(lmWs, lm.offsetX, 14) && lmBuf >= LOOK_BEHIND - 6 && lmBuf <= LOOK_BEHIND + Math.max(60, LOOK_AHEAD * PERF.ahead) + 20 && lmBuf <= TOTAL_SEGS - 1) {
@@ -4434,6 +4468,8 @@
               if (seeded01(ws, salt + 3) < (isGreenVerge ? 0.16 : 0.48)) continue;
               const offLat = 12.88 + seeded01(ws, salt + 1) * (isGreenVerge ? 2.85 : 2.10);
               const offZ = (seeded01(ws, salt + 2) - 0.5) * ROAD_SEG_LEN * 0.92;
+              // Global road-leg reserve includes the opposite carriageway.
+              if(!space(ws,side*offLat,.8))continue;
               const sc = (isGreenVerge ? 0.78 : 0.62) + seeded01(ws, salt + 4) * 0.80;
               const scY = sc * (0.76 + seeded01(ws, salt + 5) * 0.58);
               // Ground strictly onto outer earth slab surface (~y - 0.08m behind 12.57m sidewalk)
@@ -4490,6 +4526,7 @@
           if (track.segments[ws].junctionGap || ws === 0 || ws % 7 !== 3 || ws % 14 === 0) continue;
           const pi = k + LOOK_BEHIND;
           for (let side = -1; side <= 1 && di < cap; side += 2) {
+            if(!space(ws,side*(ROAD_HALF_W+1.05),.35))continue;
             place(dummy, pi, side * (ROAD_HALF_W + 1.05), .4);
             dummy.rotation.set(0, yaws[pi], 0);
             dummy.scale.set(1, 1, 1);
