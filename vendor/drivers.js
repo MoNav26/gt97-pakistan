@@ -334,6 +334,11 @@ const seatAnchors={
  bolan:[.79,.69,.25],corolla:[.46,-.018,.33],civic95:[.43,-.14,.32],civic96:[.44,-.29,.39],
  baleno99:[.52,-.022,.37],alto2000:[.49,-.075,.22],cuore2000:[.43,-.09,.34],santro2000:[.55,-.12,.24],
  cultus2000:[.42,-.12,.28],civic01:[.50,.025,.34],accord03:[.54,-.145,.33],corolla02:[.56,.065,.35]};
+// Calibrated ankle targets, not bare chassis coordinates. These heights use
+// actual car-local underbody ray samples in the swept driver footwell and
+// preserve the full-size shoes (sole below ankle) with a small safety margin.
+// Retain individual seat, dashboard, and camera calibration unchanged.
+const ankleFloors={merc70:.360,w123:.380,fx:.335,khyber:.235,swift:.250,starlet:.275,margalla:.250,sunny:.355,hilux:.580,audi100:.300,pajero:.520,mehran:.335,bolan:.715,corolla:.365,civic95:.330,civic96:.255,baleno99:.305,alto2000:.255,cuore2000:.285,santro2000:.280,cultus2000:.255,civic01:.255,accord03:.285,corolla02:.375};
 function cabinFit(car,d,actor){
  const h=d.hgt||car.dims?.[2]||1.4,w=d.width||car.dims?.[1]||1.65,l=d.len||car.dims?.[0]||4.1;
  const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux'].includes(car.id),x=-clamp(w*.20,.29,.37);
@@ -352,7 +357,24 @@ function cabinFit(car,d,actor){
  // The mesh's existing separate steering column is retained, but the reach
  // is calibrated to the true seat position, as on an adjustable street car.
  const dashWheelZ=legacyZ+.32*legacyScale,wheelZ=Math.min(dashWheelZ,anchorZ+.365);
- return {x,y:hipY,z,roof,w,l,scale,rake,seatAnchor:{y:anchorY,z:anchorZ},radius,wheelScale:legacyScale,footFloor:car.id==='bolan'?.43:high?.31:.235,footReach:car.id==='bolan'?.30:.50,wheelY,wheelZ,dashWheelZ,viewZ:legacyZ,viewScale:legacyScale};
+ return {x,y:hipY,z,roof,w,l,scale,rake,seatAnchor:{y:anchorY,z:anchorZ},radius,wheelScale:legacyScale,footFloor:ankleFloors[car.id]||(high?.40:.28),footReach:car.id==='bolan'?.30:.50,wheelY,wheelZ,dashWheelZ,viewZ:legacyZ,viewScale:legacyScale};
+}
+// Two source shells lack any closed underside in the front cabin. Add an
+// opaque thin pressed-floor panel within their rocker sills so the fully
+// modelled limbs cannot be seen through an otherwise open chassis.
+function closeFootwell(parent,car,f){
+ if(car.id!=='starlet'&&car.id!=='santro2000')return;
+ const T=root.THREE,top=car.id==='starlet'?.188:.199,depth=1.38,halfW=f.w*.37,halfL=depth*.5,
+  bottom=top-.014,lip=.43,midZ=f.z+.28;
+ // The floor and its folded inner sills form one open-top tray; the lip
+ // joins the existing door/footwell visually and stops oblique light leaks.
+ // All edges stay recessed inside the body and between the wheel wells.
+ const vertices=[-halfW,bottom,-halfL,halfW,bottom,-halfL,halfW,bottom,halfL,-halfW,bottom,halfL,
+  -halfW,lip,-halfL,halfW,lip,-halfL,halfW,lip,halfL,-halfW,lip,halfL];
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setIndex([0,2,1,0,3,2,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]);geo.computeVertexNormals();
+ const mat=matte(0x292b2c,.95);mat.side=T.DoubleSide;
+ const pan=mesh(parent,geo,mat,0,0,midZ);pan.name='Recessed front cabin floor';pan.castShadow=true;
 }
 function makeWheel(parent,f){
  const T=root.THREE,m=matte(0x27282a,.78,.08),spoke=matte(0x333539,.68,.18),ws=f.wheelScale||f.scale;
@@ -420,7 +442,7 @@ function install(carRoot,car,profile,livery,opponent=false){
  actor.fit=f;actor.root=carRoot;actor.opponent=opponent;if(actor.kurtaHem?.morphTargetInfluences)actor.kurtaHem.morphTargetInfluences[0]=.9;splitAtlasWindows(carRoot,car,livery);
  actor.group.scale.setScalar(f.scale);
  actor.group.position.set(f.x-actor.hip.x*f.scale,f.y-actor.hip.y*f.scale,f.z-actor.hip.z*f.scale);
- parent.add(actor.group);hideOldWheel(carRoot);
+ parent.add(actor.group);closeFootwell(parent,car,f);hideOldWheel(carRoot);
  actor.wheel=makeWheel(parent,f);actor.parent=parent;actor.gearShift=new root.THREE.Vector3(f.x+.25*f.scale,f.y+.12*f.scale,f.viewZ+.24*f.wheelScale);
  carRoot.userData.driver=actor;
  // Factory tint should disclose a human silhouette, not turn the windshield
