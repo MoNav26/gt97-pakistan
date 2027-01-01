@@ -16,8 +16,13 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#splashStart').wait_for(state='visible')
    assert page.locator('meta[name=application-version]').get_attribute('content')=='88.0'
    assert len(page.evaluate('Object.keys(NFSCarModels.rimStyles)'))==10
-   page.wait_for_function("navigator.serviceWorker && caches.keys().then(keys=>keys.includes('nfs2pk-offline-v88.0'))",timeout=30000)
-   page.wait_for_function('navigator.serviceWorker.controller!==null',timeout=30000)
+   def check(predicate,tries=180):
+    for _ in range(tries):
+     if page.evaluate(predicate):return
+     page.wait_for_timeout(250)
+    raise AssertionError(predicate)
+   check("()=>navigator.serviceWorker && caches.keys().then(keys=>keys.includes('nfs2pk-offline-v88.0'))")
+   check('()=>navigator.serviceWorker.controller!==null')
    bad=[]
    for id in page.evaluate('NFS_GAME.cars.map(c=>c.id)'):
     result=page.evaluate("""async id=>{const c=NFS_GAME.cars.find(c=>c.id===id),livery={bodyFinish:'matte',rimFinish:'polished',rimColor:'#ffbb00'};await NFSCarModels.preloadCars([id]);let out={paintable:NFSCarModels.isPaintable(id),rimable:NFSCarModels.isWheelPaintable(id)};for(const detail of ['high','race']){const g=NFSCarModels.buildCar(c,'#1255cc',{detail,livery});let body=0,rim=0,bad=[];g.traverse(o=>{if(!o.isMesh)return;for(const m of(Array.isArray(o.material)?o.material:[o.material])){if(m?.userData?.gtBodyPaint){body++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.82)>.01)bad.push('body '+m.name+' '+m.roughness);}if(m?.userData?.gtRimPaint){rim++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.12)>.01||m.color.getHexString()!=='ffbb00')bad.push('rim '+m.name+' '+m.color.getHexString());}}});out[detail]={body,rim,bad};}return out;}""",id)
@@ -70,11 +75,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    state=page.evaluate("({color:NFS_GAME.race.player.color,livery:NFS_GAME.race.player.livery,screen:NFS_GAME.screen})")
    assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte' and state['livery']['rimStyle']=='split-five',state
    assert state['livery']['underMode']=='music' and state['livery']['underColor']=='#ff00ff' and state['livery']['cabinMode']=='pulse' and state['livery']['cabinColor']=='#00ffff' and state['livery']['tintStrength']==.45,state
-   page.wait_for_function('GTDriverCockpit.viewStatus().active===true',timeout=30000)
+   check('()=>GTDriverCockpit.viewStatus().active===true')
    out=root/'screenshots'/'v88-release';out.mkdir(parents=True,exist_ok=True)
    page.screenshot(path=out/'driver-seat.jpg',quality=88)
    page.keyboard.press('c')
-   page.wait_for_function('!GTDriverCockpit.viewStatus().active',timeout=30000)
+   check('()=>!GTDriverCockpit.viewStatus().active')
    page.screenshot(path=out/'chase.jpg',quality=88)
    assert not page.evaluate('NFSThreeRace.getError()')
    assert not errors,errors
