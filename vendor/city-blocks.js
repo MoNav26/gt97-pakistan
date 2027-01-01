@@ -240,6 +240,56 @@
   }
   // Select the street-facing edge using the winding of each OSM ring.
   // Coordinates are left and forward, in metres relative to the centreline.
+  // Ground a surveyed shape on the exact rendered terrain, rather than
+  // the road centreline altitude at its anchor. Retain the footprint & stated
+  // above-foundation building height. In steep terrain an uphill wall may
+  // blend into a small cut/retaining base; reject cliffs, water or unsupported
+  // sites rather than inventing towering stilts or relocating the polygon.
+  function foundationPlan(surface,coords,height) {
+    if(!surface||coords.length<3||!Number.isFinite(height)||height<=0)return {ok:false,reason:'unsupported'};
+    let lo=Infinity,hi=-Infinity,samples=0,bad='';const edges=[];
+    function at(x,z){
+      const q=surface(x,z);samples++;
+      if(!q||!Number.isFinite(q.y)){bad='unsupported';return null;}
+      if(q.water){bad='water';return null;}
+      lo=Math.min(lo,q.y);hi=Math.max(hi,q.y);return q.y;
+    }
+    for(let i=0;i<coords.length;i++){
+      const a=coords[i],b=coords[(i+1)%coords.length],len=a.distanceTo(b),count=Math.max(1,Math.ceil(len/.72));
+      let edgeLow=Infinity;
+      for(let k=0;k<=count;k++){const f=k/count,q=at(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f);if(q!=null)edgeLow=Math.min(edgeLow,q);
+        // Reserve a narrow dry/support buffer around the perimeter; cell-level
+        // water classification is conservative at slanted tile boundaries.
+        for(const [dx,dz] of [[.28,0],[-.28,0],[0,.28],[0,-.28]]){
+          const guard=surface(a.x+(b.x-a.x)*f+dx,a.y+(b.y-a.y)*f+dz);
+          if(!guard||!Number.isFinite(guard.y))bad='unsupported';else if(guard.water)bad='water';
+        }}
+      edges.push(edgeLow);
+    }
+    if(bad)return {ok:false,reason:bad,samples};
+    const x0=Math.min(...coords.map(v=>v.x)),x1=Math.max(...coords.map(v=>v.x));
+    const z0=Math.min(...coords.map(v=>v.y)),z1=Math.max(...coords.map(v=>v.y));
+    // Sample interior as well: a high terrain vertex can lie behind all
+    // corners. A bounded grid is independent of footprint edge orientation.
+    const step=Math.max(.85,Math.sqrt((x1-x0)*(z1-z0)/9000));
+    function inside(x,z){let found=false;for(let i=0,j=coords.length-1;i<coords.length;j=i++){
+      const a=coords[j],b=coords[i];if((a.y>z)!==(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)found=!found;
+    }return found;}
+    for(let z=z0+step*.5;z<z1;z+=step)for(let x=x0+step*.5;x<x1;x+=step)if(inside(x,z))at(x,z);
+    if(bad)return {ok:false,reason:bad,samples};
+    const spread=hi-lo;
+    if(!Number.isFinite(spread)||spread>8.)return {ok:false,reason:'cliff',spread,samples};
+    // Moderate slopes use a level plinth. For 4.5–8 m terrain, a partial
+    // uphill retaining wall/cut avoids a full two-storey exposed plinth.
+    // The roof must still clear the highest sampled terrain by at least 65%
+    // of the intended height or 0.8 m, whichever is larger.
+    const cut=spread>4.5?Math.min(spread-4.5,2.4,height*.35):0;
+    const base=hi+.10-cut;
+    const skirt=base-lo;
+    if(skirt>5.5||base+height-hi<Math.max(.80,height*.65))return {ok:false,reason:'unrealistic',spread,samples};
+    return {ok:true,base,min:lo,max:hi,spread,skirt,cut,edges,samples};
+  }
+
   function streetEdge(ring) {
     let area=0;
     for(let i=0;i<ring.length;i+=2)
@@ -745,7 +795,7 @@
       : {woods:new Map(),bases:new Map()};
     const leaves=woods.size?groveMaterial(T,id):null;
     // Index cheaply once. Allocate geometry only for the moving window.
-    const byChunk=new Map();
+    const byChunk=new Map(), grounded=new Map();
     for(const chunk of woods.keys())byChunk.set(chunk,[]);
     const retired=new Set(matched?extra.period?.omit:[]);
     for (const [index,row] of rows.entries()) {
@@ -780,7 +830,8 @@
         const hSeed=(n*13+Math.abs(ring[0])*19)%103;
         const estimate=area<85 ? 1+hSeed%2 : dense ? Math.min(6,Math.floor(area/135)+1)+hSeed%4 : 2+hSeed%3;
         const floors=height?Math.max(1,Math.round(height/3.25)):estimate;
-        const h=height||floors*3.25, y=(bases.get(index)??route.elevation[n])+h;
+        const h=height||floors*3.25;
+        let y=(bases.get(index)??route.elevation[n])+h;
         // Keep actual building shape. Corporate tall blocks retain their
         // modern glazing atlas, period residential/market bays use photos.
         const modern=(id==='islamabad'&&(zone==='bluearea'||floors>5))||
@@ -795,6 +846,15 @@
           const x=ring[i], z=ring[i+1];
           coords.push(new T.Vector2(-route.east[n]+c*x-s*z,route.north[n]+s*x+c*z));
         }
+        // Generated plots already have terrain-approved bases. Surveyed rows
+        // get a surveyed terrain support test, including every roof interior.
+        let foundation=null;
+        if(surface&&index<originalRows.length+(pilot?rc.buildings.length:0)){
+          if(!grounded.has(index))grounded.set(index,foundationPlan(surface,coords,h));
+          foundation=grounded.get(index);
+          if(!foundation.ok)continue;
+          y=foundation.base+h;
+        }
         function vertex(v,dy,u,t,shade) {
           p.push(v.x,y+dy,v.y); uv.push(u+phase,t+level);
           col.push(vertexColor.r*shade,vertexColor.g*shade,vertexColor.b*shade);
@@ -806,10 +866,19 @@
           const u=Math.max(.25,Math.round(len/3.2)*.25);
           const brick=id==='lahore'||id==='peshawar';
           const tint=((seed+i)&1) ? 1 : brick ? .81 : .87;
-          const base=-h-6, v0=base*floors/(h*8);
+          const base=foundation?-h:-h-6, v0=base*floors/(h*8);
           const edgePhase=(i*3%4)*.25;
-          vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,.38);
-          vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,.38); vertex(v,base,edgePhase,v0,.38);
+          vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,foundation?.88:.38);
+          vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,foundation?.88:.38); vertex(v,base,edgePhase,v0,foundation?.88:.38);
+          if(foundation && foundation.edges[i]<foundation.base-.065){
+            // A weathered masonry retaining skirt uses the existing roof
+            // material, never a vertically stretched window atlas. Extend
+            // slightly into the sampled edge ground to preclude floating.
+            const bottom=Math.min(foundation.base,foundation.edges[i]-.22),top=foundation.base;
+            const stone=finishes[4];
+            roofP.push(v.x,top,v.y,w.x,top,w.y,v.x,bottom,v.y,w.x,top,w.y,w.x,bottom,w.y,v.x,bottom,v.y);
+            for(const shade of [.76,.76,.56,.76,.56,.56])roofC.push(stone.r*shade,stone.g*shade,stone.b*shade);
+          }
           if(i===edge && Math.abs(ring[2*i]+ring[(2*i+2)%ring.length])<158 && floors>1)
             sunbreaks(batch,v,w,winding,y,h,floors,color,finishes[2],finishes[3],seed,id,
               !!pilot && index>=originalRows.length && h<=12);
@@ -921,5 +990,5 @@
       }
     }
   }
-  root.GTCityBlocks={update,load,roadClear};
+  root.GTCityBlocks={update,load,roadClear,foundationPlan};
 })(window);

@@ -2,7 +2,7 @@
 
 A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
-**v89:** Full-circuit roadside and terrain clearance across all 12 Arcade/Authentic courses; route-specific road markings with contemporary OpenStreetMap tags where available, conservative period-inspired approximations elsewhere. The 24-car roster, route geometry, driving physics and save formats remain unchanged. [Road audit](ROAD-CLEARANCE.md) · [Markings](ROAD-MARKINGS.md).
+**v89:** Full-circuit roadside and terrain clearance across all 12 Arcade/Authentic courses; route-specific road markings with contemporary OpenStreetMap tags where available, conservative period-inspired approximations elsewhere. Terrain-supported mapped foundations prevent floating and buried buildings on steep terrain; existing detailed foreground styles remain intact. The 24-car roster, route geometry, driving physics and save formats remain unchanged. [Road audit](ROAD-CLEARANCE.md) · [Markings](ROAD-MARKINGS.md).
 
 **v88:** Driver fit and floor clearance across the 24-car fleet; a single responsive appearance editor for paint, rims, tinted glass and neon; ten custom wheel designs plus original factory rims. Existing profile and race saves remain compatible.
 
