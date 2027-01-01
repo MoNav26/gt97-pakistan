@@ -1,11 +1,12 @@
 """Browser tests and matched GT97 garage snapshots for the consolidated appearance controls."""
 from pathlib import Path
-import functools, http.server, threading, subprocess, json
+import functools, http.server, threading, subprocess, json, os
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
 baseline=subprocess.check_output(['git','show','6ecfd25:index.html'],cwd=root)
-out=root/'screenshots'/'garage-color-ui'
+integration=os.environ.get('GT88_INTEGRATION')=='1'
+out=root/'screenshots'/('v88-appearance' if integration else 'garage-color-ui')
 out.mkdir(parents=True,exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
@@ -53,13 +54,16 @@ def main():
    for name,size,mobile in [('desktop',{'width':1440,'height':900},False),('portrait',{'width':390,'height':844},True),('landscape',{'width':844,'height':390},True)]:
     opts={'viewport':size,'service_workers':'block','device_scale_factor':1}
     if mobile:opts.update(has_touch=True,is_mobile=True,user_agent='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36')
-    pg=b.new_page(**opts);old_err=launch(pg,url+'?baseline=1')
-    results[name]={'before':capture(pg,name+'-before')}
-    assert not old_err,old_err
-    pg.close()
+    results[name]={}
+    if not integration:
+     pg=b.new_page(**opts);old_err=launch(pg,url+'?baseline=1')
+     results[name]['before']=capture(pg,name+'-before')
+     assert not old_err,old_err
+     pg.close()
     pg=b.new_page(**opts);err=launch(pg,url)
     results[name]['after']=capture(pg,name+'-after-body')
-    assert results[name]['after']['panelHeight']<results[name]['before']['panelHeight'],results[name]
+    if not integration:assert results[name]['after']['panelHeight']<results[name]['before']['panelHeight'],results[name]
+    if integration:assert pg.locator('meta[name=application-version]').get_attribute('content')=='88.0'
     assert pg.locator('#appearanceTarget').count()==1 and pg.locator('#appearancePalette').count()==1
     assert pg.locator('.preview-paint-bay input[type=color]').count()==0
     assert pg.locator('#appearanceContext label:visible').count()==1
