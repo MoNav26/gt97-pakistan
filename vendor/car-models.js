@@ -1141,6 +1141,211 @@
     }
   }
 
+  // Lathe around the wheel's real local X spin axis. The profile is a
+  // closed cross-section; tread grooves are recessed rubber, never holes.
+  function wheelLathe(profile,segments,mirror=false) {
+    const T=window.THREE;
+    const g=new T.LatheGeometry(profile.map(([r,x])=>new T.Vector2(r,x)),segments);
+    g.rotateZ(-Math.PI/2);
+    if(mirror)g.rotateY(Math.PI);
+    return g;
+  }
+  function repairVintageWheels(wheels,id,opts){
+    const T=window.THREE,seg=36;
+    const mats=(typeof document!=='undefined'?getSharedMats():{rubber:new T.MeshStandardMaterial({color:0x121418,metalness:.04,roughness:.92}),chrome:new T.MeshStandardMaterial({color:0xe6ecf4,metalness:.96,roughness:.10})});
+    const rimBase=new T.MeshStandardMaterial({name:'GT vintage wheel dish',color:0x9ba1a5,metalness:.70,roughness:.34});
+    const rim=applyRimFinish(rimBase,opts.livery);
+    for(const w of wheels){
+      const sign=Math.sign(w.position.x), x=.111, r=w.position.y, rr=.216, side=sign<0;
+      // Keep the real W123 centre emblem (not the jagged surrounding face).
+      const cap=id==='w123'?w.children.find(o=>o.name==='Object_35'):null;
+      let capMatrix=null;
+      if(cap){
+        const inv=w.matrixWorld.clone().invert();
+        capMatrix=inv.multiply(cap.matrixWorld);
+        const cb=new T.Box3().setFromObject(cap,true), c=cb.getCenter(new T.Vector3()).applyMatrix4(w.matrixWorld.clone().invert());
+        capMatrix.premultiply(new T.Matrix4().makeTranslation(0,-c.y,-c.z));
+      }
+      for(const child of [...w.children])w.remove(child);
+      const profile=[[rr,-x*.89],[r*.79,-x*.99],[r*.92,-x],[r*.989,-x*.76],[r,-x*.60],
+        [r,-x*.34],[r*.986,-x*.30],[r*.986,-x*.24],[r,-x*.20],
+        [r,-x*.05],[r*.986,-x*.025],[r*.986,x*.025],[r,x*.05],
+        [r,x*.20],[r*.986,x*.24],[r*.986,x*.30],[r,x*.34],
+        [r,x*.60],[r*.989,x*.76],[r*.92,x],[r*.79,x*.99],[rr,x*.89],[rr,-x*.89]];
+      const tyre=new T.Mesh(wheelLathe(profile,seg),mats.rubber);
+      tyre.name='Vintage_Tyre';tyre.castShadow=tyre.receiveShadow=true;w.add(tyre);
+      // Stepped stamped steel rim with modestly convex centre hub, and
+      // rolled lip/conical dish. Original OEM dimensions, no decorative gaps.
+      const dish=[[0,x*.68],[rr*.24,x*.68],[rr*.33,x*.74],[rr*.43,x*.72],
+        [rr*.62,x*.54],[rr*.72,x*.50],[rr*.84,x*.69],[rr*.91,x*.90],
+        [rr*.98,x*.93],[rr,x*.87],[rr*.99,-x*.87],[rr*.90,-x*.87],[rr*.86,0],[0,0],[0,x*.68]];
+      const face=new T.Mesh(wheelLathe(dish,seg,side),rim);
+      face.name='Vintage_StockRim';w.add(face);
+      const lip=new T.Mesh(getTorusGeo(rr*.94,.006,7,seg),mats.chrome);
+      lip.rotation.y=Math.PI/2;lip.position.x=sign*x*.90;w.add(lip);
+      if(cap){
+        cap.matrixAutoUpdate=false;cap.matrix.copy(capMatrix);
+        // Centre chrome cap is retained with its original emblem, but
+        // soften harsh imported highlights on the tiny stamping.
+        if(cap.material?.color){cap.material=cap.material.clone();cap.material.roughness=.33;cap.material.metalness=.72;cap.material.transparent=false;cap.material.opacity=1;cap.material.depthWrite=true;}
+        w.add(cap);
+      }else{
+        const hub=new T.Mesh(getCylGeo(rr*.35,rr*.35,.025,seg),mats.chrome);
+        hub.rotation.z=Math.PI/2;hub.position.x=sign*x*.77;w.add(hub);
+      }
+      w.userData.radius=r;
+    }
+  }
+
+  // A second set of imported tyres has visible torn tread/white sidewall
+  // artifacts or pronounced faceting. Rebuild only the tyre, not the OEM
+  // rim, brake, steering pivot or fender.
+  const STOCK_TYRE_REPAIRS=Object.freeze({fx:'tire',bolan:'Tires',corolla:'DARK_GREY',sunny:'tire',civic01:'tire',santro2000:'Rubber'});
+  function repairStockTyres(wheels,id){
+    const materialName=STOCK_TYRE_REPAIRS[id];if(!materialName)return;
+    const T=window.THREE,rubber=new T.MeshStandardMaterial({name:'GT restored tyre rubber',color:0x121418,metalness:.04,roughness:.91});
+    for(const wheel of wheels){
+      const r=wheel.userData.radius||wheel.position.y;
+      wheel.updateWorldMatrix(true,true);
+      const inv=wheel.matrixWorld.clone().invert(),v=new T.Vector3(),parts=[];
+      let mn=Infinity,mx=-Infinity,bead=Infinity;
+      wheel.traverse(o=>{if(!o.isMesh||o.material?.name!==materialName)return;parts.push(o);const mat=inv.clone().multiply(o.matrixWorld),pos=o.geometry.attributes.position;
+        for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(mat);mn=Math.min(mn,v.x);mx=Math.max(mx,v.x);bead=Math.min(bead,Math.hypot(v.y,v.z));}
+      });
+      if(!parts.length||!Number.isFinite(mn)||mx-mn<.045||!(r>.15&&r<.65))continue;
+      const w=(mx-mn)*.5,offset=(mn+mx)*.5,rr=Math.max(r*.48,Math.min(r*.82,bead*.98));
+      const profile=[[rr,-w*.95],[r*.80,-w],[r*.92,-w],[r*.99,-w*.76],[r,-w*.53],[r,-w*.22],
+        [r*.986,-w*.16],[r*.986,-w*.09],[r,-w*.05],[r,w*.05],[r*.986,w*.09],[r*.986,w*.16],
+        [r,w*.22],[r,w*.53],[r*.99,w*.76],[r*.92,w],[r*.80,w],[rr,w*.95],[rr,-w*.95]];
+      for(const part of parts)part.removeFromParent();
+      const tyre=new T.Mesh(wheelLathe(profile,36),rubber);tyre.name='GT_RestoredStockTyre';tyre.position.x=offset;tyre.castShadow=tyre.receiveShadow=true;wheel.add(tyre);
+    }
+  }
+
+  // Ten original, period-appropriate aftermarket wheel faces. Factory
+  // remains the imported/restored OEM wheel and opts into none of these.
+  const CUSTOM_RIM_STYLES=Object.freeze({
+    'steel-slot':'Steel Slot','deep-dish':'Deep Dish','five-spoke':'Five Spoke',
+    'six-spoke':'Six Spoke','eight-spoke':'Eight Spoke','mesh':'Cross Mesh',
+    'basketweave':'Basketweave','turbine':'Turbine','split-five':'Split Five','rally-disc':'Rally Disc'
+  });
+  // Real taper/sweep in the plane of the wheel. Extrude the face so
+  // the openings have visible depth and reveal the brake rotor.
+  function customSpoke(r1,r2,a,b,w1,w2,depth,offset){
+    const T=window.THREE;
+    const point=(r,t,w)=>[r*Math.cos(t)-w*Math.sin(t),r*Math.sin(t)+w*Math.cos(t)];
+    const corners=[point(r1,a,-w1),point(r2,b,-w2),point(r2,b,w2),point(r1,a,w1)];
+    const shape=new T.Shape();shape.moveTo(...corners[0]);for(const p of corners.slice(1))shape.lineTo(...p);shape.closePath();
+    const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:1,steps:1});
+    g.rotateY(Math.PI/2);g.translate(offset-depth/2,0,0);
+    return g;
+  }
+  function mergeRimParts(parts){
+    const T=window.THREE;
+    const pos=[],norm=[],uv=[];
+    for(const entry of parts){
+      const g=entry.index?entry.toNonIndexed():entry;
+      pos.push(...g.attributes.position.array);norm.push(...g.attributes.normal.array);
+      if(g.attributes.uv)uv.push(...g.attributes.uv.array);
+      else for(let i=0;i<g.attributes.position.count;i++)uv.push(0,0);
+      if(g!==entry)g.dispose();entry.dispose();
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    return g;
+  }
+  function customRimFace(style,rr,out){
+    const T=window.THREE, seg=36, d=Math.min(.020,out*.18);
+    const face=(style==='deep-dish'?.43:style==='steel-slot'?.78:.73)*out;
+    const parts=[];
+    // Rolled outer bead seat + barrel with a genuine open centre.
+    parts.push(wheelLathe([[rr*.86,face-d],[rr*.91,out*.80],[rr*.98,out*.93],[rr,out*.82],[rr*.99,-out*.72],[rr*.91,-out*.72],[rr*.86,face-d]],seg));
+    // Add a small centre boss for the hub, no fake painted wheel disc.
+    parts.push(wheelLathe([[0,face+d],[rr*.19,face+d],[rr*.26,face],[rr*.25,face-d],[0,face-d],[0,face+d]],seg));
+    const spoke=(a,b,w1,w2,r1=.23,r2=.91,x=face)=>parts.push(customSpoke(rr*r1,rr*r2,a,b,rr*w1,rr*w2,d,x));
+    if(style==='rally-disc'){
+      // A solid reinforced disc with six bored vents, not flat dots.
+      const shape=new T.Shape();shape.absarc(0,0,rr*.87,0,Math.PI*2,false);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3, p=new T.Path();
+        p.absarc(Math.cos(a)*rr*.61,Math.sin(a)*rr*.61,rr*.115,0,Math.PI*2,true);shape.holes.push(p);
+      }
+      const disc=new T.ExtrudeGeometry(shape,{depth:d,curveSegments:12,bevelEnabled:false});
+      disc.rotateY(Math.PI/2);disc.translate(face-d/2,0,0);parts.push(disc);
+    }else if(style==='mesh'||style==='basketweave'){
+      const n=style==='mesh'?10:12;
+      // Alternating crossed pairs make a visible woven opening instead of
+      // repeated straight radial spokes. Basketweave uses a finer outer band.
+      for(let i=0;i<n;i++){
+        const a=i*Math.PI*2/n;
+        spoke(a-.085,a+.18,.028,.035,.22,.89,face-d*.15);
+        spoke(a+.085,a-.18,.028,.035,.22,.89,face+d*.15);
+      }
+      if(style==='basketweave')parts.push(wheelLathe([[rr*.67,face-d],[rr*.70,face-d],[rr*.70,face+d],[rr*.67,face+d],[rr*.67,face-d]],seg));
+    }else if(style==='split-five'){
+      for(let i=0;i<5;i++){const a=i*Math.PI*2/5;spoke(a-.026,a-.125,.040,.035);spoke(a+.026,a+.125,.040,.035);}
+    }else{
+      const config={
+        'steel-slot':[8,.085,.14,0],'deep-dish':[5,.085,.07,0],
+        'five-spoke':[5,.080,.095,0],'six-spoke':[6,.065,.055,.055],
+        'eight-spoke':[8,.043,.060,0],'turbine':[12,.036,.070,.34]
+      }[style];
+      const [count,w1,w2,sweep]=config;
+      for(let i=0;i<count;i++){const a=i*2*Math.PI/count;spoke(a,a+sweep,w1,w2);}
+      if(style==='steel-slot'){
+        // Stamped circular reinforcement ring near the wheel nut bosses.
+        parts.push(wheelLathe([[rr*.34,face],[rr*.38,face],[rr*.38,face+d],[rr*.34,face+d],[rr*.34,face]],seg));
+      }
+    }
+    return mergeRimParts(parts);
+  }
+  function installCustomRims(wheels,livery){
+    const style=livery?.rimStyle;
+    if(!Object.prototype.hasOwnProperty.call(CUSTOM_RIM_STYLES,style))return;
+    const T=window.THREE,seg=36;
+    const rubber=new T.MeshStandardMaterial({name:'GT custom tyre rubber',color:0x121418,metalness:.04,roughness:.91});
+    const discMat=new T.MeshStandardMaterial({name:'GT brake rotor',color:0x616972,metalness:.64,roughness:.48});
+    const rimBase=new T.MeshStandardMaterial({name:'GT '+style+' rim',color:style==='steel-slot'?0x8d97a3:0xbcc6cf,metalness:.77,roughness:.28});
+    const rim=applyRimFinish(rimBase,livery);
+    const nut=new T.MeshStandardMaterial({name:'GT wheel nuts',color:0x8e959b,metalness:.8,roughness:.25});
+    for(const wheel of wheels){
+      // Exact axle pivot remains live. Measure the existing tyre section on
+      // the local spin frame (not a rotated world AABB) including sidewalls
+      // and allow independent inboard/outboard offsets on asymmetric exports.
+      wheel.updateWorldMatrix(true,true);
+      const worldInv=wheel.matrixWorld.clone().invert(),v=new T.Vector3();
+      const r=wheel.userData.radius||wheel.position.y;
+      if(!(r>.15&&r<.65))continue;
+      let mn=Infinity,mx=-Infinity;
+      wheel.traverse(o=>{if(!o.isMesh)return;const mat=worldInv.clone().multiply(o.matrixWorld),pos=o.geometry?.attributes.position;if(!pos)return;
+        for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(mat);if(Math.hypot(v.y,v.z)>r*.72){mn=Math.min(mn,v.x);mx=Math.max(mx,v.x);}}
+      });
+      if(!Number.isFinite(mn)||!Number.isFinite(mx)||mx-mn<.06)continue;
+      const sign=Math.sign(wheel.position.x),mirrored=sign<0;
+      const w=(mx-mn)*.5,offset=(mn+mx)*.5,rr=r*(style==='steel-slot'?.60:.68);
+      const tyreProfile=[[rr,-w*.91],[r*.80,-w],[r*.92,-w],[r*.99,-w*.76],[r,-w*.55],[r,-w*.20],
+        [r*.988,-w*.10],[r*.988,w*.10],[r,w*.20],[r,w*.55],[r*.99,w*.76],[r*.92,w],[r*.80,w],[rr,w*.91],[rr,-w*.91]];
+      // Leave mechanical state and overall section/radius unchanged; only
+      // the visual wheel assembly changes. Removed imported parts stay in
+      // cached source GLB, never mutated.
+      for(const child of [...wheel.children])wheel.remove(child);
+      const tyre=new T.Mesh(wheelLathe(tyreProfile,seg),rubber);tyre.castShadow=tyre.receiveShadow=true;tyre.name='GT_CustomTyre';tyre.position.x=offset;wheel.add(tyre);
+      const faceGeo=customRimFace(style,rr,w);
+      if(mirrored)faceGeo.rotateY(Math.PI);
+      const face=new T.Mesh(faceGeo,rim);face.name='GT_CustomRim_'+style;face.userData.rimStyle=style;face.castShadow=face.receiveShadow=true;face.position.x=offset;wheel.add(face);
+      const rotor=new T.Mesh(getCylGeo(rr*.77,rr*.77,Math.min(.026,w*.27),24),discMat);
+      rotor.rotation.z=Math.PI/2;rotor.position.x=offset+sign*w*.19;rotor.name='GT_CustomBrakeRotor';wheel.add(rotor);
+      // Lug nuts mounted to the raised centre boss. Keep hardware separate
+      // from the selected rim finish/color.
+      const hubX=w*(style==='deep-dish'?.43:style==='steel-slot'?.78:.73);
+      const lugParts=[];
+      for(let i=0;i<5;i++){const a=i*Math.PI*2/5;
+        const g=new T.CylinderGeometry(rr*.046,rr*.046,.012,6);g.rotateZ(Math.PI/2);g.translate(sign*(hubX+.012),Math.cos(a)*rr*.145,Math.sin(a)*rr*.145);lugParts.push(g);}
+      const lugs=new T.Mesh(mergeRimParts(lugParts),nut);lugs.name='GT_CustomLugs';lugs.position.x=offset;wheel.add(lugs);
+      wheel.userData.rimStyle=style;
+    }
+  }
+
   function buildCar(car, colorHex, opts) {
     car = car || {};
     opts = opts || {};
@@ -1669,9 +1874,12 @@
         if (prof.mudflaps && zz === axR) {
           addBox(g, tireW * 0.92, wr * 0.55, 0.025, sx * trackW, wr * 0.42, zz - wr * 1.05, mats.trim);
         }
-        wheels.push(addWheel(g, sx * trackW, wr, zz, wr, tireW, wStyle, mats, high));
+        const wheel=addWheel(g, sx * trackW, wr, zz, wr, tireW, wStyle, mats, high);
+        wheel.userData.radius=wr;wheel.userData.front=zz===axF;wheel.rotation.order='YXZ';wheels.push(wheel);
       }
     }
+
+    installCustomRims(wheels,opts.livery);
 
     // Optional forward headlight spotlight + soft feathered gradient beams for player car
     let headCones = [];
@@ -2877,18 +3085,14 @@
       addBox(root, Math.max(0.8, (size.x || targetW) * 0.76), 0.05, targetL * 0.72, 0, 0.24, 0, wellMat);
     }
 
-    // The W123 tread has open longitudinal grooves through which the
-    // wheel barrel is visible. Back the grooves without capping the hub.
-    if(carIdStr==='w123'){
-      const key='w123-tread-liner';
-      if(!GEO_CACHE.has(key))GEO_CACHE.set(key,markShared(
-        new THREE.CylinderGeometry(.309,.309,.188,36,1,true).rotateZ(Math.PI/2)));
-      for(const wheel of wheels){
-        const rubber=wheel.children.find(o=>o.material?.name==='tire');
-        if(rubber)wheel.add(new THREE.Mesh(GEO_CACHE.get(key),rubber.material));
-      }
-    }
+    // The vintage Mercedes GLBs' tyres have torn tread islands and their
+    // hubcaps are faceted/warped. Rebuild those exact wheel envelopes, not
+    // the axles/body; conserve axle centres, sidewall section and stock dish.
+    if(carIdStr==='w123'||carIdStr==='merc70')repairVintageWheels(wheels,carIdStr,opts);
+    else repairStockTyres(wheels,carIdStr);
+
     paintRimWheels(wheels,carIdStr,opts.livery);
+    installCustomRims(wheels,opts.livery);
     const removedFactoryMirrorTriangles=removeFactoryCabinMirror(inner,carIdStr);
     if (opts.detail==='race') {
       const lenses=raceLenses(inner);
@@ -3036,7 +3240,7 @@
     if(d.cabinGlow){const k=envelope(d.cabinMode);d.cabinGlow.intensity=.36*k*lighting;for(const m of d.neonGlass||[])m.emissiveIntensity=.055*k*lighting;}
     return !steady&&[d.underMode,d.cabinMode].some(m=>m==='pulse'||m==='music');
   }
-  function appearanceKey(l){return [l.bodyFinish,l.rimColor,l.rimFinish,l.tintColor,l.tintStrength,l.underColor,l.underMode,l.cabinColor,l.cabinMode].join('/');}
+  function appearanceKey(l){return [l.bodyFinish,l.rimColor,l.rimFinish,l.rimStyle||'factory',l.tintColor,l.tintStrength,l.underColor,l.underMode,l.cabinColor,l.cabinMode].join('/');}
   function buildCarWithExternal(car, colorHex, opts) {
     const id = car && car.id ? String(car.id) : '';
     if (id && EXTERNAL_MODELS.has(id)) {
@@ -3053,6 +3257,8 @@
   window.NFSCarModels = {
     buildCar: buildCarWithExternal,
     appearanceKey, updateAppearance,
+    rimStyles:CUSTOM_RIM_STYLES,
+    isRimStyleAvailable: id => GLB_MANIFEST.has(id)||typeof id==='string',
     buildTrafficBox,
     registerExternalModel,
     loadExternalModel,

@@ -54,7 +54,15 @@ function verifyWheels(id, model, wheels, scene, removedFactoryMirror=0) {
     assert.ok(new THREE.Box3().setFromObject(o,true).min.y>.05,id+' static tread on '+o.name);
   });
   if (['fx','mehran','swift','civic95'].includes(id)) {
-    assert.equal(triangleCount(model),triangleCount(scene)-removedFactoryMirror,id+' lost or duplicated non-mirror triangles');
+    let tyreDelta=0;
+    if(id==='fx'){
+      let beforeTyres=0,afterTyres=0;
+      scene.traverseVisible(o=>{if(o.isMesh&&o.material?.name==='tire')beforeTyres+=(o.geometry.index||o.geometry.attributes.position).count/3;});
+      for(const w of wheels)w.traverseVisible(o=>{if(o.isMesh&&o.material?.name==='GT restored tyre rubber')afterTyres+=(o.geometry.index||o.geometry.attributes.position).count/3;});
+      assert.ok(beforeTyres>0&&afterTyres>0,'FX restoration must replace actual tyres');
+      tyreDelta=afterTyres-beforeTyres;
+    }
+    assert.equal(triangleCount(model),triangleCount(scene)-removedFactoryMirror+tyreDelta,id+' lost or duplicated non-mirror/non-restored-tyre triangles');
   }
 }
 async function run() {
