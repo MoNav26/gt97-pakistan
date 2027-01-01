@@ -3,6 +3,54 @@
 (function(root) {
   'use strict';
   const pools=new WeakMap(), pending=new Map();
+  // Guard the full closed route, not merely the lateral limit at a plot's
+  // anchor. A long surveyed ring may reach a completely unrelated return leg.
+  // Sample every segment at its midpoint and endpoints, reserving half the
+  // maximum sample gap in addition to asphalt, shoulder and projecting fascia.
+  const roadBins=new WeakMap(), roadCell=24, roadReserve=10.6;
+  function routeSamples(route) {
+    let entry=roadBins.get(route);
+    if(entry)return entry;
+    const bins=new Map();let gap=0;
+    for(let i=0;i<route.N;i++){
+      const j=(i+1)%route.N;
+      const ax=-route.east[i],az=route.north[i],bx=-route.east[j],bz=route.north[j];
+      gap=Math.max(gap,Math.hypot(bx-ax,bz-az)/4);
+      for(const [x,z] of [[ax,az],[(ax+bx)/2,(az+bz)/2]]){
+        const k=Math.floor(x/roadCell)+':'+Math.floor(z/roadCell);
+        if(!bins.has(k))bins.set(k,[]);
+        bins.get(k).push([x,z]);
+      }
+    }
+    entry={bins,margin:roadReserve+gap};
+    roadBins.set(route,entry);return entry;
+  }
+  function roadClear(route,ring,station=null) {
+    if(ring.length<6||ring.length%2||!ring.every(Number.isFinite))return false;
+    const c=station===null?1:Math.cos(route.heading[station]);
+    const s=station===null?0:Math.sin(route.heading[station]);
+    const ox=station===null?0:-route.east[station],oz=station===null?0:route.north[station];
+    const pts=[];let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+    for(let i=0;i<ring.length;i+=2){
+      const x=ox+c*ring[i]-s*ring[i+1],z=oz+s*ring[i]+c*ring[i+1];
+      pts.push([x,z]);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z);
+    }
+    const {bins,margin}=routeSamples(route),sq=margin*margin;
+    for(let iz=Math.floor((t-margin)/roadCell);iz<=Math.floor((b+margin)/roadCell);iz++)
+      for(let ix=Math.floor((l-margin)/roadCell);ix<=Math.floor((r+margin)/roadCell);ix++)
+        for(const [x,z] of bins.get(ix+':'+iz)||[]){
+          if(x<l-margin||x>r+margin||z<t-margin||z>b+margin)continue;
+          let inside=false;
+          for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+            const [a,bb]=pts[j],[cc,d]=pts[i],dx=cc-a,dz=d-bb;
+            const f=Math.max(0,Math.min(1,((x-a)*dx+(z-bb)*dz)/(dx*dx+dz*dz||1)));
+            if((x-a-f*dx)**2+(z-bb-f*dz)**2<sq)return false;
+            if((d>z)!==(bb>z)&&x<(a-cc)*(z-d)/(bb-d)+cc)inside=!inside;
+          }
+          if(inside)return false;
+        }
+    return true;
+  }
   // A script also works when the game is opened directly from disk.
   function load(id) {
     if (root.GTInfill?.[id] || !Object.hasOwn(wallPalettes,id)) return Promise.resolve();
@@ -610,7 +658,7 @@
       const vert=(x,y,z,u,v,col,shade)=>{ps.push(x,y,z);uv.push(u,v);color(col,shade);};
       for(let index=0;index<rows.length;index++){
         const [h,hint,...ring]=rows[index];
-        if(ring.length<6||ring.length%2||conflicts(ring))continue;
+        if(ring.length<6||ring.length%2||conflicts(ring)||!roadClear(route,ring))continue;
         const coords=[],ground=[];
         for(let i=0;i<ring.length;i+=2){
           const g=surface(ring[i],ring[i+1]);
@@ -701,7 +749,7 @@
     for(const chunk of woods.keys())byChunk.set(chunk,[]);
     const retired=new Set(matched?extra.period?.omit:[]);
     for (const [index,row] of rows.entries()) {
-      if (retired.has(index)) continue;
+      if (retired.has(index) || !roadClear(route,row.slice(2),row[0])) continue;
       const chunk=Math.floor(row[0]/40);
       if (!byChunk.has(chunk)) byChunk.set(chunk,[]);
       byChunk.get(chunk).push(index);
@@ -873,5 +921,5 @@
       }
     }
   }
-  root.GTCityBlocks={update,load};
+  root.GTCityBlocks={update,load,roadClear};
 })(window);
