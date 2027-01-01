@@ -26,7 +26,7 @@ with sync_playwright() as pw:
   pg.on('response',lambda r: bad.append((r.status,r.url)) if r.status>=400 and r.url.startswith(url) else None)
   pg.goto(url,wait_until='domcontentloaded',timeout=90000)
   wait(pg,'!!window.NFS_GAME')
-  assert pg.locator('meta[name="application-version"]').get_attribute('content')=='87.0'
+  assert pg.locator('meta[name="application-version"]').get_attribute('content')=='88.0'
   pg.evaluate("""quality=>{Object.assign(NFS_GAME.save.settings,{music:false,sfx:false,quality,routeLayout:'arcade'});
    window.v87Tiles=0;const add=THREE.Scene.prototype.add;
    THREE.Scene.prototype.add=function(...items){for(const item of items){if(item?.name==='OpenCities middle-distance tile')window.v87Tiles++;}return add.apply(this,items);};

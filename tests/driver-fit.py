@@ -81,4 +81,3 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    print('Failures',[(x['id'],x['profile'],x['badPose']) for x in bad],flush=True)
    raise SystemExit(2)
   print('PASS',len(results),'profiles × 4 poses; all floors, roofs, side clearance and restored camera checked.',flush=True)
-

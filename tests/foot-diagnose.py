@@ -21,4 +21,3 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
      if k in o: (root/'scratch'/f'foot-{id}-{k}.jpg').write_bytes(base64.b64decode(o.pop(k).split(',')[1]))
     print(id,o['profile'],'feet',o['bounds']['feet'],'legs',o['bounds']['legs'],'ray',[(round(x['x'],2),round(x['z'],2),x['hits'][:1]) for x in o['ray'][::3]],flush=True);result.append(o)
   (root/'scratch'/'foot-measured.json').write_text(json.dumps(result,indent=2));browser.close()
-
