@@ -66,7 +66,7 @@ class Element {
     this.height = 180;
     this.textContent = '';
     this.innerHTML = '';
-    this.value = '';
+    this.value = id === 'appearanceTarget' ? 'color' : '';
     this.disabled = false;
     this.parentElement = parentStub;
     this._ctx = makeContext2d(this);
@@ -75,6 +75,7 @@ class Element {
   addEventListener() {}
   removeEventListener() {}
   appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
+  replaceChildren(...children) { this.children = []; children.forEach(child => this.appendChild(child)); }
   remove() {}
   querySelector() { return null; }
   querySelectorAll() { return []; }
@@ -168,6 +169,7 @@ const context = {
   parseFloat,
   isFinite,
   Image: class { constructor() { this.complete = false; this.naturalWidth = 0; } },
+  Option: class extends Element { constructor(label, value) { super('option'); this.textContent = label; this.value = value; } },
   localStorage: { getItem: key => local.get(key) || null, setItem: (key, value) => local.set(key, String(value)) },
   matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
   addEventListener: (type, fn) => listeners.set(`window:${type}`, fn),

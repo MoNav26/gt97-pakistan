@@ -5355,27 +5355,41 @@ body.touch-scheme-buttons .tsteer-btns { display: flex !important; }
 }
 .upg-btn:disabled { opacity: 0.55; cursor: default; }
 .upg-top { display: flex; justify-content: space-between; width: 100%; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.paint-custom{margin:3px 0 6px;border:1px solid #6b79954d;background:#0b1625c9;border-radius:4px;padding:6px;font-size:11px;color:#d9e4ef}
-.paint-custom summary{cursor:pointer;color:#ffd18a;font-weight:700;letter-spacing:.035em;padding:3px 2px}
-.paint-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:5px;margin:6px 0}
-.paint-controls label{display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:600}
-.paint-controls input,.paint-controls select,.paint-controls button{box-sizing:border-box;width:100%;min-height:30px;background:#101b2c;color:#f0f3f7;border:1px solid #7c8da24f;border-radius:3px;padding:3px;font:inherit;cursor:pointer}
-.paint-controls input[type=color]{height:34px;padding:2px}
-.paint-controls button{grid-column:1/-1;min-height:25px;color:#f4cc91}
-.paint-controls :disabled{opacity:.45;cursor:not-allowed}
-.appearance-selector{border-top:1px solid #7382a13d;padding:4px 0 1px;display:grid;gap:3px}
-.appearance-target{display:flex;align-items:center;gap:5px;font-size:10px;color:#e7d6b6}
-.appearance-target select,.appearance-numbers input{background:#101b2c;color:#fff;border:1px solid #71819d78;border-radius:3px;font:inherit;padding:3px;min-width:0}
-.appearance-target select{flex:1;padding:3px 5px}
-.appearance-tools{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(66px,.65fr);align-items:center;gap:6px}
-.appearance-wheel{width:72px;height:72px;max-width:100%;aspect-ratio:1;border-radius:50%;position:relative;cursor:crosshair;touch-action:none;background:radial-gradient(circle,#fff,transparent 72%),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 0 1px #9cabc4}
-.appearance-wheel i{position:absolute;width:9px;height:9px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 2px 1px #000}
-.appearance-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.appearance-palette button{height:14px;min-width:0;border:1px solid #adbac36b;padding:0;cursor:pointer;border-radius:1px}.appearance-palette button[aria-pressed=true]{outline:2px solid #ffd26f;outline-offset:1px}
-.appearance-numbers{display:grid;grid-template-columns:1fr 1fr;gap:3px}.appearance-numbers label{min-width:0;font-size:9px;display:flex;flex-direction:column;color:#deebfa}.appearance-numbers input{width:100%;font-size:11px;height:22px;padding:2px;box-sizing:border-box}.appearance-hex{grid-column:auto}
-#garage .preview-paint-bay .paint-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.paint-controls label{white-space:normal!important}.paint-controls button{grid-column:auto;min-width:0}.paint-controls input[type=range]{padding:0;accent-color:#f6b743}
-@media(max-width:420px){.appearance-tools{grid-template-columns:64px minmax(0,1fr) 83px;gap:4px}.appearance-wheel{width:60px;height:60px}.appearance-palette button{height:12px}}
 
-.paint-availability{font-size:9px;line-height:1.3;color:#b6c7d8;padding:2px}
+.paint-custom{margin:0;border:1px solid #7386a34d;background:#081320ba;border-radius:6px;padding:9px;font-size:12px;color:#d9e4ef;min-width:0}
+.appearance-selector{display:grid;gap:7px;min-width:0}
+.appearance-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.appearance-target{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:#ffdb9a;font-weight:700}
+.appearance-target select,.appearance-context select,.appearance-numbers input,.appearance-reset{min-width:0;color:#f5f7fa;background:#15243a;border:1px solid #7487a288;border-radius:4px;font:inherit;box-sizing:border-box}
+.appearance-target select{flex:1;min-height:34px;padding:4px 6px;cursor:pointer}
+.appearance-chip{display:flex;align-items:center;gap:5px;color:#d8e4ee;font-size:10px;font-variant-numeric:tabular-nums;letter-spacing:.025em;white-space:nowrap}
+.appearance-chip i{height:20px;width:20px;border:1px solid #e5ecf1;border-radius:3px;display:block}
+.appearance-tools{display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,112px);align-items:center;gap:8px;min-width:0}
+.appearance-wheel{width:96px;max-width:100%;aspect-ratio:1;border-radius:50%;position:relative;cursor:crosshair;touch-action:none;background:radial-gradient(circle,#fff,transparent 72%),conic-gradient(from 90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red);box-shadow:0 0 0 1px #9cabc4}
+.appearance-wheel i{position:absolute;width:12px;height:12px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 2px 1px #000}
+.appearance-swatches{min-width:0;display:grid;gap:4px}
+.appearance-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;min-width:0}
+.appearance-palette button{height:20px;min-width:0;border:1px solid #adbac38c;padding:0;cursor:pointer;border-radius:3px}
+.appearance-palette button[data-color]{box-shadow:inset 0 -3px 0 #f0cc88}
+.appearance-palette button[aria-pressed=true]{outline:2px solid #ffd26f;outline-offset:1px}
+.appearance-palette-caption{font-size:9px;color:#bac9da;line-height:1.25}
+.appearance-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+.appearance-numbers label{min-width:0;font-size:10px;display:flex;flex-direction:column;gap:2px;color:#deebfa}
+.appearance-numbers input{width:100%;font-size:12px;height:29px;padding:3px}
+.appearance-hex{grid-column:1/-1}
+.appearance-context{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:6px;align-items:end;min-width:0;border-top:1px solid #7487a244;padding-top:6px}
+.appearance-context label{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:10px;color:#deebfa}
+.appearance-context select,.appearance-context input,.appearance-reset{width:100%;min-height:32px;min-width:0;padding:4px 6px;font-size:12px;cursor:pointer}
+.appearance-context input[type=range]{accent-color:#ffd26f;padding:0;cursor:pointer}
+.appearance-reset{color:#ffe0a4;white-space:normal;max-width:125px}
+.appearance-selector [hidden]{display:none!important}
+.appearance-selector :disabled{opacity:.45;cursor:not-allowed}
+.appearance-wheel[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.appearance-selector :focus-visible{outline:2px solid #ffd26f;outline-offset:2px}
+@media(max-width:1150px){.appearance-tools{grid-template-columns:76px minmax(0,1fr);gap:6px}.appearance-wheel{width:74px}.appearance-numbers{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,.7fr)) minmax(0,1.6fr)}.appearance-hex{grid-column:auto}.appearance-palette{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media(max-width:520px),(pointer:coarse){.appearance-target select,.appearance-context select,.appearance-reset{min-height:38px}.appearance-palette button{height:25px}.appearance-numbers input{height:34px;font-size:14px}.appearance-wheel{width:86px}.appearance-tools{grid-template-columns:86px minmax(0,1fr)}}
+@media(max-width:360px){.appearance-tools{grid-template-columns:68px minmax(0,1fr)}.appearance-wheel{width:66px}.appearance-palette{grid-template-columns:repeat(6,minmax(0,1fr))}.appearance-context{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.appearance-reset{grid-column:1/-1;max-width:none}}
+.paint-availability{font-size:10px;line-height:1.25;color:#b6c7d8;margin:0}
 .upg-pips { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; width:100%; height:4px; margin:2px 0; }
 .upg-pips i { background:#546277; border-radius:1px; opacity:.6; }
 .upg-pips i.on { background:linear-gradient(90deg,#d37d32,#ffc76c); opacity:1; }
@@ -6783,16 +6797,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 <style>
 /* Compact showroom: the paint bay directly follows the real car preview. */
 #garage .preview-paint-bay{flex:0 0 auto;padding:6px 9px;display:grid;gap:2px;min-width:0}
-#garage .preview-paint-bay .color-bay{justify-content:center;gap:7px;padding:1px 0}
-#garage .preview-paint-bay .color-label{white-space:normal;min-width:0}
-#garage .preview-paint-bay .paint-custom{margin:0;padding:3px 6px;border-color:#596b8650}
-#garage .preview-paint-bay .paint-custom summary{padding:3px 0}
-#garage .preview-paint-bay .paint-controls{grid-template-columns:minmax(0,.75fr) minmax(0,1.2fr) minmax(0,.85fr);gap:4px 6px;margin:3px 0;align-items:end}
-#garage .preview-paint-bay .paint-controls label{min-width:0;gap:1px;white-space:nowrap}
-#garage .preview-paint-bay .paint-controls button{grid-column:auto;min-height:27px}
-#garage .preview-paint-bay .paint-controls input,
-#garage .preview-paint-bay .paint-controls select{min-height:27px;height:27px;min-width:0}
-#garage .preview-paint-bay .paint-availability{font-size:9px;margin:0}
+#garage .preview-paint-bay .paint-custom{margin:0;border-color:#596b8650}
 #garage .garage-story{flex:0 0 auto;background:#0b1625b0;border:1px solid #63758d44;border-radius:4px;padding:5px;color:#efd29c;font-size:10px}
 #garage .garage-story summary{cursor:pointer;font-weight:700;padding:2px}
 #garage .garage-story .detail-blurb,#garage .garage-story .fact{display:block!important;padding:3px 0;margin:0}
@@ -6852,7 +6857,6 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #garage[data-garage-tab="tuning"] .garage-listpane{display:none!important}
  #garage .preview-paint-bay{padding:4px 5px}
  #garage .preview-paint-bay .paint-availability{font-size:8px;line-height:1.15}
- #garage .preview-paint-bay .paint-controls input,#garage .preview-paint-bay .paint-controls select,#garage .preview-paint-bay .paint-controls button{height:25px;min-height:25px;font-size:10px}
 }
 </style>
 
@@ -7630,49 +7634,40 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             </div>
             <div class="showroom-foot">
               <span class="light-bank" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <span class="showroom-note">Rotate with ← → · paint bay below</span>
-            </div>
-            <div class="preview-paint-bay panel" aria-label="Live car paint and wheel customization">
-            <div class="color-bay">
-              <span class="color-label">Paint</span>
-              <div id="garageColors" class="colors">
-                <button class="swatch on" type="button" style="background:#f2efe4" aria-label="Ivory"></button>
-                <button class="swatch" type="button" style="background:#c6d2dd" aria-label="Silver"></button>
-                <button class="swatch" type="button" style="background:#8d1c24" aria-label="Maroon"></button>
-                <button class="swatch" type="button" style="background:#1c3350" aria-label="Navy"></button>
-                <button class="swatch" type="button" style="background:#c8a24a" aria-label="Gold"></button>
-                <button class="swatch" type="button" style="background:#2d5a45" aria-label="Green"></button>
-              </div>
+              <span class="showroom-note">Rotate with ← → · customize below</span>
             </div>
 
-            <details id="paintCustom" class="paint-custom" open>
-              <summary>Appearance · paint, tint &amp; neon</summary>
-              <div class="appearance-selector" aria-label="Shared color selector">
-                <label class="appearance-target">Edit color <select id="appearanceTarget"><option value="color">Body</option><option value="rimColor">Wheels</option><option value="tintColor">Glass</option><option value="underColor">Underbody neon</option><option value="cabinColor">Cabin neon</option></select></label>
-                <div class="appearance-tools">
-                  <div id="appearanceWheel" class="appearance-wheel" title="Choose hue and saturation" role="img" aria-label="Hue and saturation wheel"><i id="appearanceWheelMark"></i></div>
-                  <div id="appearancePalette" class="appearance-palette" role="group" aria-label="Classic color patches"></div>
-                  <div class="appearance-numbers"><label>H° <input id="appearanceH" type="number" min="0" max="359" step="1"></label><label>S% <input id="appearanceS" type="number" min="0" max="100" step="1"></label><label>B% <input id="appearanceB" type="number" min="0" max="100" step="1"></label><label class="appearance-hex">HEX <input id="appearanceHex" type="text" maxlength="7" spellcheck="false" aria-label="Hexadecimal color"></label></div>
+            <div class="preview-paint-bay panel" aria-label="Live car appearance customization">
+              <section id="paintCustom" class="paint-custom" aria-label="Appearance">
+                <div class="appearance-selector">
+                  <div class="appearance-header">
+                    <label class="appearance-target">Customize <select id="appearanceTarget">
+                      <option value="color">Body paint</option><option value="rimColor">Wheels &amp; rims</option><option value="tintColor">Window tint</option><option value="underColor">Underglow</option><option value="cabinColor">Interior light</option>
+                    </select></label>
+                    <span class="appearance-chip" aria-label="Current color"><i id="appearanceCurrentSwatch" aria-hidden="true"></i><span id="appearanceCurrentLabel">Factory</span></span>
+                  </div>
+                  <div class="appearance-tools" id="appearanceColorTools">
+                    <div id="appearanceWheel" class="appearance-wheel" title="Pick hue and saturation; arrow keys adjust" role="slider" tabindex="0" aria-label="Color wheel hue; left and right adjust hue, up and down adjust saturation" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"><i id="appearanceWheelMark" aria-hidden="true"></i></div>
+                    <div class="appearance-swatches">
+                      <div id="appearancePalette" class="appearance-palette" role="group" aria-label="Color patches"></div>
+                      <span class="appearance-palette-caption" id="appearancePaletteCaption">Factory colors marked in gold.</span>
+                    </div>
+                    <div class="appearance-numbers">
+                      <label>Hue ° <input id="appearanceH" type="number" min="0" max="359" step="1" inputmode="numeric"></label>
+                      <label>Sat. % <input id="appearanceS" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+                      <label>Bright. % <input id="appearanceB" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+                      <label class="appearance-hex">HEX <input id="appearanceHex" type="text" maxlength="7" spellcheck="false" aria-label="Hexadecimal color"></label>
+                    </div>
+                  </div>
+                  <div class="appearance-context" id="appearanceContext">
+                    <label id="appearanceOptionWrap"><span id="appearanceOptionLabel">Finish</span><select id="appearanceOption"></select></label>
+                    <label id="appearanceRimStyleWrap" hidden>Rim design <select id="rimStylePicker"></select></label>
+                    <label id="appearanceTintWrap" hidden><span>Tint strength · <output id="appearanceTintValue" for="glassTintStrength">0%</output></span><input id="glassTintStrength" type="range" min="0" max="75" step="5" value="0"></label>
+                    <button id="appearanceReset" class="appearance-reset" type="button">Reset paint</button>
+                  </div>
+                  <p id="paintAvailability" class="paint-availability" role="status"></p>
                 </div>
-              </div>
-              <div class="paint-controls">
-                <label for="bodyColorPicker">Body color <input id="bodyColorPicker" type="color" value="#b5bcc7"></label>
-                <label for="bodyFinishPicker">Body finish <select id="bodyFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="pearl">Pearlescent</option></select></label>
-                <button id="bodyPaintReset" type="button">Reset body</button>
-                <label for="rimColorPicker">Wheel color <input id="rimColorPicker" type="color" value="#b5bcc7"></label>
-                <label for="rimFinishPicker">Wheel finish <select id="rimFinishPicker"><option value="factory">Factory</option><option value="gloss">Gloss</option><option value="satin">Satin</option><option value="matte">Matte</option><option value="metallic">Metallic</option><option value="polished">Polished metal</option></select></label>
-                <button id="rimPaintReset" type="button">Reset wheels</button>
-                <label for="glassTintColor">Glass tint <input id="glassTintColor" type="color" value="#24415b"></label>
-                <label for="glassTintStrength">Tint strength <input id="glassTintStrength" type="range" min="0" max="75" step="5" value="0"></label>
-                <button id="glassReset" type="button">Factory glass</button>
-                <label for="underColor">Underbody <input id="underColor" type="color" value="#29bfff"></label>
-                <label for="underMode">Underglow <select id="underMode"><option value="off">Off</option><option value="steady">Steady</option><option value="pulse">Pulse</option><option value="music">Music</option></select></label>
-                <label for="cabinColor">Cabin / footwell <input id="cabinColor" type="color" value="#36c7ff"></label>
-                <label for="cabinMode">Cabin glow <select id="cabinMode"><option value="off">Off</option><option value="steady">Steady</option><option value="pulse">Pulse</option><option value="music">Music</option></select></label>
-                <button id="neonReset" type="button">Lights off</button>
-              </div>
-              <p id="paintAvailability" class="paint-availability"></p>
-            </details>
+              </section>
             </div>
             <nav class="garage-compact-tabs" aria-label="Compact garage views">
               <button id="garageTabCars" type="button" aria-pressed="true">CARS</button>
@@ -14381,13 +14376,16 @@ window.NFS_CAR_PHOTOS = {};
 
   const bodyFinishes=['factory','gloss','satin','matte','metallic','pearl'];
   const rimFinishes=['factory','gloss','satin','matte','metallic','polished'];
+
+  const rimStyleLabels={'factory':'Factory','steel-slot':'Slotted steel','deep-dish':'Deep dish','five-spoke':'Five spoke','six-spoke':'Six spoke','eight-spoke':'Eight spoke','mesh':'Mesh','basketweave':'Basketweave','turbine':'Turbine','split-five':'Split five spoke','rally-disc':'Rally disc'};
+  const availableRimStyles=()=>window.NFSCarModels?.rimStyles||rimStyleLabels;
   const validHex=v=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null;
   function getLivery(carId){
     const l=save.liveries?.[carId]||{};
     return {
       preset:Number.isInteger(l.preset)?clamp(l.preset,0,5):clamp(save.color|0,0,5),
       color:validHex(l.color),bodyFinish:bodyFinishes.includes(l.bodyFinish)?l.bodyFinish:'factory',
-      rimColor:validHex(l.rimColor),rimFinish:rimFinishes.includes(l.rimFinish)?l.rimFinish:'factory',
+      rimColor:validHex(l.rimColor),rimFinish:rimFinishes.includes(l.rimFinish)?l.rimFinish:'factory',rimStyle:Object.hasOwn(rimStyleLabels,l.rimStyle)?l.rimStyle:'factory',
       tintColor:validHex(l.tintColor)||'#24415b',tintStrength:clamp(Number(l.tintStrength)||0,0,.75),
       underColor:validHex(l.underColor)||'#29bfff',underMode:['off','steady','pulse','music'].includes(l.underMode)?l.underMode:'off',
       cabinColor:validHex(l.cabinColor)||'#36c7ff',cabinMode:['off','steady','pulse','music'].includes(l.cabinMode)?l.cabinMode:'off'
@@ -14397,7 +14395,6 @@ window.NFS_CAR_PHOTOS = {};
     return livery.color || car.colors[livery.preset] || car.colors[0];
   }
   const classicColors=['#000000','#808080','#c0c0c0','#ffffff','#800000','#ff0000','#808000','#ffff00','#008000','#00ff00','#008080','#00ffff','#000080','#0000ff','#800080','#ff00ff','#d96e25','#ffcc66','#8c4827','#cdb99a','#24415b','#29bfff','#36c7ff','#ff489b'];
-  let appearancePaletteReady=false;
   function hexHSV(hex){
     const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
     const h=!d?0:60*(mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4);
@@ -14408,27 +14405,93 @@ window.NFS_CAR_PHOTOS = {};
     const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0');};
     return '#'+f(5)+f(3)+f(1);
   }
+
   function appearanceColor(){
-    const l=getLivery(CARS[selectedCarIdx].id),target=$('appearanceTarget').value;
-    return target==='color'?paintColor(CARS[selectedCarIdx],l):l[target]||'#b5bcc7';
+    const c=CARS[selectedCarIdx],l=getLivery(c.id),target=$('appearanceTarget').value;
+    return target==='color'?paintColor(c,l):l[target]||'#b5bcc7';
+  }
+  const appearanceOptions={
+    factory:'Factory',gloss:'Gloss',satin:'Satin',matte:'Matte',metallic:'Metallic',pearl:'Pearlescent',polished:'Polished metal',
+    off:'Off',steady:'Steady',pulse:'Pulse',music:'Music sync'
+  };
+  function appearanceState(){
+    const car=CARS[selectedCarIdx], target=$('appearanceTarget').value, l=getLivery(car.id);
+    const paintOK=window.NFSCarModels?.isPaintable?.(car.id)!==false, wheelOK=window.NFSCarModels?.isWheelPaintable?.(car.id)!==false;
+    const wheelStyleOK=window.NFSCarModels?.isRimStyleAvailable?.(car.id)!==false;
+    const info={
+      color:{option:'bodyFinish',options:bodyFinishes,optionLabel:'Finish',reset:'Factory paint',help:'Factory paint shades are marked in gold.',colorOK:paintOK,resetOK:paintOK},
+      rimColor:{option:'rimFinish',options:rimFinishes,optionLabel:'Finish',reset:'Factory wheels',help:'Rim design and finish are independent.',colorOK:wheelOK,resetOK:wheelOK||wheelStyleOK},
+      tintColor:{reset:'Clear tint',help:'Tint only affects glass surfaces. Pick a tint and adjust its strength.',colorOK:true,resetOK:true},
+      underColor:{option:'underMode',options:['off','steady','pulse','music'],optionLabel:'Light behavior',reset:'Turn off',help:'Music sync follows the soundtrack. Choosing a color turns the light on.',colorOK:true,resetOK:true},
+      cabinColor:{option:'cabinMode',options:['off','steady','pulse','music'],optionLabel:'Light behavior',reset:'Turn off',help:'Music sync follows the soundtrack. Choosing a color turns the light on.',colorOK:true,resetOK:true}
+    }[target];
+    return {car,target,l,info,wheelStyleOK};
+  }
+  function populateAppearanceOptions(el, entries, key){
+    if(el._appearanceKey===key)return;
+    el.replaceChildren(...entries.map(([id,label])=>new Option(label,id)));
+    el._appearanceKey=key;
   }
   function syncAppearancePicker(){
     if(!$('appearanceTarget'))return;
-    const color=appearanceColor(),[h,s,b]=hexHSV(color);
+    const {car,target,l,info,wheelStyleOK}=appearanceState(), color=appearanceColor(),[h,s,b]=hexHSV(color);
     $('appearanceH').value=h;$('appearanceS').value=s;$('appearanceB').value=b;$('appearanceHex').value=color;
     const a=h*Math.PI/180,r=s*.46; $('appearanceWheelMark').style.left=(50+Math.cos(a)*r)+'%';$('appearanceWheelMark').style.top=(50+Math.sin(a)*r)+'%';
-    if(!appearancePaletteReady){$('appearancePalette').innerHTML=classicColors.map(c=>`<button type="button" data-appearance-color="${c}" aria-label="Color ${c}" style="background:${c}"></button>`).join('');appearancePaletteReady=true;}
-    for(const b of $('appearancePalette').children)b.setAttribute('aria-pressed',String(b.dataset.appearanceColor===color));
+    const wheel=$('appearanceWheel');wheel.setAttribute('aria-valuenow',h);wheel.setAttribute('aria-valuetext',h+' degrees, '+s+' percent saturation');wheel.setAttribute('aria-disabled',String(!info.colorOK));wheel.tabIndex=info.colorOK?0:-1;
+    $('appearanceCurrentSwatch').style.background=color;
+    $('appearanceCurrentLabel').textContent=(target==='color'&&!l.color)||(target==='rimColor'&&!l.rimColor)?'Factory':color.toUpperCase();
+    const palette=$('appearancePalette'), paletteKey=target==='color'?'body:'+car.id:'shared';
+    if(palette._appearanceKey!==paletteKey){
+      const items=(target==='color'?car.colors.map((hex,i)=>({hex,preset:i})):[]).concat(classicColors.filter(hex=>target!=='color'||!car.colors.some(c=>c.toLowerCase()===hex)).map(hex=>({hex})));
+      palette.replaceChildren(...items.map(({hex,preset})=>{
+        const button=document.createElement('button');button.type='button';button.dataset.appearanceColor=hex;button.style.background=hex;
+        if(preset!==undefined)button.dataset.color=preset;
+        const label=preset===undefined?'Color '+hex:'Factory shade '+(preset+1)+' · '+hex;
+        button.setAttribute('aria-label',label);button.title=label;return button;
+      }));
+      palette._appearanceKey=paletteKey;
+    }
+    for(const p of palette.children){
+      p.disabled=!info.colorOK;
+      const pressed=p.dataset.color!==undefined?target==='color'&&!l.color&&Number(p.dataset.color)===l.preset:!(target==='color'&&!l.color)&&p.dataset.appearanceColor.toLowerCase()===color.toLowerCase();
+      p.setAttribute('aria-pressed',String(pressed));
+    }
+    for(const id of ['appearanceH','appearanceS','appearanceB','appearanceHex'])$(id).disabled=!info.colorOK;
+    $('appearancePaletteCaption').hidden=target!=='color';
+    $('appearanceOptionWrap').hidden=!info.option;
+    if(info.option){
+      $('appearanceOptionLabel').textContent=info.optionLabel;
+      const opt=$('appearanceOption');populateAppearanceOptions(opt,info.options.map(v=>[v,appearanceOptions[v]]),info.option);
+      opt.value=l[info.option]; opt.disabled=!info.colorOK;
+    }
+    $('appearanceRimStyleWrap').hidden=target!=='rimColor';
+    if(target==='rimColor'){
+      const styles={...rimStyleLabels,...availableRimStyles()},select=$('rimStylePicker');
+      populateAppearanceOptions(select,Object.entries(styles),'rim:'+Object.keys(styles).join(','));select.value=l.rimStyle;select.disabled=!wheelStyleOK;
+    }
+    $('appearanceTintWrap').hidden=target!=='tintColor';
+    if(target==='tintColor'){$('glassTintStrength').value=Math.round(l.tintStrength*100);$('appearanceTintValue').value=$('glassTintStrength').value+'%';}
+    const reset=$('appearanceReset');reset.textContent=info.reset;reset.disabled=!info.resetOK;
+    $('paintAvailability').textContent=!info.colorOK?(target==='rimColor'?'Factory wheel material locked on this model.':'Factory body livery locked on this model.')+' '+(target==='rimColor'&&wheelStyleOK?'Rim design is still available.':''):info.help;
   }
   function chooseAppearance(hex){
     hex=validHex(hex);if(!hex)return;
-    const key=$('appearanceTarget').value,c=CARS[selectedCarIdx];
-    if(key==='color'&&window.NFSCarModels?.isPaintable?.(c.id)===false||key==='rimColor'&&window.NFSCarModels?.isWheelPaintable?.(c.id)===false)return;
-    const l=getLivery(c.id), patch={[key]:hex};
+    const {target:key,l,info}=appearanceState();
+    if(!info.colorOK)return;
+    const patch={[key]:hex};
     if(key==='tintColor'&&!l.tintStrength)patch.tintStrength=.45;
     if(key==='underColor'&&l.underMode==='off')patch.underMode='steady';
     if(key==='cabinColor'&&l.cabinMode==='off')patch.cabinMode='steady';
     setLivery(patch);
+  }
+  function resetAppearance(){
+    const {target,info}=appearanceState();if(!info.resetOK)return;
+    setLivery({
+      color:{color:null,bodyFinish:'factory'},
+      rimColor:{rimColor:null,rimFinish:'factory',rimStyle:'factory'},
+      tintColor:{tintStrength:0,tintColor:'#24415b'},
+      underColor:{underMode:'off'},cabinColor:{cabinMode:'off'}
+    }[target]);
   }
   function setLivery(patch){
     const car=CARS[selectedCarIdx];if(!car)return;
@@ -15405,17 +15468,17 @@ window.NFS_CAR_PHOTOS = {};
       if(back){$(back)?.click();return;}
       if(currentScreen==='champScreen'){showScreen('mainMenu');refreshMenu();}return;
     }
-    const candidates=[...root.querySelectorAll('button:not([disabled]),select:not([disabled]),input[type=range]:not([disabled]),summary,a[href]')].filter(padFocusable);
+    const candidates=[...root.querySelectorAll('button:not([disabled]),select:not([disabled]),input[type=range]:not([disabled]),#appearanceContext input[type=number]:not([disabled]),.appearance-numbers input[type=number]:not([disabled]),summary,a[href]')].filter(padFocusable);
     if(!candidates.length)return;
     const focused=root.contains(document.activeElement)&&padFocusable(document.activeElement)?document.activeElement:null;
     if(actions.confirm){
       const item=focused||candidates.find(e=>e.matches('.nav-item,.btn-primary'))||candidates[0];
-      if(item.matches('select,input[type=range]')){padSelect(item);return;}
+      if(item.matches('select,input[type=range],input[type=number]')){padSelect(item);return;}
       clearPadFocus();item.click();return;
     }
     const dx=Number(!!actions.right)-Number(!!actions.left),dy=Number(!!actions.down)-Number(!!actions.up);
     if(!dx&&!dy)return;
-    if(focused&&dx&&focused.matches('input[type=range],select')){
+    if(focused&&dx&&focused.matches('input[type=range],input[type=number],select')){
       if(focused.matches('select')){let n=focused.selectedIndex+dx;while(n>=0&&n<focused.options.length&&focused.options[n].disabled)n+=dx;if(n>=0&&n<focused.options.length)focused.selectedIndex=n;else return;}
       else{const step=Number(focused.step)||1;focused.value=clamp(Number(focused.value)+dx*step,Number(focused.min)||0,Number(focused.max)||100);focused.dispatchEvent(new Event('input',{bubbles:true}));}
       focused.dispatchEvent(new Event('change',{bubbles:true}));return;
@@ -17487,43 +17550,10 @@ window.NFS_CAR_PHOTOS = {};
         </button>`;
       }).join('');
     }
-    const livery=getLivery(c.id);
-    const paintOk = !(window.NFSCarModels && window.NFSCarModels.isPaintable) || window.NFSCarModels.isPaintable(c.id);
-    $('garageColors').innerHTML = c.colors.map((hex, i) => (
-      `<button class="swatch${!livery.color && i === selectedColor ? ' on' : ''}${paintOk ? '' : ' locked'}" type="button" style="background:${hex}" data-color="${i}" aria-label="Paint ${i + 1}"${paintOk ? '' : ' aria-disabled="true" title="Factory livery locked on this model"'}></button>`
-    )).join('');
-    const colorLbl = document.querySelector('.color-label');
-    if (colorLbl) {
-      let tag = colorLbl.querySelector('.paint-tag');
-      if (!tag) { tag = document.createElement('span'); colorLbl.appendChild(tag); }
-      tag.className = 'paint-tag' + (paintOk ? '' : ' locked');
-      tag.textContent = paintOk ? 'Live paint' : 'Factory livery';
-    }
-    const wheelOK=window.NFSCarModels?.isWheelPaintable?.(c.id)!==false;
-    $('bodyColorPicker').value=paintColor(c,livery);
-    $('bodyColorPicker').disabled=!paintOk;
-    $('bodyFinishPicker').value=livery.bodyFinish;
-    $('bodyFinishPicker').disabled=!paintOk;
-    $('bodyPaintReset').disabled=!paintOk;
-    $('rimColorPicker').value=livery.rimColor||'#b5bcc7';
-    $('rimColorPicker').disabled=!wheelOK;
-    $('rimFinishPicker').value=livery.rimFinish;
-    $('rimFinishPicker').disabled=!wheelOK;
-    $('rimPaintReset').disabled=!wheelOK;
-    $('glassTintColor').value=livery.tintColor;$('glassTintStrength').value=Math.round(livery.tintStrength*100);
-    $('underColor').value=livery.underColor;$('underMode').value=livery.underMode;
-    $('cabinColor').value=livery.cabinColor;$('cabinMode').value=livery.cabinMode;
     syncAppearancePicker();
-    $('paintAvailability').textContent=paintOk&&wheelOK?'Appearance saved per car. Tint is limited to window surfaces; music mode responds to the soundtrack.':
-      !paintOk&&!wheelOK?'Factory-livery model: body and rims share baked textures.':
-      !paintOk?'Factory body livery locked; independent rim finish available.':
-      'Body paint available. Rim material is not independently editable on this model.';
     const countLabel = document.querySelector('#stageScreen .pane-count');
     if (countLabel) countLabel.textContent = String(STAGES.length).padStart(2, '0') + ' stages';
     const hasRefPhoto = !!(window.NFS_CAR_PHOTOS && window.NFS_CAR_PHOTOS[CARS[selectedCarIdx].id]);
-    const colorBay = document.querySelector('.color-bay');
-    // Paint is always available because every garage car has a live 3D model.
-    if (colorBay) colorBay.style.display = '';
     updateGarageViewerControls(hasRefPhoto);
     $('garageConfirm').textContent = gameMode === 'browse' ? 'Back to menu' : 'Take the keys';
     const gCrumb = $('garageCrumb');
@@ -18906,7 +18936,8 @@ window.NFS_CAR_PHOTOS = {};
     }
   });
   window.addEventListener('keydown', e => {
-    if(e.target?.matches?.('input[type="color"],select'))return;
+    if(e.target?.matches?.('input[type="color"],input[type="range"],input[type="number"],select'))return;
+    if(currentScreen==='garage'&&e.target?.closest?.('#paintCustom')&&e.key!=='Escape'&&e.key!=='Tab')return;
     if (e.target?.matches?.('input[type="text"]')) {
       if (e.key==='Enter' || e.key==='Escape') e.target.blur();
       return;
@@ -19167,29 +19198,39 @@ window.NFS_CAR_PHOTOS = {};
       const b = e.target.closest('[data-car]'); if (!b) return;
       selectCar(+b.dataset.car);
     });
-    $('garageColors').addEventListener('click', e => {
-      const b = e.target.closest('[data-color]'); if (!b) return;
-      if(window.NFSCarModels?.isPaintable?.(CARS[selectedCarIdx].id)===false)return;
-      setLivery({preset:clamp(+b.dataset.color,0,5),color:null});sfx('click');
-    });
-    for(const [id,key] of [['bodyColorPicker','color'],['bodyFinishPicker','bodyFinish'],['rimColorPicker','rimColor'],['rimFinishPicker','rimFinish']]){
-      $(id).addEventListener('change',e=>{if(!e.target.disabled)setLivery({[key]:e.target.value});});
-    }
-    $('bodyPaintReset').addEventListener('click',()=>setLivery({color:null,bodyFinish:'factory'}));
-    $('rimPaintReset').addEventListener('click',()=>setLivery({rimColor:null,rimFinish:'factory'}));
-    for(const [id,key] of [['glassTintColor','tintColor'],['underColor','underColor'],['cabinColor','cabinColor']]){
-      $(id).addEventListener('change',e=>{$('appearanceTarget').value=key;chooseAppearance(e.target.value);});
-    }
-    $('glassTintStrength').addEventListener('change',e=>setLivery({tintStrength:clamp(+e.target.value/100,0,.75)}));
-    for(const id of ['underMode','cabinMode'])$(id).addEventListener('change',e=>setLivery({[id]:e.target.value}));
-    $('glassReset').addEventListener('click',()=>setLivery({tintStrength:0,tintColor:'#24415b'}));
-    $('neonReset').addEventListener('click',()=>setLivery({underMode:'off',cabinMode:'off'}));
+
     $('appearanceTarget').addEventListener('change',syncAppearancePicker);
-    $('appearancePalette').addEventListener('click',e=>{const b=e.target.closest('[data-appearance-color]');if(b)chooseAppearance(b.dataset.appearanceColor);});
-    $('appearanceWheel').addEventListener('pointerdown',e=>{
+    $('appearanceOption').addEventListener('change',e=>{
+      const {info}=appearanceState();if(info.colorOK&&info.option&&info.options.includes(e.target.value))setLivery({[info.option]:e.target.value});
+    });
+    $('rimStylePicker').addEventListener('change',e=>{
+      const {target,wheelStyleOK}=appearanceState();
+      if(target==='rimColor'&&wheelStyleOK&&Object.hasOwn(rimStyleLabels,e.target.value))setLivery({rimStyle:e.target.value});
+    });
+    $('appearancePalette').addEventListener('click',e=>{
+      const p=e.target.closest('[data-appearance-color]');if(!p||p.disabled)return;
+      if(p.dataset.color!==undefined){setLivery({preset:clamp(+p.dataset.color,0,5),color:null});sfx('click');}
+      else chooseAppearance(p.dataset.appearanceColor);
+    });
+    $('appearanceReset').addEventListener('click',resetAppearance);
+    $('glassTintStrength').addEventListener('input',e=>{$('appearanceTintValue').value=e.target.value+'%';});
+    $('glassTintStrength').addEventListener('change',e=>setLivery({tintStrength:clamp(+e.target.value/100,0,.75)}));
+    const colorWheel=$('appearanceWheel');
+    const pickWheel=e=>{
+      if(!appearanceState().info.colorOK)return;
       const box=e.currentTarget.getBoundingClientRect(),x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
-      const h=(Math.atan2(y,x)*180/Math.PI+360)%360, sat=clamp(Math.hypot(x,y)/(box.width*.46)*100,0,100);
+      const h=(Math.atan2(y,x)*180/Math.PI+360)%360,sat=clamp(Math.hypot(x,y)/(box.width*.46)*100,0,100);
       chooseAppearance(hsvHex(h,sat,Math.max(15,+$('appearanceB').value)));
+    };
+    colorWheel.addEventListener('pointerdown',e=>{if(!appearanceState().info.colorOK)return;e.preventDefault();colorWheel.setPointerCapture(e.pointerId);pickWheel(e);});
+    colorWheel.addEventListener('pointermove',e=>{if(colorWheel.hasPointerCapture(e.pointerId))pickWheel(e);});
+    colorWheel.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)||!appearanceState().info.colorOK)return;
+      e.preventDefault();e.stopPropagation();
+      let h=+$('appearanceH').value,s=+$('appearanceS').value,b=+$('appearanceB').value;
+      const step=e.shiftKey?15:5;
+      if(e.key==='ArrowLeft')h-=step;else if(e.key==='ArrowRight')h+=step;else if(e.key==='ArrowUp')s+=step;else if(e.key==='ArrowDown')s-=step;else h=e.key==='Home'?0:359;
+      chooseAppearance(hsvHex(h,s,Math.max(15,b)));
     });
     for(const id of ['appearanceH','appearanceS','appearanceB'])$(id).addEventListener('change',()=>chooseAppearance(hsvHex(+$('appearanceH').value,+$('appearanceS').value,+$('appearanceB').value)));
     $('appearanceHex').addEventListener('change',e=>{if(validHex(e.target.value))chooseAppearance(e.target.value);else syncAppearancePicker();});

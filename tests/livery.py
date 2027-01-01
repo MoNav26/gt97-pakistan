@@ -26,21 +26,29 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#splashStart').click()
    page.locator('#btnGarage').click()
    page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
-   if not page.locator('#paintCustom').evaluate('e=>e.open'):page.locator('#paintCustom summary').click()
-   page.locator('#bodyColorPicker').evaluate("(e)=>{e.value='#1255cc';e.dispatchEvent(new Event('change',{bubbles:true}))}")
-   page.locator('#bodyFinishPicker').select_option('matte')
-   page.locator('#rimColorPicker').evaluate("(e)=>{e.value='#ffbb00';e.dispatchEvent(new Event('change',{bubbles:true}))}")
-   page.locator('#rimFinishPicker').select_option('polished')
+   page.locator('#appearanceTarget').select_option('color')
+   page.locator('#appearanceHex').fill('#1255cc')
+   page.locator('#appearanceHex').press('Tab')
+   page.locator('#appearanceOption').select_option('matte')
+   page.locator('#appearanceTarget').select_option('rimColor')
+   page.locator('#appearanceHex').fill('#ffbb00')
+   page.locator('#appearanceHex').press('Tab')
+   page.locator('#appearanceOption').select_option('polished')
+   page.locator('#rimStylePicker').select_option('split-five')
    page.wait_for_timeout(1000)
    page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='mehran'));NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
-   assert page.locator('#bodyColorPicker').input_value()=='#1255cc'
-   assert page.locator('#rimFinishPicker').input_value()=='polished'
+   assert page.locator('#appearanceHex').input_value()=='#ffbb00'
+   assert page.locator('#appearanceOption').input_value()=='polished'
+   assert page.locator('#rimStylePicker').input_value()=='split-five'
+   page.locator('#appearanceTarget').select_option('color')
+   assert page.locator('#appearanceHex').input_value()=='#1255cc'
+   assert page.locator('#appearanceOption').input_value()=='matte'
    page.locator('#appearanceTarget').select_option('underColor')
    page.locator('#appearancePalette [data-appearance-color="#ff00ff"]').click()
-   page.locator('#underMode').select_option('music')
+   page.locator('#appearanceOption').select_option('music')
    page.locator('#appearanceTarget').select_option('cabinColor')
    page.locator('#appearancePalette [data-appearance-color="#00ffff"]').click()
-   page.locator('#cabinMode').select_option('pulse')
+   page.locator('#appearanceOption').select_option('pulse')
    page.locator('#appearanceTarget').select_option('tintColor')
    page.locator('#appearanceHex').fill('#703b9c')
    page.locator('#appearanceHex').press('Tab')
@@ -51,7 +59,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#raceLoading').wait_for(state='hidden',timeout=120000)
    page.locator('#ostKey').wait_for(state='visible',timeout=120000)
    state=page.evaluate("({color:NFS_GAME.race.player.color,livery:NFS_GAME.race.player.livery,screen:NFS_GAME.screen})")
-   assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte',state
+   assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte' and state['livery']['rimStyle']=='split-five',state
    assert state['livery']['underMode']=='music' and state['livery']['underColor']=='#ff00ff' and state['livery']['cabinMode']=='pulse' and state['livery']['cabinColor']=='#00ffff' and state['livery']['tintStrength']==.45,state
    page.wait_for_timeout(600)
    assert not errors,errors
