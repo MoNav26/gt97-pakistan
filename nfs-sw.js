@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v88.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v89.0`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();

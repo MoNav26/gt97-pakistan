@@ -1,10 +1,10 @@
-"""v87 actual menu and moving-race release smoke, isolated local Chrome.
+"""v89 actual menu and moving-race release smoke, isolated local Chrome.
 No signed-in browser; no race teleport/forced state; default no query flags.
 """
 from pathlib import Path
 import http.server,threading,json
 from playwright.sync_api import sync_playwright
-out=Path('screenshots/v87-release');out.mkdir(exist_ok=True,parents=True)
+out=Path('screenshots/v89-release');out.mkdir(exist_ok=True,parents=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet)
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
   pg.on('response',lambda r: bad.append((r.status,r.url)) if r.status>=400 and r.url.startswith(url) else None)
   pg.goto(url,wait_until='domcontentloaded',timeout=90000)
   wait(pg,'!!window.NFS_GAME')
-  assert pg.locator('meta[name="application-version"]').get_attribute('content')=='88.0'
+  assert pg.locator('meta[name="application-version"]').get_attribute('content')=='89.0'
   pg.evaluate("""quality=>{Object.assign(NFS_GAME.save.settings,{music:false,sfx:false,quality,routeLayout:'arcade'});
    window.v87Tiles=0;const add=THREE.Scene.prototype.add;
    THREE.Scene.prototype.add=function(...items){for(const item of items){if(item?.name==='OpenCities middle-distance tile')window.v87Tiles++;}return add.apply(this,items);};

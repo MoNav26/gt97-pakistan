@@ -2,6 +2,8 @@
 
 A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
+**v89:** Full-circuit roadside and terrain clearance across all 12 Arcade/Authentic courses; route-specific road markings with contemporary OpenStreetMap tags where available, conservative period-inspired approximations elsewhere. The 24-car roster, route geometry, driving physics and save formats remain unchanged. [Road audit](ROAD-CLEARANCE.md) · [Markings](ROAD-MARKINGS.md).
+
 **v88:** Driver fit and floor clearance across the 24-car fleet; a single responsive appearance editor for paint, rims, tinted glass and neon; ten custom wheel designs plus original factory rims. Existing profile and race saves remain compatible.
 
 **v87:** Authentic Islamabad adds screened, geographically aligned low-rise city background and middle-distance infill, based on the unchanged OpenCities RC1/RC2 base scene. Existing foreground, handling, arcade circuits and other cities are unchanged. [Data provenance and validation](RC2-CITY.md) · [Map credits](https://monav26.github.io/gt97-pakistan/credits.html#section-6).

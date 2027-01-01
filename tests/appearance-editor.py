@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 baseline=subprocess.check_output(['git','show','6ecfd25:index.html'],cwd=root)
 integration=os.environ.get('GT88_INTEGRATION')=='1'
-out=root/'screenshots'/('v88-appearance' if integration else 'garage-color-ui')
+out=root/'screenshots'/('v89-appearance' if integration else 'garage-color-ui')
 out.mkdir(parents=True,exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
@@ -63,7 +63,7 @@ def main():
     pg=b.new_page(**opts);err=launch(pg,url)
     results[name]['after']=capture(pg,name+'-after-body')
     if not integration:assert results[name]['after']['panelHeight']<results[name]['before']['panelHeight'],results[name]
-    if integration:assert pg.locator('meta[name=application-version]').get_attribute('content')=='88.0'
+    if integration:assert pg.locator('meta[name=application-version]').get_attribute('content')=='89.0'
     assert pg.locator('#appearanceTarget').count()==1 and pg.locator('#appearancePalette').count()==1
     assert pg.locator('.preview-paint-bay input[type=color]').count()==0
     assert pg.locator('#appearanceContext label:visible').count()==1
