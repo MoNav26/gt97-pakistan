@@ -284,15 +284,7 @@
       c.fillStyle = i % 2 ? 'rgba(255,255,255,0.036)' : 'rgba(0,0,0,0.09)';
       c.fillRect(x, y, 2, 2);
     }
-    // Edge lines & center dashes
-    c.fillStyle = 'rgba(245,238,215,0.78)';
-    c.fillRect(10, 0, 10, 256);
-    c.fillRect(492, 0, 10, 256);
-    c.fillStyle = 'rgba(245,238,215,0.36)';
-    c.fillRect(170, 0, 6, 128);
-    c.fillRect(336, 0, 6, 128);
-    c.fillStyle = '#f2e5bd';
-    c.fillRect(250, 0, 12, 138);
+    // Lane marking geometry is shared with the PBR renderer.
     const tex = new window.THREE.CanvasTexture(cv);
     tex.wrapS = window.THREE.RepeatWrapping;
     tex.wrapT = window.THREE.RepeatWrapping;
@@ -1470,6 +1462,7 @@
     window.GTRuts?.dispose(S.roadMat);
     window.StreetLife?.dispose();
     if (S.scene) window.GTTerrain?.dispose(S.scene);
+    if (S.scene) window.GTRoadMarkings?.dispose(S.scene);
     if (S.scene) window.GTLighting?.dispose(S.scene);
     disposeEnvDetails();
     try { if (S.postFx) S.postFx.dispose(); } catch (e) { /* ignore */ }
@@ -2668,6 +2661,7 @@
         }
       }
     }
+    window.GTRoadMarkings?.update(window.THREE,S.scene,track,rPos,baseIdx,LOOK_BEHIND);
     S.roadGeo.attributes.position.needsUpdate = true;
     S.roadGeo.attributes.normal.needsUpdate = true;
     S.roadGeo.attributes.uv.needsUpdate = true;

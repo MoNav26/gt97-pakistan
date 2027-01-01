@@ -731,7 +731,7 @@
     const roadTone = rain ? 57 : dust ? 91 : city === 'Islamabad' ? 73 : 79;
     for (let y = 0; y < H; y++) {
       const v = y / H;
-      const phase = y % 256;
+      
       const drift = (base(0.5, v) - 0.5) * 12;
       for (let x = 0; x < W; x++) {
         const i = y * W + x, j = i * 4;
@@ -744,7 +744,8 @@
         const edgeDist = Math.min(x, W - 1 - x);
         const shoulder = clamp01(1 - edgeDist / 46 + stain * 0.52 + chip * 0.21);
         // Lateral wander, feathered edges and intermittent polishing under wheels.
-        const lane = Math.abs((x + drift + W / 3) % (W / 3) - W / 6);
+        // Neutral road wear independent of the separately drawn carriageway markings.
+        const lane = Math.abs((x + drift + W / 2) % (W / 2) - W / 4);
         const rut = clamp01(1 - Math.abs(lane - 26) / 22);
         const polish = rut * rut * (0.62 + stain * 0.62 + coarse * 0.38);
         const water = runoff(u, v) + stain * 0.22 + chip * 0.085 + shoulder * 0.13;
@@ -758,31 +759,11 @@
         let relief = 0.5 + (grain * 0.24 + chip * 0.14 + stain * 0.1) *
           (1 - polish * 0.31) * (1 - wetness * 0.94) - tar * 0.18;
 
-        // 15 cm thermoplastic with chipped edges and glass-bead road studs.
-        const divider = Math.min(Math.abs(x - 170.5), Math.abs(x - 340.5));
-        const lineDist = Math.abs(edgeDist - 14);
-        const solid = lineDist < 3.5;
-        const dash = divider < 3.5 && phase >= 72 && phase < 162;
-        let red = tone + (dust ? 9 : -1) + shoulder * 5;
-        let green = tone;
-        let blue = tone + (dust ? -11 : rain ? 4 : 1) - shoulder * 6;
-        if (solid || dash) {
-          const width = solid ? 3.4 - lineDist : 3.05 - divider;
-          const paint = clamp01(width + grain * 0.66) *
-            clamp01((worn ? 0.66 : 0.81) + stain * 0.31 + grain * 0.29 + chip * 0.32 - tar * 0.55);
-          red += (224 - red) * paint;
-          green += ((solid ? 210 : 221) - green) * paint;
-          blue += ((solid ? 164 : 211) - blue) * paint;
-          relief += paint * 0.09;
-          glossLoss -= paint * 35;
-        } else if (divider < 2 && phase >= 208 && phase < 212) {
-          const reflector = phase === 211 && divider < 1;
-          red = reflector ? 250 : 76;
-          green = reflector ? 215 : 73;
-          blue = reflector ? 139 : 68;
-          relief += 0.19;
-          glossLoss = reflector ? 65 : 140;
-        }
+        // Marking geometry uses independently mapped road profiles; avoid
+        // a conflicting baked-in three-lane pattern in any material channel.
+        const red = tone + (dust ? 9 : -1) + shoulder * 5;
+        const green = tone;
+        const blue = tone + (dust ? -11 : rain ? 4 : 1) - shoulder * 6;
         height[i] = relief;
         a[j] = red; a[j + 1] = green; a[j + 2] = blue; a[j + 3] = 255;
         r[j] = r[j + 1] = r[j + 2] = glossLoss;

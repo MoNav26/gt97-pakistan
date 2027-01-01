@@ -50,6 +50,7 @@ const SHELL = [
   './vendor/rear-view.js',
   './vendor/instant-replay.js',
   './vendor/road-film.js',
+  './vendor/road-lane-data.js', './vendor/road-markings.js',
   './vendor/photomaterials.js',
   ...['asphalt_02_diff_1k.jpg','asphalt_02_nor_gl_512.jpg','asphalt_02_rough_512.jpg','broadleaf_photo_atlas.png','broadleaf_bark.jpg','concrete_wall_004_tint_512.jpg'].map(id=>'./assets/surfaces/'+id),
   './assets/skies/evening_road_01_puresky_1k.hdr',
