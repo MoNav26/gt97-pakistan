@@ -2,6 +2,8 @@
 
 A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
+**v88:** Driver fit and floor clearance across the 24-car fleet; a single responsive appearance editor for paint, rims, tinted glass and neon; ten custom wheel designs plus original factory rims. Existing profile and race saves remain compatible.
+
 **v87:** Authentic Islamabad adds screened, geographically aligned low-rise city background and middle-distance infill, based on the unchanged OpenCities RC1/RC2 base scene. Existing foreground, handling, arcade circuits and other cities are unchanged. [Data provenance and validation](RC2-CITY.md) · [Map credits](https://monav26.github.io/gt97-pakistan/credits.html#section-6).
 
 ## Play
@@ -14,7 +16,7 @@ Localhost and HTTPS support the offline cache. Open stages and cars while online
 
 ## Garage
 
-Swipe sideways to rotate the car and vertically to scroll the garage. With a mouse, drag horizontally to rotate or vertically to tilt. Pinch, use the mouse wheel or tap the zoom buttons for a closer look. The Orbit button cycles through front, side, rear and elevated views. Fit restores the starting view. Paintable models accept swatches. Cars with baked textures keep their factory livery.
+Swipe sideways to rotate the car and vertically to scroll the garage. With a mouse, drag horizontally to rotate or vertically to tilt. Pinch, use the mouse wheel or tap the zoom buttons for a closer look. The Orbit button cycles through front, side, rear and elevated views. Fit restores the starting view. Use the Appearance target dropdown to select Body paint, Wheels & rims, Window tint, Underglow or Interior light. One palette, colour wheel, HSB and hexadecimal editor controls the chosen part. Finish, rim design, tint strength or light behavior appear only for the relevant target. The factory reset applies to the chosen target. Appearance options are retained separately for each car; previous saves default to the factory wheel design.
 
 ## Race
 
