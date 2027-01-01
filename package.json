@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "build": "node tools/build-engine.cjs",
-    "test": "node tests/offline.cjs && node tests/lighting.cjs && node tests/lighting-effects.cjs && node tests/photo-materials.cjs && node tests/routes.cjs && node tools/terrain-pipeline/check.cjs && node tests/terrain.cjs && node tests/districts.cjs && node tests/models.cjs && node tests/rim-styles.cjs && node tests/race.cjs && node tests/drivetrain.cjs && node tests/grid.cjs && node tests/pacing.cjs && node tests/online-grid.cjs && node tests/competition.cjs && node tests/season.cjs && node tests/drivers.cjs"
+    "test": "node tests/offline.cjs && node tests/lighting.cjs && node tests/lighting-effects.cjs && node tests/photo-materials.cjs && node tests/routes.cjs && node tools/terrain-pipeline/check.cjs && node tests/terrain.cjs && node tests/districts.cjs && node tests/models.cjs && node tests/rim-styles.cjs && node tests/race.cjs && node tests/drivetrain.cjs && node tests/grid.cjs && node tests/pacing.cjs && node tests/online-grid.cjs && node tests/competition.cjs && node tests/season.cjs && node tests/drivers.cjs && node tests/road-global-clearance.cjs && node tests/mapped-road-clearance.cjs && node tests/road-markings.cjs && node tests/roadside-footprints.cjs"
   },
   "dependencies": {
     "@takram/three-atmosphere": "0.19.1",
