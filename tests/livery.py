@@ -16,6 +16,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#splashStart').wait_for(state='visible')
    assert page.locator('meta[name=application-version]').get_attribute('content')=='88.0'
    assert len(page.evaluate('Object.keys(NFSCarModels.rimStyles)'))==10
+   page.wait_for_function("navigator.serviceWorker && caches.keys().then(keys=>keys.includes('nfs2pk-offline-v88.0'))",timeout=30000)
+   page.wait_for_function('navigator.serviceWorker.controller!==null',timeout=30000)
    bad=[]
    for id in page.evaluate('NFS_GAME.cars.map(c=>c.id)'):
     result=page.evaluate("""async id=>{const c=NFS_GAME.cars.find(c=>c.id===id),livery={bodyFinish:'matte',rimFinish:'polished',rimColor:'#ffbb00'};await NFSCarModels.preloadCars([id]);let out={paintable:NFSCarModels.isPaintable(id),rimable:NFSCarModels.isWheelPaintable(id)};for(const detail of ['high','race']){const g=NFSCarModels.buildCar(c,'#1255cc',{detail,livery});let body=0,rim=0,bad=[];g.traverse(o=>{if(!o.isMesh)return;for(const m of(Array.isArray(o.material)?o.material:[o.material])){if(m?.userData?.gtBodyPaint){body++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.82)>.01)bad.push('body '+m.name+' '+m.roughness);}if(m?.userData?.gtRimPaint){rim++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.12)>.01||m.color.getHexString()!=='ffbb00')bad.push('rim '+m.name+' '+m.color.getHexString());}}});out[detail]={body,rim,bad};}return out;}""",id)
