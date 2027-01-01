@@ -14,6 +14,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(url,wait_until='domcontentloaded')
    page.locator('#splashStart').wait_for(state='visible')
+   assert page.locator('meta[name=application-version]').get_attribute('content')=='88.0'
+   assert len(page.evaluate('Object.keys(NFSCarModels.rimStyles)'))==10
    bad=[]
    for id in page.evaluate('NFS_GAME.cars.map(c=>c.id)'):
     result=page.evaluate("""async id=>{const c=NFS_GAME.cars.find(c=>c.id===id),livery={bodyFinish:'matte',rimFinish:'polished',rimColor:'#ffbb00'};await NFSCarModels.preloadCars([id]);let out={paintable:NFSCarModels.isPaintable(id),rimable:NFSCarModels.isWheelPaintable(id)};for(const detail of ['high','race']){const g=NFSCarModels.buildCar(c,'#1255cc',{detail,livery});let body=0,rim=0,bad=[];g.traverse(o=>{if(!o.isMesh)return;for(const m of(Array.isArray(o.material)?o.material:[o.material])){if(m?.userData?.gtBodyPaint){body++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.82)>.01)bad.push('body '+m.name+' '+m.roughness);}if(m?.userData?.gtRimPaint){rim++;if(m.transparent||m.opacity!==1||Math.abs(m.roughness-.12)>.01||m.color.getHexString()!=='ffbb00')bad.push('rim '+m.name+' '+m.color.getHexString());}}});out[detail]={body,rim,bad};}return out;}""",id)
@@ -34,6 +36,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    page.locator('#appearanceHex').fill('#ffbb00')
    page.locator('#appearanceHex').press('Tab')
    page.locator('#appearanceOption').select_option('polished')
+   styles=page.locator('#rimStylePicker option').evaluate_all('options=>options.map(o=>o.value)')
+   assert len(styles)==11 and styles[0]=='factory'
+   for style in styles:
+    page.locator('#rimStylePicker').select_option(style)
+    assert page.evaluate('NFS_GAME.save.liveries.civic96.rimStyle')==style
    page.locator('#rimStylePicker').select_option('split-five')
    page.wait_for_timeout(1000)
    page.evaluate("NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='mehran'));NFS_GAME.setCar(NFS_GAME.cars.findIndex(c=>c.id==='civic96'))")
@@ -55,14 +62,20 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,dir
    assert page.locator('#glassTintStrength').input_value()=='45'
    page.reload(wait_until='domcontentloaded')
    page.locator('#splashStart').click()
-   page.evaluate("NFS_GAME.startRace('quick',NFS_GAME.cars.findIndex(c=>c.id==='civic96'),0,{seed:970321})")
+   page.evaluate("NFS_GAME.save.settings.camera='hood';NFS_GAME.startRace('quick',NFS_GAME.cars.findIndex(c=>c.id==='civic96'),0,{seed:970321})")
    page.locator('#raceLoading').wait_for(state='hidden',timeout=120000)
    page.locator('#ostKey').wait_for(state='visible',timeout=120000)
    state=page.evaluate("({color:NFS_GAME.race.player.color,livery:NFS_GAME.race.player.livery,screen:NFS_GAME.screen})")
    assert state['color']=='#1255cc' and state['livery']['rimColor']=='#ffbb00' and state['livery']['bodyFinish']=='matte' and state['livery']['rimStyle']=='split-five',state
    assert state['livery']['underMode']=='music' and state['livery']['underColor']=='#ff00ff' and state['livery']['cabinMode']=='pulse' and state['livery']['cabinColor']=='#00ffff' and state['livery']['tintStrength']==.45,state
-   page.wait_for_timeout(600)
+   page.wait_for_function('GTDriverCockpit.viewStatus().active===true',timeout=30000)
+   out=root/'screenshots'/'v88-release';out.mkdir(parents=True,exist_ok=True)
+   page.screenshot(path=out/'driver-seat.jpg',quality=88)
+   page.keyboard.press('c')
+   page.wait_for_function('!GTDriverCockpit.viewStatus().active',timeout=30000)
+   page.screenshot(path=out/'chase.jpg',quality=88)
+   assert not page.evaluate('NFSThreeRace.getError()')
    assert not errors,errors
-   print('All supported materials + per-car save/reload + race livery passed.',flush=True)
+   print('v88: all supported materials + 11 style options + per-car save/reload + race livery + real driver-seat camera and restoration passed.',flush=True)
    browser.close()
  finally:sv.shutdown()
