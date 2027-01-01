@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path');
+global.window={};require(path.join(__dirname,'../vendor/light-transport.js'));
+const stamp=window.GTLighting.contactStamp,N=96,empty=()=>new Uint8Array(N*N).fill(255),at=(a,x,z)=>a[z*N+x];
+let a=empty();assert(stamp(a,0,0,2.5,1.5,1,0,3,.3));
+assert(at(a,48,48)<at(a,52,48));assert(at(a,52,48)<at(a,60,48));assert.equal(at(a,60,48),255);
+const first=a.slice();stamp(a,0,0,2.5,1.5,1,0,3,.3);assert.deepEqual(a,first);
+let b=empty();stamp(b,0,0,2.5,1.5,0,1,3,.3);assert.equal(at(a,52,48),at(b,48,52));
+let e=empty();assert.equal(stamp(e,500,0,1,1,1,0,2,.3),false);assert(e.every(x=>x===255));
+let c=empty();stamp(c,-44,44,4,3,1,0,3,.4);assert(c.some(v=>v<255));assert(c.every(v=>v>=153&&v<=255));
+console.log('Contact shade atlas: smooth bounded falloff, oriented symmetry, nonstacking, outside rejection, edge clamp');

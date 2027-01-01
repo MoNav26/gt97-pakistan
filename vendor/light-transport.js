@@ -3,6 +3,107 @@
   'use strict';
   const states=new WeakMap();
   const day='kloofendal_48d_partly_cloudy_puresky', clear='kloofendal_43d_clear_puresky', evening='evening_road_01_puresky';
+  // Near-field contact illumination, kept separate from the moving sun shadow pass.
+  // A small single-channel atlas is rasterized from the *existing* opaque mass
+  // instances. No external textures, geometry, shadow casters or new draw calls.
+  const contactStates=new WeakMap();
+  const CONTACT_N=96, CONTACT_HALF=45, CONTACT_CELL=CONTACT_HALF*2/CONTACT_N;
+  const contactCasters=new Set(['box','stone','brick','plaster','trunk','stem','palmStem']);
+  const contactReceivers=new Set(['verge','earth','paving']);
+  function contactStamp(bytes,x,z,hx,hz,ux,uz,spread,dark) {
+    const n=CONTACT_N,cell=CONTACT_CELL,half=CONTACT_HALF;
+    const reach=Math.hypot(hx,hz)+spread;
+    if (Math.abs(x)>half+reach || Math.abs(z)>half+reach) return false;
+    const ax=Math.max(0,Math.floor((x-reach+half)/cell)),bx=Math.min(n-1,Math.ceil((x+reach+half)/cell));
+    const az=Math.max(0,Math.floor((z-reach+half)/cell)),bz=Math.min(n-1,Math.ceil((z+reach+half)/cell));
+    for(let j=az;j<=bz;j++)for(let i=ax;i<=bx;i++){
+      const dx=(i+.5)*cell-half-x,dz=(j+.5)*cell-half-z;
+      const e=Math.max(0,Math.abs(dx*ux+dz*uz)-hx);
+      const q=Math.max(0,Math.abs(-dx*uz+dz*ux)-hz);
+      const t=Math.max(0,Math.min(1,1-Math.hypot(e,q)/spread));
+      // Smooth edge, clamp overlapping masses rather than multiplying shadows.
+      const value=Math.round(255*(1-dark*t*t*(3-2*t)));
+      const at=j*n+i;if(value<bytes[at])bytes[at]=value;
+    }
+    return true;
+  }
+  function contactSetup(T,scene) {
+    const values=new Uint8Array(CONTACT_N*CONTACT_N).fill(255);
+    const texture=new T.DataTexture(values,CONTACT_N,CONTACT_N,T.RedFormat,T.UnsignedByteType);
+    texture.generateMipmaps=false;texture.minFilter=texture.magFilter=T.LinearFilter;texture.needsUpdate=true;
+    const state={values,texture,uniform:{value:texture},gain:{value:1},bound:new Map(),casers:null,stats:{stamps:0,ms:0}};
+    contactStates.set(scene,state);return state;
+  }
+  function bindContact(material,state) {
+    if(!material || !material.isMaterial || state.bound.has(material))return;
+    const previous=material.onBeforeCompile, key=material.customProgramCacheKey;
+    state.bound.set(material,{previous,key});
+    const previousKey=key.call(material);
+    material.onBeforeCompile=function(shader,renderer){
+      previous.call(this,shader,renderer);
+      shader.uniforms.gtNearContact=state.uniform;
+      shader.uniforms.gtNearContactGain=state.gain;
+      shader.vertexShader='varying vec2 vGtNearContact;\n'+shader.vertexShader.replace('#include <project_vertex>', `
+        #include <project_vertex>
+        vec4 gtContactWorld = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          gtContactWorld = instanceMatrix * gtContactWorld;
+        #endif
+        gtContactWorld = modelMatrix * gtContactWorld;
+        vGtNearContact = gtContactWorld.xz;`);
+      shader.fragmentShader='uniform sampler2D gtNearContact; uniform float gtNearContactGain; varying vec2 vGtNearContact;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        vec2 gtContactUv = vGtNearContact / 90.0 + .5;
+        float gtContactEdge = 1.0-smoothstep(.43,.5,max(abs(gtContactUv.x-.5),abs(gtContactUv.y-.5)));
+        float gtContactSample = texture2D(gtNearContact, clamp(gtContactUv,0.0,1.0)).r;
+        // Receivers only; window emissive, car paint, sky and road markings
+        // remain untouched. Ground color attenuation approximates local shade.
+        diffuseColor.rgb *= mix(1.0,gtContactSample,gtContactEdge*gtNearContactGain);`);
+    };
+    material.customProgramCacheKey=()=>previousKey+'|gt-near-contact-v1';
+    material.needsUpdate=true;
+  }
+  function contactUpdate(T,scene,tier,roadMat,groundMat,night=0) {
+    if(+T.REVISION<187 || !T.RedFormat) return;
+    const state=contactStates.get(scene)||contactSetup(T,scene);
+    const start=performance.now(), values=state.values;values.fill(255);
+    bindContact(roadMat,state);bindContact(groundMat,state);
+    // Refresh the small caster list only on a scene rebuild (district pools
+    // are stable InstancedMeshes after prepare). Traverse top-level batches once.
+    // Positions use the same moving camera-relative world frame as the receiver.
+    if(!state.casers || !state.casers.length)state.casers=scene.children.filter(o=>o.isInstancedMesh&&contactCasters.has(o.name.replace('District / ','')));
+    for(const o of scene.children)if(o.isInstancedMesh&&contactReceivers.has(o.name.replace('District / ','')))bindContact(o.material,state);
+    let stamps=0;
+    for(const mesh of state.casers) {
+      if(!mesh.visible||mesh.count===0)continue;
+      const key=mesh.name.replace('District / ','');
+      const tree=key==='stem'||key==='trunk'||key==='palmStem';
+      const a=mesh.instanceMatrix.array;
+      for(let i=0;i<mesh.count;i++){
+        const k=i*16,x=a[k+12],z=a[k+14];
+        if(Math.abs(x)>CONTACT_HALF+10||Math.abs(z)>CONTACT_HALF+10)continue;
+        const w=Math.hypot(a[k],a[k+2]),h=Math.hypot(a[k+4],a[k+5],a[k+6]),d=Math.hypot(a[k+8],a[k+10]);
+        // Reject window trims, shelves and other minor/high pieces; only
+        // substantial opaque building masses and tree stems can ground a lot.
+        if(tree?(h<1.25||w<.13||d<.13):(h<2.2||w<1.3||d<1.3))continue;
+        if(w<1e-4)continue;
+        const hx=tree?Math.max(.26,w*.5):Math.min(14,w*.5);
+        const hz=tree?Math.max(.26,d*.5):Math.min(14,d*.5);
+        const spread=tree?1.25:1.45+Math.min(.6,h*.065);
+        const shade=tree?.33:.30;
+        if(contactStamp(values,x,z,hx,hz,a[k]/w,a[k+2]/w,spread,shade))stamps++;
+      }
+    }
+    state.gain.value=1-night*.36;
+    // A lightweight receiver-only atlas even on low. 9 KiB upload per frame,
+    // far cheaper than a second shadow pass, and no change to road geometry.
+    state.texture.needsUpdate=true;state.stats={stamps,ms:performance.now()-start};
+  }
+  function contactDispose(scene){
+    const state=contactStates.get(scene);if(!state)return;
+    contactStates.delete(scene);state.texture.dispose();
+    for(const [mat,old] of state.bound){mat.onBeforeCompile=old.previous;mat.customProgramCacheKey=old.key;mat.needsUpdate=true;}
+  }
   function loadSky(T,scene,stage,sky) {
     if (!T.HDRLoader || !sky.material.uniforms?.uPanorama) return;
     dispose(scene);
@@ -33,6 +134,7 @@
     },undefined,()=>resolve())); // Procedural sky remains available offline.
   }
   function dispose(scene) {
+    contactDispose(scene);
     const s=states.get(scene);
     if(!s) return;
     states.delete(scene);
@@ -48,7 +150,8 @@
       s.water.material.uniforms.uMirrorStrength.value=0;
     }
   }
-  function update(T,renderer,scene,camera,stage,tier,dt) {
+  function update(T,renderer,scene,camera,stage,tier,dt,road,ground,night=0) {
+    contactUpdate(T,scene,tier,road,ground,night);
     const s=states.get(scene);
     if (!s) return;
     const u=s.skyU;
@@ -143,5 +246,5 @@
       float leafLuma=dot(outgoingLight,vec3(.2126,.7152,.0722));
       outgoingLight=mix(outgoingLight,vec3(leafLuma),.10);
     #endif`;
-  window.GTLighting={update,loadSky,dispose,foliage};
+  window.GTLighting={update,loadSky,dispose,foliage,contactStamp,contactStats:scene=>contactStates.get(scene)?.stats};
 })();

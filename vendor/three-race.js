@@ -4607,6 +4607,14 @@
         S.sun.color.lerp(geo.light, .90 * Math.min(1,lightLevel*3));
         S.sun.intensity = (.70 + lightLevel*4.65) * (1-.68*wetSky);
         S.hemi.intensity = (.70 + .83*wetSky + .38*(1-lightLevel)) * (1-.21*nightFac);
+        // On a clear day the HDR/light probe already provides sky fill.
+        // Reduce duplicate hemisphere fill modestly, not exposure or range.
+        // Keep wet/night visibility and dynamic moving-car shadows unchanged.
+        const dryDay = lightLevel*(1-wetSky)*(1-nightFac);
+        S.hemi.intensity *= 1-.24*dryDay;
+        const groundBounce=({karachi:0x6b6859,lahore:0x78664f,islamabad:0x57644d,peshawar:0x766250,quetta:0x8b7253,murree:0x53604e})[race.stage.id]||0x666b62;
+        tc.tmp2.setHex(0x223240);
+        S.hemi.groundColor.copy(tc.tmp2).lerp(tc.tmp1.setHex(groundBounce),.36*(1-nightFac)*(1-.42*wetSky));
       }
       window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac);
       window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
@@ -4900,7 +4908,7 @@
     if(!warming)drawMirror(race,now,grade,false);
     S.renderer.info.reset();
     S.sun.shadow.radius=2.1+rainAmt*3.6+S.todState.nightFactor;
-    window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt);
+    window.GTLighting?.update(window.THREE,S.renderer,S.scene,S.camera,race.stage,PERF.tier,stepDt,S.roadMat,S.groundMesh.material,S.todState.nightFactor);
     // Adjacent cars can start just outside a portrait camera. Submit their
     // buffers and materials behind the loader before the field pulls away.
     const uncull = warming ? [] : null;
