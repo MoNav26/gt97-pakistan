@@ -14134,7 +14134,7 @@ window.NFS_CAR_PHOTOS = {};
   })();
 </script>
 <script src="./vendor/light-transport.js?v=83.0"></script>
-<script src="./vendor/three-shaders.js?v=91.7.1"></script>
+<script src="./vendor/three-shaders.js?v=91.9"></script>
 <script src="./vendor/three-postfx.js?v=91.8"></script>
 <script src="./vendor/car-models.js?v=91.7.1"></script>
 <script src="./vendor/three-showroom.js?v=91.8"></script>
@@ -14146,8 +14146,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/tracks/murree.js?v=91.0"></script>
 <script src="./vendor/nfs-platform.js?v=86.1"></script>
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
-<script src="./vendor/peerjs.min.js?v=76"></script>
-<script src="./vendor/multiplayer.js?v=91.7.2"></script>
+<script src="./vendor/multiplayer.js?v=91.9"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
 <script src="./vendor/regional-trees.js?v=91.7.1"></script>
@@ -14163,16 +14162,10 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/env-models.js?v=91.7.1"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
-<script src="./assets/terrain-pipeline/authentic-dem.js?v=91.0"></script>
-<script src="./assets/terrain-pipeline/authentic-paths.js?v=91.0"></script>
-<script src="./assets/terrain-pipeline/authentic-expansion-surroundings.js?v=91.0"></script>
 <script src="./vendor/route-geometry.js?v=91.7.1"></script>
 <script src="./vendor/tracks/expansion.js?v=90.0"></script>
-<script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
 <script src="./vendor/terrain.js?v=91.8"></script>
-<script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
-<script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
-<script src="./vendor/city-blocks.js?v=91.7.1"></script>
+<script src="./vendor/city-blocks.js?v=91.9"></script>
 <script src="./vendor/intersections.js?v=91.7.1"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
@@ -14180,8 +14173,40 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/road-film.js?v=91.8"></script>
 <script src="./vendor/road-lane-data.js?v=91.0"></script>
 <script src="./vendor/road-markings.js?v=90.0"></script>
-<script src="./vendor/three-race.js?v=91.8"></script>
-<script src="./vendor/race-loading.js?v=84.0"></script>
+<script src="./vendor/three-race.js?v=91.9"></script>
+<script src="./vendor/race-loading.js?v=91.9"></script>
+<script>
+(() => {
+  const WORLD_FILES = [
+    ['./assets/terrain-pipeline/authentic-dem.js?v=91.0', () => !!window.GTAuthenticDEM],
+    ['./assets/terrain-pipeline/authentic-paths.js?v=91.0', () => !!window.GTAuthenticPaths],
+    ['./assets/terrain-pipeline/authentic-expansion-surroundings.js?v=91.0', () => !!window.GTAuthenticSurroundings],
+    ['./assets/terrain-pipeline/blocks.js?v=76', () => !!window.GTBlockModels]
+  ];
+  let _job = null;
+  const ready = () => WORLD_FILES.every(([, ok]) => ok());
+  function loadOne(src, check) {
+    if (check()) return Promise.resolve();
+    return new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = s.onerror = () => resolve();
+      document.head.appendChild(s);
+    });
+  }
+  function ensure() {
+    if (ready()) return Promise.resolve();
+    if (_job) return _job;
+    _job = Promise.all(WORLD_FILES.map(([src, check]) => loadOne(src, check))).then(() => { _job = null; });
+    return _job;
+  }
+  window.GTWorldData = { ready, ensure };
+  // Begin streaming heavy terrain/DEM packs in parallel after first paint so boot stays snappy.
+  const kick = () => setTimeout(() => { ensure(); }, 60);
+  if (document.readyState === 'complete') kick();
+  else window.addEventListener('load', kick, { once: true });
+})();
+</script>
   <script>
 
 /* ============================================================
@@ -14748,7 +14773,11 @@ window.NFS_CAR_PHOTOS = {};
   const findCar = id => CARS.find(c => c.id === activeCarId(id)) || CARS[0];
 
   /* ---------------- track generation ---------------- */
-  function supportsAuthentic(stage){return !!window.GTAuthenticDEM?.[stage?.id]&&!!window.GTAuthenticPaths?.[stage?.id];}
+  const AUTHENTIC_REGIONS=new Set(['karachi','lahore','islamabad','peshawar','quetta','murree','gwadar','saltrange','swat','hunza']);
+  function supportsAuthentic(stage){
+    if(window.GTAuthenticDEM&&window.GTAuthenticPaths)return !!window.GTAuthenticDEM[stage?.id]&&!!window.GTAuthenticPaths[stage?.id];
+    return AUTHENTIC_REGIONS.has(stage?.id);
+  }
   // Authentic routes use mapped district names without implying that all
   // stylized arcade landmarks are actually on the geographic centreline.
   const authenticCircuitDisplay={
@@ -15280,6 +15309,12 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   function startRace(mode, carIdx, stageIdx, mpOpts) {
+    if (typeof window.GTWorldData?.ready === 'function' && !window.GTWorldData.ready()) {
+      const ld = $('raceLoading'); if (ld) ld.hidden = false;
+      const st = $('loadStatus'); if (st) st.textContent = 'Loading map data';
+      window.GTWorldData.ensure().then(() => startRace(mode, carIdx, stageIdx, mpOpts));
+      return;
+    }
     stopLiveAttract('leaving');
     // Release Garage WebGL context before racing so Android only ever holds 1 active WebGL context!
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.release) window.NFSThreeShowroom.release();
@@ -16069,34 +16104,37 @@ window.NFS_CAR_PHOTOS = {};
   function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, input, dt) {
     const sim=isSimHandling();
     const layout=p.car.specs?.drive||'RWD';
-    const factor=(sim?{RWD:1.12,FWD:.79,AWD:.94,'4WD':.68}:{RWD:1.16,FWD:.80,AWD:.98,'4WD':.68})[layout]||.9;
+    const factor=(sim?{RWD:1.12,FWD:.79,AWD:.94,'4WD':.68}:{RWD:1.14,FWD:.78,AWD:.96,'4WD':.68})[layout]||.9;
     const height=clamp(1.45/(p.car.dims?.[2]||1.45),.75,1.1);
-    const speedFactor=sim?clamp((p.speed-36)/46,0,1):clamp((p.speed-26)/32,0,1);
+    const speedFactor=sim?clamp((p.speed-36)/46,0,1):clamp((p.speed-28)/34,0,1);
     const old=p.drift||0,steer=p.steer||0;
     const counter=old*input<-.055;
     const catchLock=counter?Math.abs(input):0;
-    let target=0,rate=counter?(sim?5.5:6.2):(sim?2.55:3.0);
-    const minSpeed=sim?40:28,minSteer=sim?.12:.08,minThrottle=sim?.35:.28,sustainSpeed=sim?55:42;
-    const brakeTapEntry=!sim&&brake>.25&&Math.abs(steer)>.35&&Math.abs(input)>.35&&steer*input>0&&!counter&&p.speed>58;
-    if(p.offroad||p.speed<minSpeed||(!brakeTapEntry&&brake>.65))rate=sim?5.0:6.0;
-    else if((hand&&Math.abs(steer)>minSteer&&!counter&&Math.abs(input)>minSteer&&steer*input>0)||brakeTapEntry){
-      // Initial rear-axle lock (or late-90s brake tap in Arcade) builds the signed slip.
+    let target=0,rate=counter?(sim?5.5:6.6):(sim?2.55:3.2);
+    const minSpeed=sim?40:30,minSteer=sim?.12:.09,minThrottle=sim?.35:.28,sustainSpeed=sim?55:44;
+    if(p.offroad||p.speed<minSpeed||brake>.65)rate=sim?5.0:6.2;
+    else if(hand&&Math.abs(steer)>minSteer&&!counter&&Math.abs(input)>minSteer&&steer*input>0){
+      // Intentional drift initiation only (no surprise brake-tap spinouts).
       target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
-      rate=sim?3.8:5.4;
+      rate=sim?3.8:5.0;
     }else if(Math.abs(old)>.12&&throttle>minThrottle&&p.speed>sustainSpeed){
       // A loaded rear axle can stay sideways with the handbrake held
       // or released. Modest opposite lock balances it; full lock or
       // lifted throttle catches it. FWD and 4WD recover sooner.
       const sustain=sim
         ?(layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36)
-        :(layout==='RWD'?1:layout==='AWD'?.62:layout==='FWD'?.29:.35);
+        :(layout==='RWD'?1:layout==='AWD'?.58:layout==='FWD'?.27:.34);
       const balance=sim
         ?(1-clamp((catchLock-.24)/.58,0,1))
-        :(1-clamp((catchLock-.36)/.48,0,1));
-      target=old*sustain*balance*clamp((throttle-minThrottle)/(sim?.5:.48),0,1)*(hand?(sim?.90:.93):(sim?.93:.95));
-      rate=counter?lerp(sim?1.65:2.1,sim?5.5:6.2,1-balance):(sim?1.65:1.85);
+        :(1-clamp((catchLock-.32)/.44,0,1));
+      target=old*sustain*balance*clamp((throttle-minThrottle)/(sim?.5:.48),0,1)*(hand?(sim?.90:.92):(sim?.93:.94));
+      rate=counter?lerp(sim?1.65:2.2,sim?5.5:6.6,1-balance):(sim?1.65:1.85);
     }
     p.drift=damp(old,target,rate,dt);
+    // Gentle outer-edge slide settling in Arcade so drifting finishes cleanly inside guardrails.
+    if(!sim&&Math.abs(p.drift)>.20&&Math.abs(p.x)>.82&&p.x*Math.sin(p.headingErr||0)>0){
+      p.drift*=Math.max(0,1-3.6*dt);
+    }
     if(Math.abs(p.drift)<.008)p.drift=0;
   }
 
@@ -16134,18 +16172,20 @@ window.NFS_CAR_PHOTOS = {};
     const reserve=sim
       ? Math.sqrt(Math.max(.24,1-Math.pow(brake*.64,2)))
       : Math.sqrt(Math.max(.58,1-Math.pow(brake*.42,2)));
-    const available=d.grip*reserve*(1-(sim?.16:.06)*axles.wash)*(hand?(sim?.82:.88):1);
-    const yawLimit=available/Math.max(1,d.speed);
-    // Excess lock consumes tyre force rather than steering the chassis harder.
-    // The resulting tyre scrub costs energy; high speed understeers outwards.
     const drift=p.drift||0, slide=Math.abs(drift);
     const blend=clamp(slide/.45,0,1);
+    const available=sim
+      ? d.grip*reserve*(1-.16*axles.wash)*(hand?.82:1)
+      : d.grip*reserve*(1-.06*axles.wash)*(hand?.88:1);
+    const yawLimit=available/Math.max(1,d.speed);
     // HeadingErr is the direction of travel, while the actual body can
-    // rotate about that moving vector. Rear slip presents the front axle
-    // to the turn even at moderate opposite lock. No route curvature is
-    // used here: countersteer limits tyre force, not a road-following aid.
+    // rotate about that moving vector. In Arcade, drifting carves smoothly
+    // while steering INTO the slide, and releases inward pull immediately
+    // when centering/countersteering so curves finish cleanly off the walls.
     const slipAngle=drift*(sim?.60:.54);
-    const driftSteer=d.want*axles.turn*(sim?.72:.80)+slipAngle*(sim?.32:.35);
+    const driftSteer=sim
+      ? (d.want*axles.turn*.72+slipAngle*.32)
+      : (d.want*axles.turn*.80+slipAngle*.35);
     let rawYaw=lerp(d.want*axles.turn,driftSteer,blend);
     if(!sim && yawLimit>.01 && Math.abs(rawYaw)>yawLimit*.82){
       // Progressive soft saturation keeps limit transitions predictable (late-90s feel).
@@ -18113,8 +18153,20 @@ window.NFS_CAR_PHOTOS = {};
     requestAnimationFrame(() => drawStageScreenMap());
     sfx('click');
   }
+  let _stagePrefetchTimer = 0;
+  function prefetchStage(id) {
+    if (!id || typeof window === 'undefined' || window.location?.protocol === 'file:') return;
+    clearTimeout(_stagePrefetchTimer);
+    _stagePrefetchTimer = setTimeout(() => {
+      window.GTWorldData?.ensure?.();
+      window.GTCityBlocks?.load?.(id);
+      window.Districts?.loadSurfaces?.(id);
+      window.NFSEnvModels?.preload?.(id);
+    }, 200);
+  }
   function updateStageDetail() {
     const rawStage = STAGES[selectedStageIdx], s=layoutStage(rawStage,gameMode);
+    prefetchStage(rawStage?.id);
     const selector=$('routeLayout'),supported=supportsAuthentic(rawStage)&&gameMode!=='multiplayer';
     if(selector.options?.[1])selector.options[1].disabled=!supported;
     selector.value=s.layout==='authentic'?'authentic':'arcade';
@@ -19731,6 +19783,16 @@ window.NFS_CAR_PHOTOS = {};
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { sizeCanvas($('previewCanvas')); });
     showScreen('splash');
     requestAnimationFrame(frame);
+    window.GTWorldData?.ensure?.();
+    const idleWarm = () => {
+      if (window.location?.protocol === 'file:') return;
+      window.GTPhotoMaterials?.load?.(window.THREE);
+      window.NFSPeopleModels?.preload?.();
+      window.GTDrivers?.preload?.(save.driver);
+      window.NFSCarModels?.loadExternalModel?.(save.carId);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(idleWarm, { timeout: 1200 });
+    else setTimeout(idleWarm, 450);
     // expose for QA / curious players
     window.NFS_GAME = {
       get race() { return race; },

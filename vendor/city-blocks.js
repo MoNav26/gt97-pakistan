@@ -51,18 +51,27 @@
         }
     return true;
   }
-  // A script also works when the game is opened directly from disk.
-  function load(id) {
-    if (root.GTInfill?.[id] || !Object.hasOwn(wallPalettes,id)) return Promise.resolve();
-    if (pending.has(id)) return pending.get(id);
-    const request=new Promise(resolve=>{
-      const script=document.createElement('script');
-      script.src='./vendor/infill/'+id+'.js?v=73';
-      script.onload=script.onerror=()=>{script.remove();pending.delete(id);resolve();};
+  function loadScriptOnce(src) {
+    if (pending.has(src)) return pending.get(src);
+    const request = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = script.onerror = () => { script.remove(); pending.delete(src); resolve(); };
       document.head.appendChild(script);
     });
-    pending.set(id,request);
+    pending.set(src, request);
     return request;
+  }
+  // A script also works when the game is opened directly from disk.
+  function load(id) {
+    if (!Object.hasOwn(wallPalettes, id)) return Promise.resolve();
+    const tasks = [];
+    if (!root.GTInfill?.[id]) tasks.push(loadScriptOnce('./vendor/infill/' + id + '.js?v=73'));
+    if (id === 'islamabad') {
+      if (!root.GTRC1Islamabad) tasks.push(loadScriptOnce('./vendor/infill/islamabad-rc1.js?v=87.0'));
+      if (!root.GTRC2City) tasks.push(loadScriptOnce('./vendor/infill/islamabad-rc2-city.js?v=87.0'));
+    }
+    return tasks.length ? Promise.all(tasks) : Promise.resolve();
   }
   const wallPalettes = {
     karachi: [0xe6d9c5,0xdfc9a5,0xece8dc,0xb5cbca,0xd2bd99,0xc5d5d3],

@@ -500,10 +500,13 @@
     return geo;
   }
 
+  const STAGE_ENV_CACHE = new Map();
   function makeStageEnv(renderer, stage) {
     const THREE = window.THREE;
     const p = (stage && stage.palette) || {};
     const sky = p.sky || ['#0c1730', '#3f355c', '#e68c52'];
+    const envKey = `${sky.join(',')}|${p.sun || ''}|${p.accent || ''}`;
+    if (STAGE_ENV_CACHE.has(envKey)) return STAGE_ENV_CACHE.get(envKey);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
     // Spherical sky dome gradient so clearcoat cars & glass reflect true zenith -> horizon -> ground!
@@ -547,6 +550,8 @@
     const rt = pmrem.fromScene(envScene, 0.025);
     domeGeo.dispose(); domeMat.dispose(); stripGeo.dispose(); lampMat.dispose();
     pmrem.dispose();
+    rt.texture._nfsShared = true;
+    STAGE_ENV_CACHE.set(envKey, rt.texture);
     return rt.texture;
   }
 
@@ -2222,14 +2227,14 @@
     const p = stage.palette || {};
     const isRain = stage.weather === 'rain';
 
-    // Dispose old stage resources cleanly
-    if (S.skyMesh.material && S.skyMesh.material.map) S.skyMesh.material.map.dispose();
-    if (S.groundMesh.material.map) S.groundMesh.material.map.dispose();
-    if (S.roadMat.map) S.roadMat.map.dispose();
-    if (S.roadMat.normalMap) { S.roadMat.normalMap.dispose(); S.roadMat.normalMap = null; }
-    if (S.roadMat.roughnessMap) { S.roadMat.roughnessMap.dispose(); S.roadMat.roughnessMap = null; }
-    if (S.rumbleMat.map) S.rumbleMat.map.dispose();
-    if (S.envTex) S.envTex.dispose();
+    // Dispose old stage resources cleanly (skip shared/cached maps)
+    if (S.skyMesh.material && S.skyMesh.material.map && !S.skyMesh.material.map._nfsShared) S.skyMesh.material.map.dispose();
+    if (S.groundMesh.material.map && !S.groundMesh.material.map._nfsShared) S.groundMesh.material.map.dispose();
+    if (S.roadMat.map && !S.roadMat.map._nfsShared) S.roadMat.map.dispose();
+    if (S.roadMat.normalMap) { if (!S.roadMat.normalMap._nfsShared) S.roadMat.normalMap.dispose(); S.roadMat.normalMap = null; }
+    if (S.roadMat.roughnessMap) { if (!S.roadMat.roughnessMap._nfsShared) S.roadMat.roughnessMap.dispose(); S.roadMat.roughnessMap = null; }
+    if (S.rumbleMat.map && !S.rumbleMat.map._nfsShared) S.rumbleMat.map.dispose();
+    if (S.envTex && !S.envTex._nfsShared) S.envTex.dispose();
 
     S.envTex = makeStageEnv(S.renderer, stage);
     S.scene.environment = S.envTex;
@@ -2240,7 +2245,8 @@
       if(S.stageKey!==key||!S.roadMat)return;
       const maps=window.GTPhotoMaterials?.roadMaps();
       if(maps && S.roadMat.map && +window.THREE.REVISION>=187){
-        S.roadMat.normalMap?.dispose(); S.roadMat.roughnessMap?.dispose();
+        if (S.roadMat.normalMap && !S.roadMat.normalMap._nfsShared) S.roadMat.normalMap.dispose();
+        if (S.roadMat.roughnessMap && !S.roadMat.roughnessMap._nfsShared) S.roadMat.roughnessMap.dispose();
         S.roadMat.normalMap=maps.normal; S.roadMat.roughnessMap=maps.rough;
         S.baseRoadNormalScale=isRain?.15:.31;
         S.roadMat.normalScale.setScalar(S.baseRoadNormalScale);
@@ -2279,7 +2285,8 @@
     S.hemi.intensity = isRain ? 0.50 : 0.52;
     const isKarachiShowcase = stage && stage.id === 'karachi';
     if (window.NFSThreeShaders && window.NFSThreeShaders.makeRoadPBR) {
-      const pbr = window.NFSThreeShaders.makeRoadPBR(window.THREE, stage);
+      const skipSecondary = +window.THREE.REVISION >= 187 && !!window.GTPhotoMaterials;
+      const pbr = window.NFSThreeShaders.makeRoadPBR(window.THREE, stage, { skipSecondary });
       S.roadMat.map = pbr.map;
       S.roadMat.normalMap = pbr.normalMap;
       S.roadMat.normalScale.setScalar(isRain ? 0.05 : isKarachiShowcase ? 0.055 : 0.07);
@@ -5161,9 +5168,36 @@
     return Object.assign({}, S.todState);
   }
 
+  function syncGroundSurface(stage) {
+    if (!S.groundMesh || !stage) return;
+    const key = stage.id || 'default';
+    if (S.stageKey !== key) return;
+    const cover = window.Districts?.surfaceMap?.(key, 'cover');
+    if (cover && !S.groundMesh.material.map?._gtCover) {
+      const c = cover.clone();
+      c.repeat.set(96, 96);
+      c._gtCover = true;
+      if (S.groundMesh.material.map && !S.groundMesh.material.map._nfsShared) S.groundMesh.material.map.dispose();
+      S.groundMesh.material.map = c;
+      S.groundMesh.material.needsUpdate = true;
+    }
+    if (S.bermMat && !S.bermMat.map?._gtGrit) {
+      const grit = window.Districts?.surfaceMap?.(key, 'gravel');
+      if (grit) {
+        if (S.bermMat.map && S.bermMat.map._nfsOwned) S.bermMat.map.dispose();
+        const g = grit.clone();
+        g.repeat.set(.5, 2.13);
+        g._nfsOwned = true;
+        g._gtGrit = true;
+        S.bermMat.color.set(stage.weather === 'rain' ? 0xabaeb1 : 0xd9c6b4);
+        S.bermMat.map = g;
+        S.bermMat.needsUpdate = true;
+      }
+    }
+  }
   function endShot() {
     S.rig=null;
     PERF.lastT=0;
   }
-  window.NFSThreeRace = { endShot, isSupported, prepare, prepareAttract, endAttract, waitForGrid, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
+  window.NFSThreeRace = { endShot, isSupported, prepare, prepareAttract, endAttract, waitForGrid, syncGroundSurface, render, hide, resetDestructibles, getCurrentZone, getPerf, getTimeOfDay, supportsHazards: true, supportsPotholes: true, getError: () => _lastError };
 })();

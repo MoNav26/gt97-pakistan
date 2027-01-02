@@ -110,11 +110,10 @@ const rwdArc = driftRun('merc70', 'arcade');
 const rwdSim = driftRun('merc70', 'simulation');
 const fwdArc = driftRun('civic96', 'arcade');
 const fourArc = driftRun('pajero', 'arcade');
-const tapArc = driftRun('merc70', 'arcade', true);
-const tapSim = driftRun('merc70', 'simulation', true);
+const brakeArcNoSpin = driftRun('merc70', 'arcade', true);
 assert.ok(rwdArc.onset.speed > rwdSim.onset.speed, 'Arcade drift carries more exit momentum than Sim');
 assert.ok(rwdArc.onset.drift > fwdArc.onset.drift && fwdArc.onset.drift > fourArc.onset.drift, 'Arcade preserves RWD > FWD > 4WD drift personality');
-assert.ok(tapArc.onset.drift > 0.25 && tapSim.onset.drift === 0, 'Late-90s brake-tap entry works in Arcade without altering Simulation');
+assert.equal(brakeArcNoSpin.onset.drift, 0, 'Ordinary braking must NOT trigger surprise drift spinouts');
 
 // 5. Restore default setting
 g.save.settings.handling = 'arcade';
@@ -123,5 +122,5 @@ console.log('Arcade/Simulation handling presets verified.', {
   mehranSim: { yaw: +mehranSim.turnYaw.toFixed(3), x: +mehranSim.turnX.toFixed(3) },
   brake110: { arcade: +brakeArc.toFixed(1), sim: +brakeSim.toFixed(1) },
   driftSpeed: { arcade: +rwdArc.onset.speed.toFixed(1), sim: +rwdSim.onset.speed.toFixed(1) },
-  driftPeak: { rwd: +rwdArc.onset.drift.toFixed(3), fwd: +fwdArc.onset.drift.toFixed(3), '4wd': +fourArc.onset.drift.toFixed(3), brakeTap: +tapArc.onset.drift.toFixed(3) }
+  driftPeak: { rwd: +rwdArc.onset.drift.toFixed(3), fwd: +fwdArc.onset.drift.toFixed(3), '4wd': +fourArc.onset.drift.toFixed(3), brakeSpin: brakeArcNoSpin.onset.drift }
 });

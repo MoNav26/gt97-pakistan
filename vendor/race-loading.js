@@ -37,7 +37,8 @@
       const dt = Math.max(0, Math.min(60,now-last));
       last = now;
       if (value<target) {
-        value = Math.min(target, value + dt * Math.min(.19,.035+(target-value)*.006));
+        const rate = target >= 100 ? Math.max(.85, (target - value) * .03) : Math.min(.42, .08 + (target - value) * .012);
+        value = Math.min(target, value + dt * rate);
         paint(value);
       }
       if (value<100) requestAnimationFrame(sweep);
@@ -45,38 +46,36 @@
     requestAnimationFrame(sweep);
     const advance = weight => () => { target+=weight; };
     try {
-      // Let the browser paint before creating textures or a WebGL context.
-      await frame(); await frame();
+      // One frame lets the loader paint before creating textures or WebGL state.
+      await frame();
       if (!active()) return;
+      // Launch ALL asset loads and GPU stage prep concurrently (no waterfall).
       const blocks = window.GTCityBlocks.load(stage.id).then(advance(18));
       const cars = window.NFSCarModels.preloadCars(ids).then(advance(20));
       const people = Promise.all([window.NFSPeopleModels.preload(),window.GTDrivers?.preload(race.player.driverProfile)]).then(advance(5));
-      const ground = window.Districts.loadSurfaces(stage.id).then(advance(5));
-      const scenery = (async () => {
-        await Promise.all([blocks,ground]);
-        if (!active()) return;
-        if (!window.GTInfill?.[stage.id]) throw new Error('City map unavailable');
+      const ground = window.Districts.loadSurfaces(stage.id).then(() => {
+        window.NFSThreeRace.syncGroundSurface?.(stage);
+        advance(5)();
+      });
+      const prep = (async () => {
         status('Lighting the city');
-        await frame();
-        if (!active()) return;
         await window.NFSThreeRace.prepare(stage);
-        target+=18;
-        if (active()) status('Preparing the field');
+        target+=22;
       })();
-      await Promise.all([scenery,cars,people]);
+      await Promise.all([blocks,ground,cars,people,prep]);
       if (!active()) return;
+      if (!window.GTInfill?.[stage.id]) throw new Error('City map unavailable');
+      window.NFSThreeRace.syncGroundSurface?.(stage);
       status('Warming up the grid');
-      // The first frames upload buffers and compile pipelines. Exercise normal
-      // draws again after the upload fence before handing the scene to the HUD.
-      for (let i=0; i<6; i++) {
+      // One full uncull warmup pass, one normal draw + single GPU fence,
+      // and one clean post-fence frame before handing off to the HUD.
+      for (let i=0; i<3; i++) {
         await frame();
         if (!active()) return;
         render(i===0);
         if (i===1) await window.NFSThreeRace.waitForGrid();
-        target+=i<2 ? 6 : 2;
+        target+=i===0 ? 12 : 6;
       }
-      await window.NFSThreeRace.waitForGrid();
-      if (!active()) return;
       if (race.mode==='multiplayer' && window.NFSMultiplayer?.isActive()) {
         // Arrive with the same distance left on everyone's dial.
         while (active() && value<target) await frame();
@@ -87,18 +86,12 @@
       }
       target=100;
       status('Grid ready');
-      while (active() && value<100) await frame();
-      if (!active()) return;
-      // Give the browser actual composite frames for the HUD, mirror and
-      // touch layers before the first timed frame. Keep the grid frozen.
-      const holdUntil=performance.now()+160;
+      paint(100); value=100;
+      // Two composite frames prime HUD, mirror and touch layers without dead sleep.
       primeHud?.();
-      for(let i=0;i<5;i++) {
-        await frame();
-        if (!active()) return;
-      }
-      const remaining=holdUntil-performance.now();
-      if (remaining>0) await new Promise(resolve=>setTimeout(resolve,remaining));
+      await frame();
+      if (!active()) return;
+      await frame();
       if (!active()) return;
       hide();
       reveal();

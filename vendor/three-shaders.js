@@ -678,16 +678,20 @@
    *    Use a long strip, keeping the same texel density and dash cadence on
    *    smaller devices. Bake all three maps from the same surface samples.
    * -------------------------------------------------------------------------- */
-  function makeRoadPBR(THREE, stage) {
+  const ROAD_PBR_CACHE = new Map();
+  function makeRoadPBR(THREE, stage, opts) {
     const rain = stage && stage.weather === 'rain';
     const dust = stage && stage.weather === 'dust';
     const city = (stage && stage.city) || '';
     const worn = city === 'Peshawar' || city === 'Quetta';
+    const skipSecondary = !!(opts && opts.skipSecondary);
+    const cacheKey = `${(stage && stage.id) || 'def'}|${rain ? 'r' : dust ? 'd' : 'c'}|${skipSecondary ? 'p' : 'f'}`;
+    if (ROAD_PBR_CACHE.has(cacheKey)) return ROAD_PBR_CACHE.get(cacheKey);
     const seed = hashSeed('road|' + ((stage && stage.id) || 'def'));
     const rng = makeRng(seed);
     const lowMemory = typeof navigator !== 'undefined' &&
       (navigator.deviceMemory <= 4 || /Android|iPhone|iPad/i.test(navigator.userAgent));
-    const tiles = lowMemory ? 2 : 4;
+    const tiles = 2;
     const W = 512, H = W * tiles;
     const base = makePeriodicNoise(seed + 11, 8, 8 * tiles);
     const gravel = makePeriodicNoise(seed + 29, 128, 128 * tiles);
@@ -774,12 +778,22 @@
       }
     }
     ac.putImageData(albedo, 0, 0);
-    rc.putImageData(rough, 0, 0);
     const map = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(aCv)), true, lowMemory ? 4 : 8);
-    const roughnessMap = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(rCv)), false, 4);
-    const normalMap = heightToNormalTexture(THREE, height, W, H, rain ? 1.45 : 1.9);
-    for (const texture of [map, roughnessMap, normalMap]) texture.repeat.y = 1 / tiles;
-    return { map, normalMap, roughnessMap };
+    map.repeat.y = 1 / tiles;
+    map._nfsShared = true;
+    let roughnessMap = null, normalMap = null;
+    if (!skipSecondary) {
+      rc.putImageData(rough, 0, 0);
+      roughnessMap = configureRepeatTexture(THREE, markOwned(new THREE.CanvasTexture(rCv)), false, 4);
+      normalMap = heightToNormalTexture(THREE, height, W, H, rain ? 1.45 : 1.9);
+      roughnessMap.repeat.y = 1 / tiles;
+      normalMap.repeat.y = 1 / tiles;
+      roughnessMap._nfsShared = true;
+      normalMap._nfsShared = true;
+    }
+    const out = { map, normalMap, roughnessMap };
+    ROAD_PBR_CACHE.set(cacheKey, out);
+    return out;
   }
 
   /* --------------------------------------------------------------------------

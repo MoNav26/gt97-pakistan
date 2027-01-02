@@ -148,6 +148,19 @@
     };
   }
 
+  let _peerLibJob = null;
+  function loadPeerLib() {
+    if (typeof window.Peer === 'function') return Promise.resolve(true);
+    if (_peerLibJob) return _peerLibJob;
+    _peerLibJob = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = './vendor/peerjs.min.js?v=76';
+      s.onload = () => resolve(typeof window.Peer === 'function');
+      s.onerror = () => { _peerLibJob = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return _peerLibJob;
+  }
   function ensurePeerLib() {
     if (typeof window.Peer !== 'function') {
       S.status = 'error';
@@ -375,6 +388,11 @@
   }
 
   function createLobby(carId, colorIdx, stageIdx, laps) {
+    if (typeof window.Peer !== 'function') {
+      S.status = 'connecting'; S.errorMsg = ''; emit();
+      loadPeerLib().then(ok => { if (ok) createLobby(carId, colorIdx, stageIdx, laps); else ensurePeerLib(); });
+      return;
+    }
     if (!ensurePeerLib()) return;
     destroyPeer();
     const code = makeCode();
@@ -441,6 +459,11 @@
   }
 
   function joinLobby(rawCode, carId, colorIdx) {
+    if (typeof window.Peer !== 'function') {
+      S.status = 'connecting'; S.errorMsg = ''; emit();
+      loadPeerLib().then(ok => { if (ok) joinLobby(rawCode, carId, colorIdx); else ensurePeerLib(); });
+      return;
+    }
     if (!ensurePeerLib()) return;
     const code = normalizeCode(rawCode);
     if (code.length < 3) {
