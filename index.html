@@ -9,7 +9,7 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
-<meta name="application-version" content="91.7">
+<meta name="application-version" content="91.7.1">
 <meta itemprop="description" content="Independent browser street racing across ten Pakistani regions, with 20 selectable Arcade and Authentic layouts, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=91">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
@@ -5741,7 +5741,7 @@ html, body { height: 100dvh; max-height: 100dvh; overflow: hidden; }
   padding: 8px 20px !important;
   max-width: min(92vw, 440px);
   background: rgba(8, 12, 28, 0.90) !important;
-  backdrop-filter: blur(10px);
+  backdrop-filter: none; /* Avoid filtering the live race canvas just after GO. */
   border: 1px solid rgba(255, 194, 92, 0.34) !important;
   border-bottom: 2px solid var(--orange) !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
@@ -14128,9 +14128,9 @@ window.NFS_CAR_PHOTOS = {};
   })();
 </script>
 <script src="./vendor/light-transport.js?v=83.0"></script>
-<script src="./vendor/three-shaders.js?v=91.7"></script>
-<script src="./vendor/three-postfx.js?v=91.7"></script>
-<script src="./vendor/car-models.js?v=91.7"></script>
+<script src="./vendor/three-shaders.js?v=91.7.1"></script>
+<script src="./vendor/three-postfx.js?v=91.7.1"></script>
+<script src="./vendor/car-models.js?v=91.7.1"></script>
 <script src="./vendor/three-showroom.js?v=86.7"></script>
 <script src="./vendor/tracks/karachi.js?v=91.0"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -14141,40 +14141,40 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/nfs-platform.js?v=86.1"></script>
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
-<script src="./vendor/multiplayer.js?v=91.7"></script>
+<script src="./vendor/multiplayer.js?v=91.7.1"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
-<script src="./vendor/regional-trees.js?v=91.7"></script>
-<script src="./vendor/margalla-benchmark.js?v=91.7"></script>
+<script src="./vendor/regional-trees.js?v=91.7.1"></script>
+<script src="./vendor/margalla-benchmark.js?v=91.7.1"></script>
 <script src="./vendor/geo-signage.js?v=91.0"></script>
-<script src="./vendor/districts.js?v=91.7"></script>
+<script src="./vendor/districts.js?v=91.7.1"></script>
 <script src="./vendor/people-models.js?v=86.0"></script>
 <script src="./vendor/realistic-people.js?v=86.0"></script>
-<script src="./vendor/drivers.js?v=91.7"></script>
-<script src="./vendor/driver-cockpit.js?v=91.7"></script>
+<script src="./vendor/drivers.js?v=91.7.1"></script>
+<script src="./vendor/driver-cockpit.js?v=91.7.1"></script>
 <script src="./vendor/driver-creator.js?v=86.0"></script>
-<script src="./vendor/street-life.js?v=91.7"></script>
-<script src="./vendor/env-models.js?v=91.7"></script>
+<script src="./vendor/street-life.js?v=91.7.1"></script>
+<script src="./vendor/env-models.js?v=91.7.1"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
 <script src="./assets/terrain-pipeline/authentic-dem.js?v=91.0"></script>
 <script src="./assets/terrain-pipeline/authentic-paths.js?v=91.0"></script>
 <script src="./assets/terrain-pipeline/authentic-expansion-surroundings.js?v=91.0"></script>
-<script src="./vendor/route-geometry.js?v=91.7"></script>
+<script src="./vendor/route-geometry.js?v=91.7.1"></script>
 <script src="./vendor/tracks/expansion.js?v=90.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=91.7"></script>
+<script src="./vendor/terrain.js?v=91.7.1"></script>
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
-<script src="./vendor/city-blocks.js?v=91.7"></script>
-<script src="./vendor/intersections.js?v=91.7"></script>
+<script src="./vendor/city-blocks.js?v=91.7.1"></script>
+<script src="./vendor/intersections.js?v=91.7.1"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
 <script src="./vendor/road-lane-data.js?v=91.0"></script>
 <script src="./vendor/road-markings.js?v=90.0"></script>
-<script src="./vendor/three-race.js?v=91.7"></script>
+<script src="./vendor/three-race.js?v=91.7.1"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -15469,6 +15469,10 @@ window.NFS_CAR_PHOTOS = {};
           updateHudValues();
           $('countdown').textContent = '3';
           const now=performance.now();
+          // Prime the opening locality with the HUD while the grid is
+          // frozen. Avoid first layout, glyphs and compositing after GO.
+          updateZonePopup(0);
+          if (grid.zonePopupTimer>0) grid.zonePopupTimer=1.8;
           drawHudGauge(now);
           drawMinimap(now);
         });
