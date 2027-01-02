@@ -8277,7 +8277,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <label>Drivers<select id="recordScope"><option value="current">This profile</option><option value="all">All local profiles</option></select></label>
               <label>Circuit<select id="recordTrack"><option value="">All tracks</option></select></label>
               <label>Layout<select id="recordLayout"><option value="">Both layouts</option><option value="arcade">Arcade</option><option value="authentic">Authentic</option></select></label>
-              <label>Handling<select id="recordEra"><option value="steer1">Current steering</option><option value="classic">Classic handling</option><option value="all">Both eras</option></select></label>
+              <label>Handling<select id="recordEra"><option value="drift2">Current handling</option><option value="steer1">Previous steering</option><option value="classic">Classic handling</option><option value="all">All eras</option></select></label>
               <label>Mode<select id="recordMode"><option value="">All modes</option></select></label>
               <label>Sort<select id="recordSort"><option value="recent">Newest first</option><option value="lap">Fastest lap</option><option value="total">Fastest total (finished)</option><option value="position">Best finish position</option></select></label>
               <label>Race length<select id="recordLaps"><option value="">All lengths</option><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="4">4 laps</option><option value="5">5 laps</option></select></label>
@@ -14760,7 +14760,7 @@ window.NFS_CAR_PHOTOS = {};
     if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
     const next={...stage,...authenticCircuitDisplay[stage.id],layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
   }
-  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):stage.region?'-arcade1':window.GTRouteGeometry?.get(stage)?'-osm1':'')+'-steer1';}
+  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):stage.region?'-arcade1':window.GTRouteGeometry?.get(stage)?'-osm1':'')+'-steer1-drift2';}
   function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
   function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
@@ -16048,13 +16048,14 @@ window.NFS_CAR_PHOTOS = {};
   // countersteering catches it without instantaneously reversing the slide.
   // The stock drivetrain, height and surface matter without rewriting the
   // normal steering/grip calibration used by all 24 cars.
-  function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, dt) {
+  function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, input, dt) {
     const layout=p.car.specs?.drive||'RWD';
     const factor=({RWD:1.12,FWD:.79,AWD:.94,'4WD':.68})[layout]||.9;
     const height=clamp(1.45/(p.car.dims?.[2]||1.45),.75,1.1);
     const speedFactor=clamp((p.speed-36)/46,0,1);
     const old=p.drift||0,steer=p.steer||0;
-    const counter=old*steer<-.055;
+    const counter=old*input<-.055;
+    const catchLock=counter?Math.abs(input):0;
     let target=0,rate=counter?5.5:2.55;
     if(p.offroad||p.speed<40||brake>.65)rate=5.0;
     else if(hand&&Math.abs(steer)>.12){
@@ -16063,9 +16064,14 @@ window.NFS_CAR_PHOTOS = {};
         target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
         rate=3.8;
       }
-    }else if(Math.abs(old)>.12&&!counter&&layout==='RWD'&&throttle>.35&&old*steer>.035&&p.speed>55){
-      // Power oversteer briefly holds a slide when the rear is still loaded.
-      target=old*.76;rate=1.6;
+    }else if(Math.abs(old)>.12&&!hand&&throttle>.35&&p.speed>55){
+      // A loaded RWD rear axle can keep rotating after the handbrake.
+      // Modest counter-lock balances the slide; full lock or lifted
+      // throttle catches it. Front-/four-wheel drive recover sooner.
+      const sustain=layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36;
+      const balance=1-clamp((catchLock-.24)/.58,0,1);
+      target=old*sustain*balance*clamp((throttle-.35)/.5,0,1)*.93;
+      rate=counter?lerp(1.65,5.5,1-balance):1.65;
     }
     p.drift=damp(old,target,rate,dt);
     if(Math.abs(p.drift)<.008)p.drift=0;
@@ -16104,16 +16110,24 @@ window.NFS_CAR_PHOTOS = {};
     const yawLimit=available/Math.max(1,d.speed);
     // Excess lock consumes tyre force rather than steering the chassis harder.
     // The resulting tyre scrub costs energy; high speed understeers outwards.
-    const yaw=clamp(d.want*axles.turn,-yawLimit,yawLimit);
-    p.yawRate=damp(p.yawRate||0,yaw,11,dt);
+    const drift=p.drift||0, slide=Math.abs(drift);
+    const blend=clamp(slide/.45,0,1);
+    // HeadingErr is the direction of travel, while the actual body can
+    // rotate about that moving vector. Rear slip presents the front axle
+    // to the turn even at moderate opposite lock. No route curvature is
+    // used here: countersteer limits tyre force, not a road-following aid.
+    const slipAngle=drift*.60;
+    const driftSteer=d.want*axles.turn*.72+slipAngle*.32;
+    const yaw=clamp(lerp(d.want*axles.turn,driftSteer,blend),-yawLimit,yawLimit);
+    p.yawRate=damp(p.yawRate||0,yaw,lerp(11,5.2,blend),dt);
     const slip=clamp((d.lateral-available)/Math.max(1,available),0,1.8);
     p.speed=Math.max(0,p.speed-slip*(7+Math.abs(p.steer)*5)*dt);
-    p.skid=Math.max(p.skid,Math.min(.88,slip*.58));
+    p.skid=Math.max(p.skid,Math.min(.88,Math.max(slip*.58,slide*.66)));
     const move=(p.speed+prevSpeed)/7.2*dt;
-    // Follow world momentum in the road frame, integrating its turn exactly.
-    // Forward-only arcade driving permits recovery without a reverse gear.
+    // World momentum remains in its own direction when the rear slides.
+    // Forward-only arcade driving permits recovery without reverse gear.
     const heading=clamp((p.headingErr||0)+p.yawRate*dt,-1.24,1.24);
-    const lateralAngle=clamp(heading-(p.drift||0)*.16,-1.24,1.24);
+    const lateralAngle=heading;
     const curvature=roadTurn(track,p.z)/track.metresPerSegment;
     const advance=move*Math.cos(lateralAngle)/clamp(1-curvature*p.x*6.84,.52,1.62)*SEG_LEN/track.metresPerSegment;
     const bend=tangentDelta(track,p.z,advance);
@@ -16122,7 +16136,7 @@ window.NFS_CAR_PHOTOS = {};
     p.headingErr=clamp(signedAngle(heading-bend),-1.24,1.24);
     // bodyYaw has historically been encoded as actual radians / .45 for the
     // renderer/minimap, and remains compatible with that established contract.
-    p.bodyYaw=clamp(p.headingErr+(p.drift||0)*.24,-1.38,1.38)/.45;
+    p.bodyYaw=clamp(p.headingErr+slipAngle,-1.38,1.38)/.45;
     return advance;
   }
 
@@ -16143,13 +16157,13 @@ window.NFS_CAR_PHOTOS = {};
     p.x=hit.pose.x;
     p.headingErr=clamp(-side*Math.min(.40,.045+out*.31),-1.24,1.24);
     p.yawRate=-side*Math.min(.22,Math.abs(p.yawRate||0)*.20);
-    p.drift*=.30;p.bodyYaw=(p.headingErr+p.drift*.14)/.45;
+    p.drift*=.30;p.bodyYaw=(p.headingErr+p.drift*.60)/.45;
     // Rotating the chassis on impact can swing its bumper toward the beam.
     // Depenetrate only the actual envelope contact, at most 45cm.
     const contactX=p.x,contactYaw=p.bodyYaw*.45;
     for(let i=0;i<9&&window.GTRouteGeometry.railOverlap(race.track,hit.pose.z,p.x,contactYaw,p.car.dims);i++)p.x-=side*.05/6.84;
     if(window.GTRouteGeometry.railOverlap(race.track,hit.pose.z,p.x,contactYaw,p.car.dims)){
-      p.x=contactX;p.headingErr=hit.pose.heading;p.bodyYaw=p.headingErr/.45;
+      p.x=contactX;p.headingErr=clamp(hit.pose.heading-p.drift*.60,-1.24,1.24);p.bodyYaw=hit.pose.heading/.45;
     }
     p.offroad=Math.abs(p.x)>1.02;p.cleanLap=false;
     p.skid=Math.max(p.skid,Math.min(.88,.25+out*.55));
@@ -16246,7 +16260,7 @@ window.NFS_CAR_PHOTOS = {};
       p.skid=Math.max(p.skid||0,(1-patchGrip)*.6);
     }
     const brakeGrip = surfaceGrip * (1 - wet*.09);
-    updateDrift(p,hand,throttle,brake,surfaceGrip,driftSlip,dt);
+    updateDrift(p,hand,throttle,brake,surfaceGrip,driftSlip,turn,dt);
 
     // Nitro boost logic
     const wasNitro = p.nitroActive;
@@ -16333,7 +16347,7 @@ window.NFS_CAR_PHOTOS = {};
       // Earn charge while moving. Holding boost cannot flicker it on and
       // off with each tick of recharge at the bottom of the tank.
       let recharge = rollingCharge(p.speed,eff);
-      if (Math.abs(p.drift) > 0.28 && p.speed > 55) {
+      if (Math.abs(p.drift) > 0.28 && p.speed > 55 && !p.offroad && p.collisionCd<=0 && (p.respawnGhost||0)<=0) {
         recharge += 15 * eff.nitroRate;
         p.driftScore += dt * p.speed * 0.14;
         addStreetCred('DRIFT', dt * p.speed * 0.04);
@@ -17377,11 +17391,12 @@ window.NFS_CAR_PHOTOS = {};
     }
     $('recordPBs').innerHTML=STAGES.map(stage=>{
       const times=Object.entries(save.best||{}).filter(([key,v])=>(key===stage.id||key.startsWith(stage.id+'-'))&&v?.lap>0&&Number.isFinite(v.lap));
-      const best=era=>{const group=times.filter(([key])=>key.endsWith('-steer1')===era).map(([,v])=>v.lap);return fmtTime(group.length?Math.min(...group):null);};
-      return '<div class="record-pb">'+escapeName(stage.city)+'<b>'+best(true)+'</b><small>Classic '+best(false)+'</small></div>';
+      const best=era=>{const group=times.filter(([key])=>handlingEra(key)===era).map(([,v])=>v.lap);return fmtTime(group.length?Math.min(...group):null);};
+      return '<div class="record-pb">'+escapeName(stage.city)+'<b>'+best('drift2')+'</b><small>Previous '+best('steer1')+' · Classic '+best('classic')+'</small></div>';
     }).join('');
     recordPageIndex=0;renderRecords();
   }
+  const handlingEra=key=>String(key||'').endsWith('-steer1-drift2')?'drift2':String(key||'').endsWith('-steer1')?'steer1':'classic';
   function renderRecords(){
     let all=(save.runHistory||[]).filter(validRun);
     if($('recordScope').value==='all'){
@@ -17395,9 +17410,9 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
     const track=$('recordTrack').value,layout=$('recordLayout').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
-    const layoutOf=r=>/-authentic\d+(?:-steer1)?$/.test(r.route)?'authentic':'arcade';
-    const eraOf=r=>String(r.route||'').endsWith('-steer1')?'steer1':'classic';
-    const era=$('recordEra').value||'steer1';
+    const layoutOf=r=>/-authentic\d+(?:-steer1(?:-drift2)?)?$/.test(r.route)?'authentic':'arcade';
+    const eraOf=r=>handlingEra(r.route);
+    const era=$('recordEra').value||'drift2';
     let rows=all.filter(r=>(era==='all'||eraOf(r)===era)&&(!track||r.track===track)&&(!layout||layoutOf(r)===layout)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
     if(sort==='lap')rows=rows.filter(r=>r.bestLap!==null).sort((a,b)=>a.bestLap-b.bestLap||b.when-a.when);
     else if(sort==='total')rows=rows.filter(r=>r.status==='Finished').sort((a,b)=>a.total-b.total||b.when-a.when);
@@ -17410,7 +17425,7 @@ window.NFS_CAR_PHOTOS = {};
       const stage=STAGES.find(s=>s.id===r.track), car=findCar(r.car), model=RETIRED_CARS[r.car]?RETIRED_CARS[r.car].label+' (retired)':window.NFSModelCode?.(car)||shortName(car);
       const d=new Date(r.when);
       const pos=r.position===null||r.field<2?'—':r.position+'/'+r.field;
-      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+(layoutOf(r)==='authentic'?'Authentic':'Arcade')+' · '+(eraOf(r)==='steer1'?'Current':'Classic')+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
+      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+(layoutOf(r)==='authentic'?'Authentic':'Arcade')+' · '+(eraOf(r)==='drift2'?'Current':eraOf(r)==='steer1'?'Previous':'Classic')+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
        '<div class="record-detail"><b>'+escapeName(r.driver)+' · '+escapeName(model)+(r.profile?' · '+escapeName(r.profile):'')+'</b><small>'+escapeName(r.status)+' · '+escapeName(String(r.difficulty||'racer'))+' · '+pos+' · '+escapeName(isNaN(d.getTime())?'':d.toLocaleString())+'</small></div>'+
        '<div class="record-time"><b>'+fmtTime(r.bestLap)+'</b><small>BEST LAP</small></div><div class="record-time"><b>'+fmtTime(r.total)+'</b><small>TOTAL</small></div></article>';
     }).join('')||'<p class="record-note">No matching runs yet. Your first race will appear here automatically.</p>';

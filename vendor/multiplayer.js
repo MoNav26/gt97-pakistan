@@ -17,7 +17,7 @@
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const PEER_PREFIX = 'gt97-room-';
   const MAX_PLAYERS = 6;
-  const HANDLING_PROTOCOL = 'steer1-rails1';
+  const HANDLING_PROTOCOL = 'steer1-rails1-drift2';
   const SEND_INTERVAL_MS = 55; // ~18 Hz state sync
 
   const S = {

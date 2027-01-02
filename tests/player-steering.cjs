@@ -39,13 +39,16 @@ const r=launch('karachi','arcade'),p=r.player;p.speed=80;p.z=0;p.x=0;
 for(let i=0;i<30;i++)tick();assert.ok(Math.abs(p.x)<.1&&Math.abs(p.headingErr)<.02,'straight no-input remains straight');
 // Old classic times and ghosts remain, but cannot block this era's new best.
 g.save.best['karachi-osm1']={lap:1};g.save.ghosts['karachi-osm1']={lapTime:1,pts:[[0,0,0],[1,100,0]]};
+g.save.best['karachi-osm1-steer1']={lap:2};g.save.ghosts['karachi-osm1-steer1']={lapTime:2,pts:[[0,0,0,0],[2,100,0,.2]]};
+const previous=JSON.stringify([g.save.best['karachi-osm1-steer1'],g.save.ghosts['karachi-osm1-steer1']]);
 const legacy=JSON.stringify([g.save.best['karachi-osm1'],g.save.ghosts['karachi-osm1']]);
 const newRace=launch('karachi','arcade');
-assert.equal(newRace.track.recordKey,'karachi-osm1-steer1');assert.ok(!newRace.ghost);
+assert.equal(newRace.track.recordKey,'karachi-osm1-steer1-drift2');assert.ok(!newRace.ghost);
 newRace.player.z=newRace.track.length-2;newRace.player.speed=55;newRace.time=100;newRace.player.lapStart=0;
 tick();assert.ok(newRace.player.lap===1);
 assert.ok(g.save.best[newRace.track.recordKey]?.lap>1);
 assert.equal(JSON.stringify([g.save.best['karachi-osm1'],g.save.ghosts['karachi-osm1']]),legacy);
+assert.equal(JSON.stringify([g.save.best['karachi-osm1-steer1'],g.save.ghosts['karachi-osm1-steer1']]),previous);
 // New ghost frames carry actual orientation; pre-era 3-coordinate frames still decode safely.
 g.save.ghosts[newRace.track.recordKey]={lapTime:2,carId:'civic96',pts:[[0,0,0,0],[1,1000,.2,.6],[2,2000,.4,-.3]]};
 const replay=launch('karachi','arcade');replay.time=.5;replay.player.lapStart=0;tick();

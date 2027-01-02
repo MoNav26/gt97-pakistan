@@ -60,7 +60,7 @@ function client(tag,version=source) {
   guest.leaveLobby();
   await ready;
   host.leaveLobby();
-  const oldSource=source.replace("const HANDLING_PROTOCOL = 'steer1-rails1'","const HANDLING_PROTOCOL = 'classic'");
+  const oldSource=source.replace("const HANDLING_PROTOCOL = 'steer1-rails1-drift2'","const HANDLING_PROTOCOL = 'steer1-rails1'");
   for(const swapped of [false,true]){
     const h=client('Host',swapped?oldSource:source), guest2=client('Other',swapped?source:oldSource);
     h.createLobby('swift',1,3,2);await Promise.resolve();

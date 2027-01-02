@@ -52,7 +52,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Quiet) as sv:
     p.locator("#routeLayout").select_option("arcade");assert p.locator("#stageLength").text_content()=="6.0 km",p.locator("#stageLength").inner_text()
     p.locator("#routeLayout").select_option("authentic")
     p.locator("#stageGo").click();p.locator("#raceLoading").wait_for(state="hidden")
-    assert p.evaluate("NFS_GAME.race.track.recordKey")=="murree-authentic1-steer1"
+    assert p.evaluate("NFS_GAME.race.track.recordKey")=="murree-authentic1-steer1-drift2"
    results.append(result);context.close()
   browser.close()
  sv.shutdown()
