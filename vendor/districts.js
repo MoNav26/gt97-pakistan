@@ -2742,6 +2742,8 @@
     const N = race.track.N;
     const low = tier === 'low';
     const alpine=race.stage.id==='hunza';
+    const surveyedShoulder=alpine&&race.track.route?.layout==='authentic';
+    const surveyGround=surveyedShoulder?window.GTTerrain?.surface?.(scene,race.track.route):null;
     const dryCoast=race.stage.id==='gwadar'&&race.track.route?.layout==='authentic';
     const coast = id === 'karachi';
     const hill = id === 'murree';
@@ -2930,7 +2932,29 @@
         // A strip that crosses the inside radius would fold back on itself.
         const radius = side*sinTurn > 0 ? stepZ/(side*sinTurn) : Infinity;
         const edge = Math.min(clearance, radius*.94, water ? (coast ? 105 : alpine ? 65 : 90) : 49);
-        if (edge > 12 && water && coast) {
+        if(surveyedShoulder&&edge>12){
+          // The surveyed Hunza cut is the outer land surface. A flat 38m
+          // road-relative fill above the downhill DEM forms a floating plate.
+          // Retain only the structural shoulder beneath the paved verge and
+          // guardrail; seat its bottom in the actual ground at both ends.
+          const bank=Math.min(edge,14.5),inner=8.0,top=-.08;
+          let lowest=-2.7;
+          if(surveyGround){
+            const next=(n+1)%N,r=route;
+            for(const f of [0,.5,1]){
+              const heading=r.heading[n]+r.turn[n]*f;
+              const e=r.east[n]+(r.east[next]-r.east[n])*f;
+              const north=r.north[n]+(r.north[next]-r.north[n])*f;
+              const elev=r.elevation[n]+(r.elevation[next]-r.elevation[n])*f;
+              for(const d of [inner,(inner+bank)*.5,bank]){
+                const g=surveyGround(-e+Math.cos(heading)*side*d,north+Math.sin(heading)*side*d);
+                if(g&&!g.water)lowest=Math.min(lowest,g.y-elev);
+              }
+            }
+          }
+          const depth=top-lowest+.35;
+          strip('earth',side*(inner+bank)*.5,top-depth*.5,bank-inner,depth,dry?0xffcfac:0xcbe0b6);
+        } else if (edge > 12 && water && coast) {
           const beach = Math.min(32, edge);
           strip('verge', side*(12+beach)*.5, -.96, beach-12, 2, 0xffe4bd);
           if (edge > 31) strip(river?basin:'box', side*(31+edge)*.5,river?-.29:-1.29,edge-31,2,0x14384e);
