@@ -486,7 +486,10 @@
         let seed=(Math.imul(n+N*side,0x45d9f3b)^0xa341316c)>>>0;
         const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
         const realForest=route.layout==='authentic'&&(pine||margalla)&&!riverValley;
-        const bands=realForest?(low?[53,75,103,135,175,220]:[53,75,99,128,158,192,228,258,300,340]):margalla&&!low?[53,75,99,128,158,192,228,258]:[53,75,99,128];
+        // Compact clusters on mapped settled terraces only. Keep the
+        // existing regional selection, road, parcel and return-leg tests.
+        const terrace=mod.id==='hunza'&&route.layout==='authentic'&&!wild&&!exposedHunza;
+        const bands=terrace?(low?[53,75,99,125]:[53,75,99,128,157,188]):realForest?(low?[53,75,103,135,175,220]:[53,75,99,128,158,192,228,258,300,340]):margalla&&!low?[53,75,99,128,158,192,228,258]:[53,75,99,128];
         for(const band of bands){
           const u=side*(band+random()*9),v=(random()-.5)*11;
           if((Math.abs(u)+9>limit&&!((margalla||realForest)&&band>128)) || (low&&band===128))continue;
@@ -514,16 +517,20 @@
               }
             }
           }
-          if(random()>(dryCoast?.12:exposedHunza?.21:riverValley?(wild?.53:.28):wild?.93:.45)||cells(x,z,2,2,false))continue;
+          if(random()>(terrace?.74:dryCoast?.12:exposedHunza?.21:riverValley?(wild?.53:.28):wild?.93:.45)||cells(x,z,2,2,false))continue;
           const chunk=Math.floor(n/40);
           if(!woods.has(chunk))woods.set(chunk,[]);
-          const count=dryCoast||exposedHunza?1:riverValley?(wild?3:1):band>128?4:wild?(low?3:6):2;
-          const h=dryCoast?1.2+random()*2.1:riverValley?5+random()*6:pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
+          const count=terrace?(low?3:4):dryCoast||exposedHunza?1:riverValley?(wild?3:1):band>128?4:wild?(low?3:6):2;
+          const h=terrace?8+random()*6:dryCoast?1.2+random()*2.1:riverValley?5+random()*6:pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
           for(let i=0;i<count;i++){
             const tx=i?x+random()*17-8:x,tz=i?z+random()*17-8:z;
             if(cells(tx,tz,1,1,false))continue;
             const g=surface(tx,tz);
             if(!g||g.water)continue;
+            if(terrace){
+              const a=surface(tx+5,tz),b=surface(tx,tz+5);
+              if(!a||!b||a.water||b.water||Math.hypot(a.y-g.y,b.y-g.y)>2.1)continue;
+            }
             const size=h*(.66+.5*random());
             const angle=random()*Math.PI,tint=random();
             const r=root.GTRegionalTrees?.choose(mod.id,exposedHunza?'exposed':zone,Math.floor(tint*65535),wild);

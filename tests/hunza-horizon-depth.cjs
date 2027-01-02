@@ -47,6 +47,34 @@ for(const stage of stages){
   if(precise){assert.ok(precise.material.transparent&&!precise.material.depthWrite&&precise.material.depthTest);assert.ok(precise.renderOrder<0);assert.ok(precise.material.vertexShader.includes('1.-.00020*depthScale'));}
   let destroyed=0;
   core.geometry.addEventListener('dispose',()=>destroyed++);
+  const alpine=stage.id==='hunza'&&stage.layout==='authentic';
+  const u=atlas.material.uniforms;
+  assert.equal(!!u.gtRelief,alpine,'alpine shading leaked into another layout');
+  assert.equal(!!u.gtValley,alpine);
+  let releases=0;
+  if(alpine){
+   const dem=GTAuthenticDEM.hunza,water=Buffer.from(dem.water,'base64');
+   assert.equal(!!atlas.material.defines.GT_ALPINE_LOW,tier==='low');
+   for(const tex of [u.gtRelief.value,u.gtValley.value]){
+    assert.equal(tex.image.data.length,256*256*4);
+    tex.addEventListener('dispose',()=>releases++);
+   }
+   // Test registration against the independently projected route. This
+   // catches an east-west mirror or a missing local origin after a re-fit.
+   const inset=u.gtInset.value;
+   const mid=arr=>arr.reduce((a,b)=>a+b,0)/arr.length;
+   const col=(inset.x+route.east[0]-mid(route.east))*inset.z*256;
+   const row=(inset.y+route.north[0]-mid(route.north))*inset.z*256;
+   assert.ok(Math.abs(col-.5-(route.originE+route.east[0]-dem.x0)/dem.step)<.001);
+   assert.ok(Math.abs(row-.5-(route.originN+route.north[0]-dem.z0)/dem.step)<.001);
+   let planted=0;
+   for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+    const mask=u.gtValley.value.image.data[4*(j*256+i)+3];
+    if(i>=dem.width||j>=dem.height||water[j*dem.width+i])assert.equal(mask,0,'vegetation outside dry survey');
+    if(mask>100)planted++;
+   }
+   assert.ok(planted>0&&planted<dem.width*dem.height/3,'valley should remain local');
+  }
   const shader=atlas.material.vertexShader;
   assert.ok(shader.includes('depthNear=abs(projectionMatrix[3][2])/(1.-projectionMatrix[2][2])'),'perspective near-plane derivation missing');
   assert.ok(shader.includes('gl_Position.w*(1.-.000015*depthScale)-.14*depthScale;'),'true view depth mapping missing');
@@ -68,6 +96,7 @@ for(const stage of stages){
    assert.ok(depth(465)<.999999&&.999999<1,'fallback ground and sky must follow entire atlas');
   }
   GTTerrain.dispose(scene);assert.equal(destroyed,1,'shared geometry disposed more than once');
+  assert.equal(releases,alpine?2:0);
   console.log(stage.id,stage.layout,tier,'far-ridge depth bins',bins,'foreground/mirror depth and shared smooth transition passed');
  }
  GTTerrain.dispose(scene);
