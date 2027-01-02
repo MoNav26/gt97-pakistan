@@ -1628,7 +1628,10 @@
         ? window.NFSThreeShaders.makeAtmosphericSkyMesh(THREE)
         : (function () {
             const skyGeo = new THREE.CylinderGeometry(480, 480, 420, PERF.skyDetail, 1, true);
-            const m = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.BackSide }));
+            const m = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.BackSide, depthWrite:false }));
+            m.material.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ngl_Position.z=gl_Position.w;');};
+            m.material.customProgramCacheKey=()=> 'gt-sky-far-depth';
+            m.renderOrder=1000;
             m.position.set(0, 78, 0);
             return m;
           })();
@@ -1638,6 +1641,14 @@
         new THREE.PlaneGeometry(1800, 1800),
         new THREE.MeshLambertMaterial({ color: 0x2e3124 })
       );
+      // This flat plane is only a visual fallback for uncovered Arcade
+      // terrain, never the authoritative ground depth. Keep it behind the
+      // compressed mountain atlas but ahead of the far-depth sky. Its old
+      // physical depth cut across entire mountain faces with a fogged stripe.
+      groundMesh.material.onBeforeCompile=shader=>{
+        shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ngl_Position.z=gl_Position.w*.999999;');
+      };
+      groundMesh.material.customProgramCacheKey=()=> 'gt-arcade-fallback-depth';
       groundMesh.rotation.x = -Math.PI / 2;
       groundMesh.position.y = -2.0;
       scene.add(groundMesh);

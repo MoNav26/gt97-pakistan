@@ -260,7 +260,13 @@
           // Preserve true perspective ordering for every atlas. Separate the
           // projected local DEM slightly in front of the broad atlas, but
           // retain an ordinary depth test against uncompressed foreground.
-          ${precise?'gl_Position.z=gl_Position.w*.99980-.14;':'gl_Position.z=gl_Position.w*.999985-.14;'}
+          // Recover the real perspective near plane from the projection.
+          // The driver seat (0.028 m), chase (0.2 m) and mirror (0.18 m)
+          // must reserve the background band in proportion to its depth
+          // precision, so it cannot overwrite their physical road geometry.
+          float depthNear=abs(projectionMatrix[3][2])/(1.-projectionMatrix[2][2]);
+          float depthScale=depthNear/.2;
+          gl_Position.z=gl_Position.w*(1.-${precise?'.00020':'.000015'}*depthScale)-.14*depthScale;
         }
       `,
       fragmentShader:`
@@ -536,8 +542,9 @@
     // Same geometry and index crop, a solid depth-writing near core and
     // smooth, depth-tested outer pass over its real or regional backdrop.
     let fadeMesh=null;
-    if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)){
-      const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(low?'200.0,400.0':'260.0,480.0');
+    const mountainCut=authentic&&(wooded||desert||id==='peshawar');
+    if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)||mountainCut){
+      const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(mountainCut&&!authentic?.wide?(low?'145.0,285.0':'190.0,365.0'):(low?'200.0,400.0':'260.0,480.0'));
       const installCutBlend=(material,pass)=>{
         material.onBeforeCompile=shader=>{
           shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
