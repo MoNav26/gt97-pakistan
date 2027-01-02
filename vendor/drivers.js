@@ -566,7 +566,7 @@ function update(actor,v,dt,time,tier='high',force=false){
  const T=root.THREE,f=actor.fit,b=actor.bones,parent=actor.parent;
  if(actor.opponent&&!force){actor.clock=(actor.clock||0)+dt;if(actor.clock<.085)return;dt=actor.clock;actor.clock=0;}
  const reduced=!!root.NFSPlatform?.reducedMotion;
- const target=clamp(Number(v.steer)||-(Number(v.bodyYaw)||0)*1.5,-1,1);
+ const target=clamp(Number.isFinite(v.steer)?v.steer:-(Number(v.bodyYaw)||0)*1.5,-1,1);
  actor.steer+=(target-actor.steer)*(1-Math.exp(-dt*10));
  const gforce=clamp(-(Number(v.lean)||0)*.7-actor.steer*.10,-.23,.23);
  actor.gforce+=(gforce-actor.gforce)*(1-Math.exp(-dt*6));

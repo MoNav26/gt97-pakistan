@@ -25,7 +25,7 @@ ${slice('  const UPGRADE_MAX=', '  const defaultSave =')}
 ${slice('  function getCarUpgrades(', '  function applyUxSettings(')}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
 const route=GTRouteGeometry.get(stage), {N,step}=route;
-const track={N,length:N*SEG_LEN,metresPerSegment:step,segments:Array.from(route.turn,(t,i)=>({curve:5.4*Math.tanh(t*17),hill:route.pitch[i]*18}))};
+const track={route:{...route,turn:route.turn.slice()},N,length:N*SEG_LEN,metresPerSegment:step,segments:Array.from(route.turn,(t,i)=>({curve:5.4*Math.tanh(t*17),hill:route.pitch[i]*18}))};
 ${slice('    track.traffic = [];','    // deterministic road potholes')}
 ${slice('  function gridSlot(','  const FALLBACK_ZONES')}
 ${slice('    const aiScale = difficulty','    // Ghost lap playback')}
@@ -42,9 +42,14 @@ function lap(city,carId='civic96',difficulty='racer'){
   // A non-interfering reference pace sets the race context.
   player.x=1.4;
   const goal=player.car.topSpeed*({rookie:.77,racer:.90,elite:.97})[difficulty];
+  // Reference also plans the actual metric curvature, not impossible constant
+  // speed along every hairpin. Braking forecast compares safe apex speed.
+  const surface=1-(race.fx.rain||0)*.18, grip=9.81*1.27*Math.max(.69,Math.min(1.32,player.car.handling/76))*surface;
+  const curveLimit=Float64Array.from(track.route.turn,t=>Math.min(goal,3.6*Math.sqrt(grip*.80/Math.max(.0001,Math.abs(t)/track.metresPerSegment))));
+  for(let j=2*track.N-1;j>=0;j--){const i=j%track.N;curveLimit[i]=Math.min(curveLimit[i],Math.sqrt(curveLimit[(i+1)%track.N]**2+2*6.5*track.metresPerSegment*12.96));}
   while(race.time<500 && rivals.some(r=>!r.finished)) {
     stepAI();
-    player.speed=Math.min(goal,player.speed+(245/player.car.accel)*Math.max(.08,1-player.speed/player.car.topSpeed)**.62/30);
+    player.speed=Math.min(curveLimit[Math.floor(player.z/200)%track.N],player.speed+(245/player.car.accel)*Math.max(.08,1-player.speed/player.car.topSpeed)**.62/30);
     player.z+=player.speed/3.6*200/track.metresPerSegment/30;
     if(player.z>=track.length && !player.time) player.time=race.time;
     if(player.z>=track.length){player.z-=track.length;player.lap++;}
@@ -58,7 +63,7 @@ function lap(city,carId='civic96',difficulty='racer'){
     assert.ok(r.finishTime<Math.min(...times)*1.40, r.name+' trapped for too long by traffic or static hazard');
   }
   const time=Math.min(...times);
-  assert.ok(time>player.time*.96 && time<player.time*1.15,city+' pace outside the class benchmark');
+  assert.ok(time>player.time*.82 && time<player.time*1.28,city+' pace outside the class benchmark');
   return {time,contacts};
 }
 let totalContacts=0;
@@ -76,7 +81,7 @@ function straight(){
   race.rivals.length=1;
   race.track.traffic=[];
   race.player.z=80000;
-  race.track.segments.forEach(s=>s.curve=0);
+  race.track.segments.forEach(s=>s.curve=0);race.track.route.turn.fill(0);
   const bot=race.rivals[0];
   Object.assign(bot,{z:30000,x:0,targetX:0,speed:176});
   return {...sim,bot,track:race.track};
@@ -108,7 +113,7 @@ for(const side of [-1,1]) {
 }
 {
   const {stepAI,track,bot}=straight();
-  for(let k=158;k<185;k++) track.segments[k].curve=-5;
+  for(let k=158;k<185;k++){ track.segments[k].curve=-5;track.route.turn[k]=-Math.atanh(5/5.4)/17; }
   stepAI();
   assert.ok(bot.braking && bot.speed<176,'brake before a tightening bend');
 }

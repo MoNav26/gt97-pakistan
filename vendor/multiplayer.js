@@ -17,6 +17,7 @@
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const PEER_PREFIX = 'gt97-room-';
   const MAX_PLAYERS = 6;
+  const HANDLING_PROTOCOL = 'steer1';
   const SEND_INTERVAL_MS = 55; // ~18 Hz state sync
 
   const S = {
@@ -201,7 +202,7 @@
   function syncRoster() {
     if (S.role === 'host') {
       broadcast({
-        type: 'lobby',
+        type: 'lobby', handling: HANDLING_PROTOCOL,
         stageIdx: S.stageIdx,
         laps: S.laps,
         fillBots: S.fillBots,
@@ -242,6 +243,10 @@
     if (!msg || typeof msg !== 'object') return;
 
     if (msg.type === 'hello' && S.role === 'host') {
+      if(msg.handling!==HANDLING_PROTOCOL){
+        const c=S.conns.get(senderId);sendTo(c,{type:'handling-mismatch'});
+        try{c?.close();}catch(_){}return;
+      }
       if (S.players.size >= MAX_PLAYERS && !S.players.has(senderId)) {
         const c = S.conns.get(senderId);
         sendTo(c, { type: 'full' });
@@ -276,6 +281,10 @@
       return;
     }
 
+    if (msg.type === 'handling-mismatch' || (S.role==='guest'&&(msg.type==='lobby'||msg.type==='start')&&msg.handling!==HANDLING_PROTOCOL)) {
+      S.status='error';S.errorMsg='Different handling versions. Both players must refresh GT97 before racing.';S.inRace=false;grid?.release();grid=null;
+      emit();try{S.hostConn?.close();}catch(_){}return;
+    }
     if (msg.type === 'lobby' && S.role === 'guest') {
       S.stageIdx = Number(msg.stageIdx) || 0;
       S.laps = Number(msg.laps) || 2;
@@ -337,6 +346,7 @@
           lap: Number(msg.lap) || 0,
           steer: Number(msg.steer) || 0,
           drift: Number(msg.drift) || 0,
+          heading: Number.isFinite(msg.heading) ? msg.heading : null,
           braking: !!msg.braking,
           nitroActive: !!msg.nitroActive,
           finished: !!msg.finished,
@@ -460,7 +470,7 @@
         S.status = 'lobby';
         S.errorMsg = '';
         sendTo(conn, {
-          type: 'hello',
+          type: 'hello', handling: HANDLING_PROTOCOL,
           id,
           name: S.myName,
           carId: S.myCarId,
@@ -477,7 +487,7 @@
           const wasRacing = S.inRace;
           grid?.release(); grid=null;
           S.status = 'error';
-          S.errorMsg = 'Host closed the lobby.';
+          if(!S.errorMsg.startsWith('Different handling')) S.errorMsg = 'Host closed the lobby.';
           S.inRace = false;
           if (wasRacing && typeof toast === 'function') toast('Host disconnected — lobby closed.');
           emit();
@@ -559,7 +569,7 @@
     const seed=Math.floor(Math.random()*4294967296);
     createGrid(seed,players);
     const payload = {
-      type: 'start', seed,
+      type: 'start', seed, handling: HANDLING_PROTOCOL,
       stageIdx: S.stageIdx,
       laps: S.laps,
       fillBots: S.fillBots,
@@ -600,6 +610,7 @@
       lap: p.lap | 0,
       steer: Math.round((p.steer || 0) * 100) / 100,
       drift: Math.round((p.drift || 0) * 100) / 100,
+      heading: Math.round((p.bodyYaw || 0) * .45 * 1000) / 1000,
       braking: !!p.braking,
       nitroActive: !!p.nitroActive,
       finished: !!p.finished,

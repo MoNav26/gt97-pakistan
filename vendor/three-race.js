@@ -3081,7 +3081,7 @@
       const focus=26,nod=reduced?0:plunge*.55-fx.brake*.005;
       camera.position.copy(eye);camera.position.x+=sx*.19;camera.position.y+=sy*.18;
       const glance=window.GTDriverCockpit.advanceLook?.(race,dt)||0;
-      const bearing=Math.atan(rig.pan*.68+forward.x*.25)-glance;
+      const bearing=Math.atan2(forward.x,forward.z)+Math.max(-.13,Math.min(.13,rig.pan*.48))-glance;
       camera.lookAt(eye.x+Math.sin(bearing)*focus,eye.y+(rig.pitch*.72+forward.y*.28+nod-(seat.gaze??.124))*focus,eye.z+Math.cos(bearing)*focus);
       camera.rotateZ(rig.roll*.38);
       const vfov=Math.max(63,Math.min(85,2*Math.atan(Math.tan(102*Math.PI/360)/Math.max(.42,camera.aspect))*180/Math.PI));
@@ -3655,7 +3655,7 @@
     if (S.playerGroup.userData.wheels) {
       for (const wg of S.playerGroup.userData.wheels) {
         wg.rotation.x += roll * wheelRate(wg,p);
-        if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * (.38 - .19 * Math.min(1,p.speed/140))*(p.axles?.response||1);
+        if (wg.userData.front) wg.rotation.y = -(p.steer || 0) * .34/(1+Math.pow(Math.max(0,p.speed/3.6)/12,1.28));
       }
     }
 
@@ -4246,7 +4246,7 @@
         for (const wg of entry.mesh.userData.wheels) {
           wg.rotation.x += ((r.speed || 0) / 3.6) * stepDt / (entry.mesh.userData.wheelR || .33) *
             wheelRate(wg,r);
-          if (wg.userData.front) wg.rotation.y = -(r.bodyYaw || 0) * .5;
+          if (wg.userData.front) wg.rotation.y = Number.isFinite(r.steer)?-Math.max(-1.25,Math.min(1.25,r.steer))*.34/(1+Math.pow(Math.max(0,r.speed/3.6)/12,1.28)):-Math.max(-.65,Math.min(.65,r.bodyYaw||0))*.5;
         }
       }
       // Show tags only at useful following distances. In-seat visibility

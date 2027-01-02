@@ -24,9 +24,9 @@ class Peer extends EventEmitter {
   }
   destroy(){peers.delete(this.id);}
 }
-function client(tag) {
+function client(tag,version=source) {
   const window={Peer,location:{href:'https://example.invalid/'}};
-  vm.runInNewContext(source,{window,URL});
+  vm.runInNewContext(version,{window,URL,performance});
   const mp=window.NFSMultiplayer;
   mp.saveName(tag);
   mp.configure({onStartRace:opts=>{mp.match=opts;}});
@@ -54,9 +54,21 @@ function client(tag) {
     assert.equal(started,true);
   }
   host.startMatch();
+  guest.sendRaceState({z:123,x:.4,speed:85,lap:0,steer:.25,drift:.12,bodyYaw:1.2},true);
+  assert.equal(host.getRemoteState(guest.match.myId).heading,.54,'world heading survives packet');
   const ready=host.gridReady(host.match.seed);
   guest.leaveLobby();
   await ready;
+  host.leaveLobby();
+  const oldSource=source.replace("const HANDLING_PROTOCOL = 'steer1'","const HANDLING_PROTOCOL = 'classic'");
+  for(const swapped of [false,true]){
+    const h=client('Host',swapped?oldSource:source), guest2=client('Other',swapped?source:oldSource);
+    h.createLobby('swift',1,3,2);await Promise.resolve();
+    guest2.joinLobby(h.getSnapshot().code,'civic96',0);await new Promise(setImmediate);
+    assert.equal(h.getSnapshot().players.length,1,'incompatible handling cannot enter lobby');
+    assert.match(guest2.getSnapshot().errorMsg,/Different handling/);
+    h.leaveLobby();guest2.leaveLobby();
+  }
   clearTimeout(timeout);
   console.log('Shared grid seed, both load orders and departure passed');
 })();
