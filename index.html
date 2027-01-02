@@ -11091,6 +11091,8 @@ window.NFS_TIPS = [
 
   function pickTrack(id) {
     var s = String(id || '').toLowerCase();
+    // Recorded expansion cuts keep regional synthesized fallback when offline.
+    s=({gwadar:'karachi',saltrange:'quetta',swat:'peshawar',hunza:'murree',blacked:'karachi',midnight:'karachi'})[s]||s;
     if (TRACKS[s]) return s;
     for (var k in TRACKS) {
       if (TRACKS.hasOwnProperty(k) && s.indexOf(k) >= 0) return k;
@@ -11313,21 +11315,33 @@ window.NFS_TIPS = [
     murree:    ['07 Murree Mountain Run',160],
     recap:     ['08 Sunset on the Trunk Road',108],
     horizon:['09 Chasing the Horizon',120], suite:['10 Lahore Night Pursuit',120],
-    salt:['11 Salt Spray Chase',120], dusk:['12 Dusk on Margalla · Original',120],
+    salt:['11 Salt Spray Chase',120], dusk:['12 Margalla Pursuit',120],
     meridian:['13 The Grand Meridian',120], ridge:['14 Crest of the Ridge',120],
-    market:['15 Tearing Through the Marketplace',155], rubab:['16 Rubab at Redline',165]
+    market:['15 Tearing Through the Marketplace',155], rubab:['16 Rubab at Redline',165],
+    // Project-supplied expansion cuts; BPM for 18–22 is estimated from the
+    // original recordings. The menu-only vocal archive never enters a race.
+    midnight:['17 Midnight on the Grand Trunk',120],
+    gwadar:['18 Midnight on the Makran',152], saltrange:['19 Salt Range Sprint',152],
+    swat:['20 Passage Through the Bazaar',152], blacked:['21 Blacked Out Mirrors',160],
+    hunza:['22 Velocity at Altitude',160]
   };
   let deck, deckGain, deckAnalyser, deckSpectrum, deckBeatBase=.36, deckPaused=false, held=false, station, history=[], cursor=0;
-  const queues={menu:['horizon','suite'],karachi:['salt'],islamabad:['dusk','meridian'],
-    murree:['ridge'],peshawar:['market','rubab']};
+  const queues={menu:['midnight','horizon','suite'],karachi:['salt'],islamabad:['dusk','meridian'],
+    murree:['ridge'],peshawar:['market','rubab'],
+    gwadar:['salt','blacked'],saltrange:['blacked','ridge'],
+    swat:['rubab','market','blacked'],hunza:['ridge','blacked']};
+  const raceCuts=Object.keys(OST).filter(k=>!['menu','recap','midnight'].includes(k));
+  // Both Arcade and Authentic retain the base stage id; recordings take
+  // precedence over the old expansion-stage shuffle flag.
   function randomRaceCut(){
-    const pool=Object.keys(OST).filter(k=>k!==radio?.id && k!=='recap' && k!=='menu');
+    const pool=raceCuts.filter(k=>k!==radio?.id);
     return pool[Math.floor(Math.random()*pool.length)];
   }
   function tune(id){
     if(station!==id){
       station=id; cursor=0;
-      history=window.NFS_STAGES?.find(s=>s.id===id)?.radio==='shuffle'?[randomRaceCut()]:[id,...(queues[id]||[])];
+      history=Object.hasOwn(OST,id)?[id,...(queues[id]||[])]:
+        window.NFS_STAGES?.find(s=>s.id===id)?.radio==='shuffle'?[randomRaceCut()]:[id];
     }
     startRadio(history[cursor],.35);
   }
@@ -15442,9 +15456,10 @@ window.NFS_CAR_PHOTOS = {};
     const map = {
       karachi: 'Radio Pakistan · 101 FM', lahore: 'City FM 89 · Lahore',
       islamabad: 'FM 107 · Islamabad', peshawar: 'Radio Khyber · 98 FM',
-      quetta: 'Radio Balochistan · 92 FM', murree: 'Galiat FM · 101.6', shuffle: 'GT97 · Shuffle'
+      quetta: 'Radio Balochistan · 92 FM', murree: 'Galiat FM · 101.6', shuffle: 'GT97 · Shuffle',
+      gwadar: 'GT97 · Makran', saltrange: 'GT97 · Salt Range', swat: 'GT97 · Swat', hunza: 'GT97 · Hunza'
     };
-    return map[stage.radio] || map[stage.id] || 'Radio Pakistan · 101 FM';
+    return map[stage.id] || map[stage.radio] || 'Radio Pakistan · 101 FM';
   }
 
   /* ---------------- race physics ---------------- */

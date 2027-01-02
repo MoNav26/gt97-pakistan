@@ -72,7 +72,7 @@ Keep the folder intact for local play. For offline caching, serve it over HTTPS 
 
 ## Audio
 
-All sound is synthesised live with the Web Audio API: a layered engine note that follows rpm and gear, tyre squeal, collisions, a two-tone truck horn, and six original radio loops (Karachi synth-funk, Lahore bhangra, Islamabad pop, Peshawar qawwali, Quetta ambient, Murree rain-lofi). Music and effects have separate switches in Options.
+Live Web Audio effects include engine rpm/gear, tyre squeal, collisions and a two-tone truck horn. The game streams 22 project-supplied soundtrack cuts (AAC/M4A): menu and recap themes, ten circuit themes, region-appropriate alternates and a race-wide shuffle after local queues finish. The vocal archive is menu-only. Arcade and Authentic layouts share their circuit station. Use the inline Music controls or `[`, backslash and `]` for previous, pause/play and next. Offline/file play retains the original synthesized regional loops; full recordings stream online instead of bloating the offline shell. Music and effects have separate switches in Options.
 
 ## Saving
 
