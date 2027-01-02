@@ -920,8 +920,9 @@
       addCyl(THREE, g, 0.48, 0.48, 0.85, 8, lamb(THREE, 0x3b3835), -1.6, 0.78, 2.45);
       addBox(THREE, g, 1.6, 0.45, 0.85, woodMat, 1.5, 0.56, 2.45);
 
-      const sTex = makeShopSignStrip(THREE, seed % 2 === 0 ? 'BALOCHI SAJJI' : 'QUETTA CHAI', awningColor === 0x1d7d8a ? '#165f6b' : '#8a3e19');
-      const sMat = cachedMat(THREE, 'qDhS|' + (seed % 2), function () { return new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide }); });
+      const regional=ctx?.stage?.region&&ctx.stage.layout==='authentic';
+      const sTex = makeShopSignStrip(THREE, regional?(seed%2===0?'CHAI & PARATHA':'LOCAL DHABA'):(seed % 2 === 0 ? 'BALOCHI SAJJI' : 'QUETTA CHAI'), awningColor === 0x1d7d8a ? '#165f6b' : '#8a3e19');
+      const sMat = cachedMat(THREE, 'qDhS|' + (seed % 2)+(regional?'|local':''), function () { return new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide }); });
       const sign = new THREE.Mesh(cachedGeo(THREE, 'qDhSignP', function () { return new THREE.PlaneGeometry(4.6, 1.05); }), sMat);
       sign.position.set(0, 3.7, 1.78);
       g.add(markNight(sign));

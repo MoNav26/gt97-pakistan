@@ -31,7 +31,11 @@
     islamabad: [['مارگلہ','MARGALLA  •  PLAZA','#254762'],['شاہین','SHAHEEN  •  TRAVEL','#1a5d50'],['وفاق','WIFAQ  •  CENTRE','#303647']],
     peshawar:  [['قہوہ خانہ','QAHWA KHANA','#285747'],['خیبر','KHYBER  •  CARPETS','#822b22'],['چارسدہ','CHARSADDA  •  CLOTH','#20455f']],
     quetta:    [['خشک میوہ','BOLAN  •  DRY FRUIT','#802b20'],['زیارت','ZIARAT  •  APPLES','#274f38'],['بلوچستان','BALOCHISTAN  •  CRAFTS','#684325']],
-    murree:    [['کشمیر','KASHMIR  •  LODGE','#793427'],['چنار','CHINAR  •  INN','#254d40'],['بادل','BADAL  •  HOTEL','#234055']]
+    murree:    [['کشمیر','KASHMIR  •  LODGE','#793427'],['چنار','CHINAR  •  INN','#254d40'],['بادل','BADAL  •  HOTEL','#234055']],
+    gwadar:    [['مکران','MAKRAN  •  GRILL','#105f72'],['گوادر','GWADAR  •  TEXTILES','#7a2934'],['ساحل','SAHIL  •  TEA','#226451']],
+    saltrange: [['کالر کہار','KALLAR  •  TEA','#802b20'],['مٹھائی','LOCAL  •  SWEETS','#274f38'],['دستکاری','PUNJAB  •  CRAFTS','#684325']],
+    swat:      [['سوات','SWAT  •  LODGE','#793427'],['مینگورہ','MINGORA  •  TEA','#254d40'],['باغ','VALLEY  •  HOTEL','#234055']],
+    hunza:     [['ہنزہ','HUNZA  •  DRY FRUIT','#802b20'],['علی آباد','ALIABAD  •  TEA','#274f38'],['دستکاری','LOCAL  •  CRAFTS','#684325']]
   };
 
   // Shared subtle architectural colour palettes (avoid garish/neon walls)
@@ -1149,6 +1153,7 @@
     let boardCity;
     function localBoards(id) {
       if(id===boardCity)return;
+      if(!profiles[id])face('shop-local-books','LOCAL BOOKS','BOOKS   •   STATIONERY','#2c435a');
       for(let i=0;i<3;i++) {
         const name='board'+i, map=paintedBoard(T,STORES[id][i]);
         if(!pools[name]) batch(name,new T.PlaneGeometry(),32,
@@ -1270,6 +1275,7 @@
     const sphere=new T.Sphere();
     function setView(frustum,shadowPass) { view=frustum; shadows=shadowPass; }
     function put(key, x, y, z, w, h, d, color, yaw = 0, roll = 0, pitch = 0) {
+      if(key==='shop4'&&B.authRegion)key='shop-local-books';
       const m = pools[key];
       if (!m) return;
       const i = m.count;
@@ -2719,7 +2725,8 @@
 
     const id = race.stage.region||race.stage.id;
     const lots=layout(race.track,id);
-    localBoards(id);
+    B.authRegion=!!race.stage.region&&race.track.route?.layout==='authentic';
+    localBoards(B.authRegion?race.stage.id:id);
     B.city=id;
     for(let j=0;j<3;j++) pools['board'+j].material.emissiveIntensity=.12+.84*night;
     const profile = profiles[id];

@@ -2155,6 +2155,10 @@
     S.stageKey = key;S.stageLayout=layout;
     // Clear the new terrain at the corners of wide viewports.
     S.skyMesh.scale.setScalar(stage.region?1.65:1);
+    // Surveyed expansion horizons write their background depth before the
+    // transparent near-DEM layer. Draw the sky first: a later opaque sky
+    // could erase the farther ridge and expose a false floating shelf.
+    S.skyMesh.renderOrder=stage.region&&layout==='authentic'?-1000:1000;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
       // Refresh once after the stage pack resolves, including return visits to cached cities.

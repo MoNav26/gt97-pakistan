@@ -1139,7 +1139,7 @@
     return g;
   }
 
-  function buildDhaba(T, seed) {
+  function buildDhaba(T, seed, stage) {
     const g = new T.Group();
     const deckMat = lambert(T, 0xb8ab96);
     const woodMat = lambert(T, 0x69452a);
@@ -1180,7 +1180,8 @@
     }
 
     // Signboard fascia facing road (+Z) and back (-Z)
-    const sPick = pick([
+    const regional=stage?.id==='gwadar'&&stage.layout==='authentic';
+    const sPick = pick(regional?[['CHAI & PARATHA','GWADAR DHABA'],['MAKRAN','FISH & BBQ'],['HARBOUR TEA','BUN KABAB']]:[
       ['CHAI & PARATHA', 'KARACHI DHABA'],
       ['DO DARYA', 'BBQ & KARAHI'],
       ['BOAT BASIN', 'BUN KABAB']
@@ -1188,7 +1189,7 @@
     const tex = makeSignTexture(T, sPick[0], sPick[1], {
       bgTop: '#24140e', bgBot: '#120a07', border: '#ffb347', accent: '#d64541', font1: '24px'
     });
-    const signMat = cachedMat(T, 'dhSign|' + sPick[0], function () {
+    const signMat = cachedMat(T, 'dhSign|' + sPick[0]+(regional?'|gwadar':''), function () {
       return tex ? new T.MeshBasicMaterial({ map: tex }) : new T.MeshBasicMaterial({ color: 0xffb347 });
     });
     addBox(T, g, 4.7, 1.15, 0.2, darkMat, 0, 3.88, -0.05);
@@ -1605,7 +1606,7 @@
       case 'palm': return buildPalm(T, seed, side);
       case 'coastalWall': return buildCoastalWall(T, seed);
       case 'beachHut': return buildBeachHut(T, seed);
-      case 'dhaba': return buildDhaba(T, seed);
+      case 'dhaba': return buildDhaba(T, seed,ctx?.stage);
       case 'neonSign': return buildNeonSign(T, seed);
       case 'billboard': return buildBillboard(T, seed);
       case 'tower': return buildTower(T, seed);

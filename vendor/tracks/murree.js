@@ -820,7 +820,7 @@
     return g;
   }
 
-  function buildDhaba(T, seed) {
+  function buildDhaba(T, seed, stage) {
     var g = new T.Group();
     var unitBox = cachedGeo('mur_unit_box', function () { return new T.BoxGeometry(1, 1, 1); });
     var stoneMat = cachedMat('mur_moss_plinth', function () { return new T.MeshLambertMaterial({ map: makeStoneTex(T, '#3a4640', '#1c2620') }); });
@@ -871,7 +871,8 @@
       g.add(post);
     }
 
-    var signTex = makeSignTex(T, 'GARAM CHAI & PAKORAY', 'MALL ROAD · MURREE', {
+    var regional = stage?.id==='swat'&&stage.layout==='authentic';
+    var signTex = makeSignTex(T, 'GARAM CHAI & PAKORAY', regional?'SWAT VALLEY':'MALL ROAD · MURREE', {
       bg: '#2c1710',
       accent: '#ffb347',
       border: '#ffd685',
@@ -879,7 +880,7 @@
       subFg: '#ffbe55'
     });
     var sign = new T.Mesh(cachedGeo('mur_dh_sign', function () { return new T.PlaneGeometry(4.8, 1.05); }),
-      cachedMat('mur_dh_sm', function () { return new T.MeshBasicMaterial({ map: signTex }); }));
+      cachedMat('mur_dh_sm'+(regional?'_swat':''), function () { return new T.MeshBasicMaterial({ map: signTex }); }));
     sign.position.set(0, 3.85, -2.55);
     sign.rotation.y = Math.PI;
     g.add(sign);
@@ -906,7 +907,7 @@
     return g;
   }
 
-  function buildStall(T, seed) {
+  function buildStall(T, seed, stage) {
     var g = new T.Group();
     var h = hashSeed(seed);
     var unitBox = cachedGeo('mur_unit_box', function () { return new T.BoxGeometry(1, 1, 1); });
@@ -956,12 +957,13 @@
       g.add(crate);
     }
 
-    var labels = [['MALL ROAD', 'SOUVENIRS'], ['PINDI POINT', 'HOT CORN'], ['SUNNY BANK', 'GENERAL STORE']];
+    var regional=stage?.id==='swat'&&stage.layout==='authentic';
+    var labels = regional?[['SWAT VALLEY', 'SOUVENIRS'], ['GARAM BHUTTA', 'HOT CORN'], ['BAZAAR', 'GENERAL STORE']]:[['MALL ROAD', 'SOUVENIRS'], ['PINDI POINT', 'HOT CORN'], ['SUNNY BANK', 'GENERAL STORE']];
     var li = h % labels.length;
     var pick = labels[li];
     var tex = makeSignTex(T, pick[0], pick[1], { bg: '#1e2c32', accent: '#ffb347', border: '#e5dfd0' });
     var banner = new T.Mesh(cachedGeo('mur_st_ban', function () { return new T.PlaneGeometry(3.4, 0.72); }),
-      cachedMat('mur_st_bm_' + li, function () { return new T.MeshBasicMaterial({ map: tex }); }));
+      cachedMat('mur_st_bm_' + li+(regional?'_swat':''), function () { return new T.MeshBasicMaterial({ map: tex }); }));
     banner.position.set(0, 2.95, -1.62);
     banner.rotation.y = Math.PI;
     g.add(banner);
@@ -1520,8 +1522,8 @@
       case 'tallCedar':      g = buildPine(T, seed + 17, true); break;
       case 'pineCluster':    g = buildPineCluster(T, seed); break;
       case 'cottage':        g = buildCottage(T, seed); break;
-      case 'dhaba':          g = buildDhaba(T, seed); break;
-      case 'stall':          g = buildStall(T, seed); break;
+      case 'dhaba':          g = buildDhaba(T, seed,ctx?.stage); break;
+      case 'stall':          g = buildStall(T, seed,ctx?.stage); break;
       case 'lamp':           g = buildLamp(T, (seed % 2 === 0) ? 'colonial' : 'fog', ctx); break;
       case 'wire':           g = buildWire(T); break;
       case 'sign':           g = buildSign(T, seed); break;
