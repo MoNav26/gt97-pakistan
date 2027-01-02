@@ -1,6 +1,6 @@
 # Grand Trunk ’97 OST · GT Pakistan
 
-Local v79 uses the supplied instrumental recordings. Each game cut is stereo AAC at 112 kb/s in assets/ost. Only the selected track streams. The first start gesture unlocks playback. The music slider and master volume apply independently of engine and ambient effects. The recap starts on results. Use ♫ in the menu or HUD, or press [ for previous, ] for next and backslash to play or pause. Rebound driving controls take priority.
+Current v91 uses 22 project-supplied recordings (21 instrumental, one vocal archive). The four new regions share their recordings across Arcade and Authentic layouts: Gwadar — Midnight on the Makran; Salt Range — Salt Range Sprint; Swat — Passage Through the Bazaar; Hunza — Velocity at Altitude. Blacked Out Mirrors is a shared race alternate. Midnight on the Grand Trunk is the menu-only vocal prototype. The original v79 instrumental assignments below remain in use. The original sixteen game cuts are stereo AAC at 112 kb/s; the six v91 additions are stereo AAC at 160 kb/s in assets/ost (see expansion-source.json). Only the selected track streams. The first start gesture unlocks playback. The music slider and master volume apply independently of engine and ambient effects. The recap starts on results. Use ♫ in the menu or HUD, or press [ for previous, ] for next and backslash to play or pause. Rebound driving controls take priority.
 
 | Placement | Track | Kit BPM | Source MP3 stem |
 | --- | --- | ---: | --- |
@@ -13,7 +13,7 @@ Local v79 uses the supplied instrumental recordings. Each game cut is stereo AAC
 | Murree | 07 Murree Mountain Run | 160 | Murree_Mountain_Run |
 | Results | 08 Sunset on the Trunk Road | 108 | Sunset_on_the_Trunk_Road |
 
-BPM entries follow the release kit. Audio plays at its recorded speed. The Islamabad assignment is inferred. Dusk_on_Margalla has the 120 BPM pulse of archive track 12. Margalla_Pursuit measures nearer 136 BPM. The Lahore and Peshawar pulses also measure nearer 152 and 160 BPM respectively. After the local queue ends, the player picks a random instrumental without immediately repeating the current song. No vocal file was available.
+BPM entries follow the release kit. Audio plays at its recorded speed. The Islamabad assignment is inferred. Dusk_on_Margalla has the 120 BPM pulse of archive track 12. Margalla_Pursuit measures nearer 136 BPM. The Lahore and Peshawar pulses also measure nearer 152 and 160 BPM respectively. After the local queue ends, the player picks a random instrumental without immediately repeating the current song. The original v79 release lacked the vocal file; v91 restores it for the menu only.
 
 | Queue | Supplied alternates in order |
 | --- | --- |
@@ -27,7 +27,7 @@ BPM entries follow the release kit. Audio plays at its recorded speed. The Islam
 
 On file URLs, unsupported media or missing recordings, the existing synthesized radio is available. The service worker leaves soundtrack byte ranges to the browser, so offline playback of the recordings is not guaranteed.
 
-The fallback generates all six stations locally with Web Audio. Each 16-bar arrangement has a main phrase, a second voice, a quieter call and response, and a return with percussion fills. The arrangements are original game music. No song downloads, sampled performances, or remote streaming are needed.
+The fallback generates all ten regional stations locally from the original six synthesized arrangements and the adapted regional variations with Web Audio. Each 16-bar arrangement has a main phrase, a second voice, a quieter call and response, and a return with percussion fills. The arrangements are original game music. No song downloads, sampled performances, or remote streaming are needed.
 
 ## Fallback listening guide
 

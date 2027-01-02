@@ -7,6 +7,10 @@
 .attract-peshawar{--circuit-art:url("peshawar.webp")}
 .attract-quetta{--circuit-art:url("quetta.webp")}
 .attract-murree{--circuit-art:url("murree.webp")}
+.attract-gwadar{--circuit-art:url("gwadar.webp")}
+.attract-saltrange{--circuit-art:url("saltrange.webp")}
+.attract-swat{--circuit-art:url("swat.webp")}
+.attract-hunza{--circuit-art:url("hunza.webp")}
 #splash{background:#070c17;isolation:isolate}
 #splash::before{
   inset:0;z-index:1;background:linear-gradient(90deg,#050913 0%,#070b16ed 27%,#080c18b0 43%,#05081225 69%,#060b161c 100%),
@@ -16,14 +20,14 @@
   linear-gradient(115deg,transparent 60%,#ffc26512 70%,transparent 79%),
   repeating-linear-gradient(0deg,#0000 0 4px,#070a1110 4px 5px)}
 .attract-gallery{position:absolute;inset:0 0 0 19%;overflow:hidden;pointer-events:none;background:#111d2d url("karachi.webp") center/cover no-repeat}
-.attract-shot{position:absolute;inset:0;opacity:0;animation:gt-attract-cut 48s linear infinite;animation-delay:var(--shot-delay)}
+.attract-shot{position:absolute;inset:0;opacity:0;animation:gt-attract-cut 80s linear infinite;animation-delay:var(--shot-delay)}
 .attract-shot:first-child{opacity:1}
 .attract-photo{position:absolute;inset:-2%;background:var(--circuit-art) center/cover no-repeat;animation:gt-attract-pan 8s ease-out infinite;animation-delay:var(--shot-delay)}
 .attract-caption{position:absolute;z-index:2;right:clamp(24px,5vw,90px);bottom:clamp(72px,10vh,124px);text-align:right;display:grid;gap:3px;text-shadow:0 2px 12px #000}
 .attract-caption span{font:bold 10px var(--ui);letter-spacing:.24em;color:#ffce81}
 .attract-caption strong{font:italic 800 clamp(34px,5vw,84px)/.9 var(--display);letter-spacing:.02em;text-transform:uppercase;color:#fff}
 .attract-caption em{font:600 clamp(10px,1vw,14px) var(--ui);text-transform:uppercase;letter-spacing:.16em;font-style:normal;color:#e3eaf1}
-@keyframes gt-attract-cut{0%{opacity:0}1.8%,15.2%{opacity:1}17.8%,100%{opacity:0}}
+@keyframes gt-attract-cut{0%{opacity:0}1.1%,9.1%{opacity:1}10.7%,100%{opacity:0}}
 @keyframes gt-attract-pan{from{transform:scale(1.025)}to{transform:scale(1.095)}}
 #splash .splash-frame{max-width:none;padding-left:clamp(18px,5vw,90px);padding-right:clamp(18px,5vw,90px)}
 #splash .splash-mast,#splash .splash-foot{border-color:#e5b06457}

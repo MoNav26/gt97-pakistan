@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Grand Trunk 97, GT Pakistan: ten regions, twenty layouts, twenty-four period cars">
+  <defs>
+    <linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#070b16" stop-opacity=".62"/><stop offset="1" stop-color="#070b16" stop-opacity=".83"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#080b14"/>
+  <image href="../assets/attract/karachi.webp" width="1200" height="630" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="1200" height="630" fill="url(#shade)"/>
+  <rect x="18" y="18" width="1164" height="594" rx="20" stroke="#ffb347" fill="none"/>
+  <image href="../icon-512.png" x="65" y="165" width="271" height="271" />
+  <g font-family="Arial, sans-serif">
+    <rect x="388" y="169" width="128" height="38" rx="6" fill="#a62c29" stroke="#ffb347"/>
+    <text x="402" y="194" fill="#fff5e8" font-size="18" font-weight="700">RACING</text>
+    <rect x="529" y="169" width="205" height="38" rx="6" fill="#1e5d36" stroke="#a9d581"/>
+    <text x="541" y="194" fill="#ecffe6" font-size="18" font-weight="700">FREE IN BROWSER</text>
+    <text x="385" y="267" fill="#fff5ec" font-size="60" font-weight="800">GRAND TRUNK ’97</text>
+    <text x="388" y="315" fill="#ffc16d" font-size="28" font-weight="700">GT PAKISTAN</text>
+    <g fill="#f7f7fa" font-size="25">
+      <text x="388" y="371">Street racing across ten Pakistani regions.</text>
+      <text x="388" y="405">20 Arcade/Authentic layouts, 24 period cars,</text>
+      <text x="388" y="439">dynamic weather and P2P multiplayer.</text>
+    </g>
+    <path d="M388 467H1118" stroke="#ffb347" stroke-width="2"/>
+    <text x="388" y="510" fill="#ffc16d" font-size="23" font-weight="700">monav26.github.io/gt97-pakistan</text>
+    <text x="1118" y="510" fill="#f4f4f8" font-size="18" text-anchor="end" font-weight="700">MO’S ARCADE</text>
+  </g>
+</svg>

@@ -26,7 +26,7 @@ Swipe sideways to rotate the car and vertically to scroll the garage. With a mou
 
 ## Race
 
-- **Six stages** span Karachi’s waterfront, Lahore’s old city, Islamabad’s avenues, Peshawar’s bazaars, Quetta’s hills and Murree’s rain.
+- **Ten regions and 20 layouts** span Karachi, Lahore, Islamabad, Peshawar, Quetta, Murree, Gwadar, Salt Range, Swat Valley and Hunza. Each has one Arcade and one mapped Authentic route; multiplayer uses Arcade.
 - **Vehicle motion** includes body roll, suspension movement and four animated wheel pivots on all 24 local car models.
 - **Roadside detail** includes district architecture, pedestrians, traffic, local landmarks, and light reflections that respond to weather and time of day.
 - **Three cameras** include chase, close chase and cockpit. Use `C` or **CAM** to cycle views.
@@ -42,7 +42,7 @@ Swipe sideways to rotate the car and vertically to scroll the garage. With a mou
 
 ## Racing a season
 
-Quick Race and Time Trial support one to five laps. The championship covers all six stages in order, two laps each. Knockout eliminates the last driver each lap for five laps. Checkpoint Blitz runs for three laps, with four timed gates per lap. The time award depends on distance, car performance and difficulty.
+Quick Race and Time Trial support one to five laps. The championship covers all ten regions in order, two laps each. Knockout eliminates the last driver each lap for five laps. Checkpoint Blitz runs for three laps, with four timed gates per lap. The time award depends on distance, car performance and difficulty.
 
 Each city has four permanent medals. Finish in the top three in Quick Race or the championship, meet your car’s qualifying time in Time Trial, clear all 12 Blitz gates, and win Knockout. The first three medals pay Rs 5,000 each. Completing a city pays Rs 20,000 for the fourth medal. Repeating a medal still earns ordinary race rewards.
 
@@ -104,7 +104,7 @@ The showroom renders all 24 cars in live 3D. Former PakWheels reference photogra
 
 ## Street data
 
-The six circuits use OpenStreetMap routes sampled through OSRM and elevations from Open-Meteo. The game smooths turns, limits steep grades, moves starting grids to straighter sections and resamples every 2.4 metres. Lap times and ghosts for this geometry use separate save keys. Earlier records remain in the save.
+The original six regions use OpenStreetMap routes sampled through OSRM and elevations from Open-Meteo. The four new Authentic layouts use closed directed OSM road loops and surveyed AWS Terrain Tiles elevations; see [expansion provenance](AUTHENTIC-EXPANSION.md). The game smooths turns, limits steep grades, moves starting grids to straighter sections and resamples every 2.4 metres. Lap times and ghosts for this geometry use separate save keys. Earlier records remain in the save.
 
 Crossings use selected road intersections from Overpass, with simplified angles, signals and race barriers. The second row of buildings uses mapped footprints where there is space. Where heights are missing the game estimates floor counts. Near façades, signs, trees, landmarks, zone names and waterfronts are art directed. Coverage varies widely, especially in Quetta and Murree.
 
@@ -120,7 +120,7 @@ The race uses district-specific balconies, sunshades, window recesses, shop inte
 
 I built a 4 × 4 km extract around the Karachi circuit using [urbn3d](https://github.com/prabhat-gp/urbn3d) revision `806b9e4`. The builder returned 15,178 Overture outlines and generated 15,804 building volumes. Counts differ because the builder can split an outline. The standalone trial showed more plausible block spacing and a divided carriageway, with some tree canopies obscuring the route at driver height. The game keeps its hand-placed landmarks, smoothed turns, shopfronts and racing envelope. The waterfront and the position of Teen Talwar remain artistic choices.
 
-Each route uses its own [supplemental map](vendor/infill/). The six city extracts cover 4 × 4 km around each race. The five newer extracts run the building stages of urbn3d directly. They skip metro, airport and satellite imports. The driving line, elevation and hand-placed landmarks remain independent.
+Each of the original six regions uses its own [supplemental map](vendor/infill/). The six city extracts cover 4 × 4 km around each race. The five newer extracts run the building stages of urbn3d directly. They skip metro, airport and satellite imports. The driving line, elevation and hand-placed landmarks remain independent.
 
 | Circuit | Additional footprints | Distant volumes |
 | --- | ---: | ---: |
@@ -133,7 +133,7 @@ Each route uses its own [supplemental map](vendor/infill/). The six city extract
 
 The importer filters plots that overlap existing buildings, the race corridor, crossings and designated waterfronts. Heights come from tags, floor counts, 90 m settlement cells or estimates. Skyline ground heights approximate the nearby course grade. Tall silhouettes are prioritized within 100 m cells on the new circuits. These are racing interpretations of the neighbourhoods.
 
-The service worker caches all six compact datasets for offline use and selects the appropriate WebGL engine. Starting a race loads its city script. Only nearby chunks create meshes. Camera culling on district instances preserves nearby shadow casters. Each skyline is filtered in map coordinates before upload. The old random city backdrops and their building GLBs are retired. The art sources remain available for editing.
+The service worker caches the six original compact infill datasets and the bundled v91 expansion data for offline use and selects the appropriate WebGL engine. Starting a race loads its city script. Only nearby chunks create meshes. Camera culling on district instances preserves nearby shadow casters. Each skyline is filtered in map coordinates before upload. The old random city backdrops and their building GLBs are retired. The art sources remain available for editing.
 
 ### Rebuild a city
 
@@ -159,9 +159,9 @@ Run `node tests/grid.cjs` for the starting positions, traffic, rival parts, NOS 
 
 `npm test` checks orbital lighting, terrain at both detail levels, rooftop geometry, district scenery, route continuity, vehicle models and race state. Set the environment variable `GT_WEBGL1=1` to run the model and district checks on the compatibility engine.
 
-Run `node tests/season.cjs` for simulated keyboard driving through all six cities, a championship, a timed Blitz and Knockout results. These tests stub rendering. For a visual check, serve `tests/visual.html` and use its route, gate and quality controls. The fixture advances the car to selected locations and writes synthetic results to its own test save.
+Run `node tests/season.cjs` for simulated keyboard driving through all ten regions, a championship, a timed Blitz and Knockout results. These tests stub rendering. For a visual check, serve `tests/visual.html` and use its route, gate and quality controls. The fixture advances the car to selected locations and writes synthetic results to its own test save.
 
-Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics recovery. Run `node tests/models.cjs` to decode the roster and verify dimensions, ground contact and wheel pivots. Run `node tests/routes.cjs` for every segment, grid, lap seam and city geometry batch across all six routes.
+Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics recovery. Run `node tests/models.cjs` to decode the roster and verify dimensions, ground contact and wheel pivots. Run `node tests/routes.cjs` for every segment, grid, lap seam and city geometry batch across the original six routes. Run `node tests/authentic-expansion.cjs`, `node tests/road-global-clearance.cjs` and `node tests/road-sign-spacing.cjs` for v91 geographic fit, all 20 layouts, and stretch-based signage; `node tests/authentic-race.cjs` exercises full Authentic races and layout-specific records.
 
 ## Credits
 
@@ -169,7 +169,7 @@ Run `node tests/race.cjs` for race state, rewards, hazard guidance and graphics 
 
 - [Asset credits and per-file licensing register](credits.html) (current distribution)
 - [Car model sources and provenance](assets/models/README.txt) (includes historical records)
-- The original routes, building outlines and cross streets are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM and Overpass. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
+- The original six routes, building outlines and cross streets are derived from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) through OSRM and Overpass. The derived datasets in `vendor/route-data.js` and `vendor/street-data.js` are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elevation samples come from [Open-Meteo](https://open-meteo.com/en/docs/elevation-api).
 
 - **Game engine, physics, AI, race flow, 3D car art, scenery and effects** — Lead
 - **Interface, showroom, typography and responsive shell** — UI
