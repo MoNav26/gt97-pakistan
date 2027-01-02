@@ -20,7 +20,7 @@ ${slice('window.NFS_CARS = [','window.NFS_TIPS = [')}
 const CARS=window.NFS_CARS, RIVALS=window.NFS_RIVALS;
 const findCar=id=>CARS.find(c=>c.id===id);
 const stage=window.NFS_STAGES.find(c=>c.id===city), car=findCar(carId);
-const save={settings:{traffic:true},upgrades:{}}, mode='quick', SEG_LEN=200, TAU=Math.PI*2, LANES=[-.64,0,.64];
+const save={settings:{traffic:true,handling:'simulation'},upgrades:{}}, mode='quick', SEG_LEN=200, TAU=Math.PI*2, LANES=[-.64,0,.64];
 ${slice('  const UPGRADE_MAX=', '  const defaultSave =')}
 ${slice('  function getCarUpgrades(', '  function applyUxSettings(')}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
@@ -30,7 +30,7 @@ ${slice('    track.traffic = [];','    // deterministic road potholes')}
 ${slice('  function gridSlot(','  const FALLBACK_ZONES')}
 ${slice('    const aiScale = difficulty','    // Ghost lap playback')}
 const player={car,lap:0,z:0,x:0,speed:0};
-const race={track,player,difficulty,rivals,laps:1,fx:{rain:stage.weather==='rain'?1:0,dust:0},time:0};
+const race={track,player,difficulty,rivals,laps:1,handling:'simulation',fx:{rain:stage.weather==='rain'?1:0,dust:0},time:0};
 ${slice('  function playerProgress()', '  function pollPlatformInput')}
 function registerRivalHit(r){r.contacts=(r.contacts||0)+1;}
 ${slice('  function calcRpm(', '  function checkCollisions(')}

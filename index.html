@@ -15354,11 +15354,18 @@ window.NFS_CAR_PHOTOS = {};
     // comparable competition rather than filling with unrelated slow cars.
     const rivalPool = shuffle(closest.slice(0,10),rngRoster);
     const usedCars=new Set(taken);
+    // The quickest model in the roster otherwise has no equivalent rival
+    // on Elite. One distinct driver may enter the very same stock car,
+    // with real matching upgrades and a separate seeded appearance.
+    const eliteMatch=!online&&difficulty==='elite'&&save.settings.handling!=='simulation'&&closest[0]?.topSpeed<reference.topSpeed*.95;
+    let matchedCar=false;
     function bot(i,slot) {
       const r=drivers[i];
       const savedId=mode==='champ'&&save.champ.cars?.[r.name];
       const savedCar=savedId&&findCar(savedId);
-      const rc=savedCar&&!usedCars.has(savedCar.id)?savedCar:(rivalPool.find(c=>!usedCars.has(c.id))||closest.find(c=>!usedCars.has(c.id))||reference);
+      const match=!online&&!matchedCar&&(savedId===reference.id||(eliteMatch&&!savedId&&i===0));
+      const rc=match?reference:savedCar&&!usedCars.has(savedCar.id)?savedCar:(rivalPool.find(c=>!usedCars.has(c.id))||closest.find(c=>!usedCars.has(c.id))||reference);
+      if(match)matchedCar=true;
       usedCars.add(rc.id);
       if(mode==='champ')(save.champ.cars||={})[r.name]=rc.id;
       const ci=Math.floor(rngRoster()*rc.colors.length);
@@ -16696,6 +16703,9 @@ window.NFS_CAR_PHOTOS = {};
     r.boostClear=false;
     if(bestId===-1)showSubMsg('RIVAL SWIPE · HOLD YOUR LINE',.7);
   }
+  // Only solo Arcade uses the restored road-frame handling envelope.
+  // Simulation and network bots retain the established metric policy.
+  const arcadeRival=()=>race.handling==='arcade'&&race.mode!=='multiplayer';
   function planRival(r, pTop, idx) {
     const { track, player } = race;
     const m = track.metresPerSegment, scale = m / SEG_LEN;
@@ -16704,14 +16714,25 @@ window.NFS_CAR_PHOTOS = {};
     const wet = clamp(race.fx.rain || 0, 0, 1), dust = clamp(race.fx.dust || 0, 0, 1);
     const skill = r.skill || .9;
     const spec=r.eff || r.car;
-    const cap = Math.min(spec.topSpeed * 1.08, pTop * (1 + (skill-.90)*.42))*nosSpeed(r);
+    const arcade=arcadeRival();
+    const cap = (arcade?spec.topSpeed:Math.min(spec.topSpeed * 1.08, pTop * (1 + (skill-.90)*.42)))*nosSpeed(r);
     // Spread small pace corrections over ~150 m. A single pass should not
     // immediately give the car just overtaken a top speed advantage.
     const lead = (aiProgress(r)-playerProgress()) * scale;
     const pressure = clamp(-lead / 155,-1,1);
-    const speedLimit = cap * (0.94 + (skill-.90)*.30 + (style==='aggressive' ? .016:0))
-      * r.aiScale * (1+pressure*(race.difficulty==='elite' ? .042:.057)) * (1-.025*wet);
-    const brake = brakeLimit(spec,roadGrip(wet,dust),true)*(style==='lateBraker'?1.08:1);
+    // Real upgraded car limits, not player-lead rubber banding. Stronger
+    // difficulties approach the same vehicle envelope more consistently.
+    const skillPace=clamp(1+(skill-.90)*.18+(push?.012:0),.96,1.02);
+    const effort=race.difficulty==='elite'?.997:race.difficulty==='rookie'?.80:.93;
+    // Rookie and Racer pace are class-relative at race entry, not a
+    // moving gap adjustment. Engine torque and top speed remain those of
+    // each actual part-equipped car; the driver simply chooses to lift.
+    const classCeiling=race.difficulty==='rookie'?pTop*1.02:race.difficulty==='racer'?pTop*1.06:Infinity;
+    const speedLimit = arcade
+      ? Math.min(cap,classCeiling) * Math.min(1,effort*skillPace) * (1-.012*wet)
+      : cap * (0.94 + (skill-.90)*.30 + (style==='aggressive' ? .016:0))
+        * r.aiScale * (1+pressure*(race.difficulty==='elite' ? .042:.057)) * (1-.025*wet);
+    const brake = brakeLimit(spec,roadGrip(wet,dust),true)*(arcade?(style==='lateBraker'?.96:.90):(style==='lateBraker'?1.08:1));
     const speed = r.speed / 3.6;
     const horizon = Math.ceil((24 + speed*.47 + speed*speed/(2*brake)) / m);
     let limit = speedLimit, apex = 0, distance = Infinity;
@@ -16729,8 +16750,15 @@ window.NFS_CAR_PHOTOS = {};
       const kappa=Math.abs(track.route?.turn[(idx+k)%track.N] ?? Math.atanh(Math.min(.995,severity/5.4))/17)/m;
       const reserve=clamp(.80+(skill-.90)*.32+(race.difficulty==='elite'?.09:race.difficulty==='rookie'?-.08:0)+(push?.025:0),.65,.99);
       const physical=kappa>1e-5 ? 3.6*Math.sqrt(cornerGrip(spec,roadGrip(wet,dust),true)*reserve/kappa):Infinity;
-      const apexKmh=Math.min(oldLimit,physical);
-      const run = Math.max(0,k*m - speed*.28);
+      // The Arcade player's actual curve response uses apexSpeed, not
+      // metric curvature. Using the Simulation ceiling here previously
+      // forced rivals to crawl through bends the player crossed normally.
+      const memory=r.courseRisk?.[Math.floor(((idx+k)%track.N)*32/track.N)];
+      const caution=arcade&&memory&&memory.lap<r.lap?memory.risk:0;
+      const apexKmh=arcade
+        ? Math.min(cap,apexSpeed(severity,spec)*Math.min(1,effort*skillPace)*(1-caution))
+        : Math.min(oldLimit,physical);
+      const run = Math.max(0,k*m - speed*(arcade?(race.difficulty==='elite'?.19:.28):.28));
       limit = Math.min(limit, Math.sqrt(apexKmh*apexKmh + 2*brake*run*12.96));
       if (Math.abs(apex) < severity && k*m < Math.max(18,speed*1.38) &&
           (!apex || (apex*curve>0 && k*m < distance+16))) {
@@ -16841,10 +16869,21 @@ window.NFS_CAR_PHOTOS = {};
     // stationary roadside hazards an AI can otherwise never pull away.
     // Creep only into a genuinely clear, chosen exit, not through queues.
     if(r.pace<9&&best.limit>35&&best.cost<112&&Math.abs(best.x-r.x)>.20)r.pace=9;
+    // Learn from the outcome of real overtaking encounters. It only
+    // changes hesitation before a pass; obstacle clearance and braking
+    // remain mandatory, and no speed or position bonuses are granted.
+    if(arcade&&r.lastQueue&&relZ(r.lastQueue.z,r.z)*scale < -8){
+      const clean=(r.aiContacts||0)===(r.queueContactStart||0);
+      r.passConfidence=clamp((r.passConfidence||0)+(clean?.09:-.16),-.32,.40);
+      r.learnedPasses=(r.learnedPasses||0)+(clean?1:0);
+      r.lastQueue=null;
+    }
     if(blocked && r.lastQueue!==blocked && race.time>2) {
       r.lastQueue=blocked;
+      if(arcade)r.queueContactStart=r.aiContacts||0;
       const odds=race.difficulty==='elite'?.26:race.difficulty==='rookie'?.48:.36;
-      if(Math.random()<odds+(style==='chaotic'?.14:0)) {
+      const hesitation=arcade?(race.difficulty==='elite'?.62:.82)*(1-(r.passConfidence||0)):1;
+      if(Math.random()<(odds+(style==='chaotic'?.14:0))*hesitation) {
         r.liftUntil=race.time+.45+Math.random()*.42;
         r.liftSpeed=Math.max(blocked.speed,r.speed*(push?.89:.81));
       }
@@ -16853,10 +16892,10 @@ window.NFS_CAR_PHOTOS = {};
     if(r.liftUntil>race.time)r.pace=Math.min(r.pace,r.liftSpeed);
     // Boost only on a free straight. Never multiply a corner or traffic limit.
     r.boostClear=!blocked && !apex && r.pace>=speedLimit-.01 && Math.abs(best.x-r.x)<.16;
-    if(r.boostClear && r.nitroActive)r.pace*=1+.10*spec.nitroPower;
+    if(r.boostClear && r.nitroActive)r.pace*=1+(arcade?.20:.10)*spec.nitroPower;
     r.cap = cap;r.nosPlanSpeed=nosSpeed(r);
     // Last-resort evasive braking only if a blocked lane leaves no safe option.
-    r.decel = 3.6*Math.min(14,best.brake);
+    r.decel = 3.6*Math.min(arcade?brakeLimit(spec,roadGrip(wet,dust)):14,best.brake);
     planRivalBash(r,apex,wet,dust);
   }
 
@@ -16966,22 +17005,47 @@ window.NFS_CAR_PHOTOS = {};
       const laneRate = clamp(r.speed/38,0,1)*(r.personality==='smooth'?1.04:1.25);
       const wiggle = r.personality==='chaotic' ? .054*Math.sin(race.time*2.7+r.wobble) : 0;
       const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
-      const rPct = clamp(r.speed / Math.max(40, r.cap), 0, 1.25);
+      const arcade=arcadeRival();
+      const motorCap=r.cap*(arcade&&r.nitroActive?1+.20*spec.nitroPower:1);
+      const rPct = clamp(r.speed / Math.max(40, motorCap), 0, 1.25);
       const demand = target > r.speed
         ? motorPull(r,spec,rPct) * (r.nitroActive?1.42*spec.nitroPower:1)*nosPower(r)
         : 0;
       r.braking = target < r.speed - 4;
       const kappa=Math.abs(track.route?.turn[idx] ?? Math.atanh(Math.min(.995,Math.abs(look.curve)/5.4))/17)/track.metresPerSegment;
       const corner=Math.pow(r.speed/3.6,2)*kappa/Math.max(.1,cornerGrip(spec,surface,true));
-      const axles = driveForces(r, demand, surface, clamp(Math.min(.67,Math.abs(desired-r.x)*32)+corner*surface,0,1.2), r.braking ? 1 : 0, false, dt);
-      const rAccel = target > r.speed ? axles.accel : r.decel*axles.brake;
+      let cornerArg=clamp(Math.min(.67,Math.abs(desired-r.x)*32)+corner*surface,0,1.2);
+      if(arcade){
+        // Infer the steering required to follow the planned lane against
+        // the Arcade centrifugal term, using the same tyre load as the
+        // human's actual restored road-frame control.
+        const seg=track.segments[idx];
+        const cent=seg.curve*.132*Math.pow(clamp(r.speed/110,0,2.5),1.52)/Math.max(.83,surface);
+        const grip=clamp(spec.handling/76,.56,1.42)*surface;
+        const steer=clamp((cent+(desired-r.x)/Math.max(.005,dt))/Math.max(.45,(.76+1.05*rPct)*grip*.90),-1.25,1.25);
+        r.steer=damp(r.steer||0,steer,8,dt);
+        cornerArg=Math.abs(r.steer)*.67+Math.abs(seg.curve)*.09;
+      }
+      const axles = driveForces(r, demand, surface, cornerArg, r.braking ? 1 : 0, false, dt);
+      const rAccel = target > r.speed ? axles.accel : r.decel*axles.brake*(arcade?Math.sqrt(1-Math.pow(clamp(Math.abs(r.steer||0)*r.speed/205,0,.75),2)):1);
       r.x += clamp(desired-r.x,-laneRate*dt*axles.turn,laneRate*dt*axles.turn);
       const latVel = (r.x-prevRx)/Math.max(.004,dt);
       const prevSpeed = r.speed;
       r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * (.18+axles.yaw), -0.35, 0.35), 7, dt);
       r.speed += clamp(target - r.speed, -rAccel * dt, rAccel * dt);
+      if(arcade){
+        // Same gradient acceleration and overspeed scrub as the human.
+        const seg=track.segments[idx];
+        r.speed=Math.max(0,r.speed-(seg.hill||0)*.35*dt);
+        const severity=Math.abs(seg.curve), apex=apexSpeed(severity,spec);
+        const over=clamp((r.speed-apex)/Math.max(28,apex*.29),0,1.35);
+        const load=over*clamp((severity-.9)/2.6,0,1);
+        if(load>0)r.speed-=Math.min(r.speed-apex,load*(21-clamp(Math.sign(seg.curve)*(r.steer||0),0,1)*9)*(r.braking?.64:1)*dt);
+        if(r.speed>motorCap)r.speed=damp(r.speed,motorCap,2.4,dt);
+        r.skid=Math.max(axles.frontSlip,axles.rearSlip,axles.scrub,Math.min(.74,load*.64));
+      }
       ride(r,prevSpeed,(latVel*.71 + look.curve*.095)*clamp(r.speed/55,0,1),dt);
-      const rAdvance=r.speed/3.6*SEG_LEN/race.track.metresPerSegment*dt;
+      const rAdvance=(arcade?(r.speed+prevSpeed)*.5:r.speed)/3.6*SEG_LEN/race.track.metresPerSegment*dt;
       const rHit=window.GTRouteGeometry?.sweepRail?.(track,beforeRail,{z:r.z+rAdvance,x:r.x,heading:(r.bodyYaw||0)*.35},r.car.dims);
       if(rHit){
         r.x=rHit.pose.x;r.z=rHit.pose.z;r.speed*=.74;r.braking=true;r.planIn=0;
@@ -17342,6 +17406,14 @@ window.NFS_CAR_PHOTOS = {};
   function registerRivalHit(r, byPlayer) {
     if (!r || r.ghost || r.finished || r.eliminated || (r.wreckTimer || 0) > 0) return;
     r.hitCount = (r.hitCount || 0) + 1;
+    if(arcadeRival()&&!r.remote){
+      r.aiContacts=(r.aiContacts||0)+1;
+      // Remember the sector of an actual impact for subsequent laps.
+      // This is a cautious braking adjustment, never a hidden speed buff.
+      const sector=Math.floor(r.z/race.track.length*32)%32;
+      const mem=(r.courseRisk||(r.courseRisk=Array(32)))[sector];
+      r.courseRisk[sector]={lap:r.lap,risk:clamp((mem?.risk||0)+.025,0,.075)};
+    }
     if (r.hitCount >= 5) {
       r.hitCount = 0;
       r.wreckTimer = 1.5;
