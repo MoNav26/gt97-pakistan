@@ -48,6 +48,8 @@ const race=fs.readFileSync(path.join(__dirname,'../vendor/three-race.js'),'utf8'
 assert(post.includes('float peripheral = smoothstep(.19,.46,abs(center.x))'));
 assert(post.includes('col=sampleFXAA(tScene,vUv,uTexel)'));
 assert(post.includes('uMotionBlur > .002 && peripheral > .025'));
+assert(post.includes('uChroma > 0.0005 && peripheral > .025'));
+assert(post.includes('caMix=.72*smoothstep(.025,.88,peripheral)'));
 assert(post.includes('smoothstep(2.7,7.5,roadDistance),uCockpit'));
 assert(post.includes('cabinMask=smoothstep(.25,.44,abs(center.x))*smoothstep(.18,.38,vUv.y)*(1.-smoothstep(.84,.98,vUv.y))'));
 assert(post.includes("if (opts.tier === 'low')"));
