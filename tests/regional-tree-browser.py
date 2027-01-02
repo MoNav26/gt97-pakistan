@@ -6,49 +6,56 @@ out=Path('scratch/vegetation-proof');out.mkdir(parents=True,exist_ok=True)
 sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
 ids=['karachi','lahore','islamabad','peshawar','quetta','murree','gwadar','saltrange','swat','hunza']
 preferred={'karachi':'clifton','lahore':'iqbal_park','islamabad':'margalla','peshawar':'','quetta':'urak-valley','murree':'sunny-bank','gwadar':'harbour','saltrange':'kallar','swat':'orchard','hunza':'urak-valley'}
+legacy='--legacy' in sys.argv
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 sv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet);threading.Thread(target=sv.serve_forever,daemon=True).start()
 results=[]
-def tier_run(b,mob,legacy=False):
- context=b.new_context(viewport={'width':844 if mob else 1280,'height':390 if mob else 720},is_mobile=mob,has_touch=mob,service_workers='block')
+with sync_playwright() as pw:
+ b=pw.chromium.launch(channel='chrome',headless=True,args=(['--disable-webgl2'] if legacy else [])+['--mute-audio','--enable-gpu','--use-angle=d3d11','--force-high-performance-gpu'])
+ context=b.new_context(viewport={'width':844 if legacy else 1280,'height':390 if legacy else 720},is_mobile=legacy,has_touch=legacy,service_workers='block')
  p=context.new_page();p.set_default_timeout(60000);errors=[];http=[]
  p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda e:errors.append(e.text[:300]) if e.type=='error' else None)
  p.on('response',lambda r:http.append([r.status,r.url]) if r.status>=400 else None)
- p.goto(f'http://127.0.0.1:{sv.server_port}/'+('?engine=webgl1' if legacy else ''),wait_until='domcontentloaded')
+ p.goto(f'http://127.0.0.1:{sv.server_port}/',wait_until='domcontentloaded')
  p.locator('#splashStart').click(force=True);p.locator('#mainMenu.show').wait_for()
- p.evaluate("m=>{window.g=NFS_GAME;Object.assign(g.save.settings,{music:false,sfx:false,quality:m?'low':'high',camera:'chase',reducedMotion:true})}",mob)
- for city in ids:
-  i=['karachi','lahore','islamabad','peshawar','quetta','murree','gwadar','saltrange','swat','hunza'].index(city)
+ p.evaluate("""()=>{window.g=NFS_GAME;Object.assign(g.save.settings,{music:false,sfx:false,camera:'chase',reducedMotion:true});
+ const original=Districts.update;Districts.update=function(T,scene,...rest){const ret=original.call(this,T,scene,...rest);window.__treeCounts={};for(const m of scene.children){if(m.isInstancedMesh&&/District \\/ (spray|pine|leaf|trunk|stem|palmStem|regionTree_)/.test(m.name))window.__treeCounts[m.name]=[m.count,m.instanceMatrix.count]};return ret};
+ const oldBlocks=GTCityBlocks.update;GTCityBlocks.update=function(scene,track,path,base,behind,low){const ret=oldBlocks.call(this,scene,track,path,base,behind,low);window.__groveCounts={low,route:track.route,visible:scene.children.filter(m=>m.name==='Hillside canopy'&&m.visible).length};return ret};}""")
+ for city in (['gwadar','hunza'] if legacy else ids):
+  i=ids.index(city)
   for layout in ('arcade','authentic'):
-   pref=f'{city}-{layout}-'+('webgl1' if legacy else 'low' if mob else 'high');print(pref,'loading',flush=True);errors.clear();http.clear()
-   p.locator('#btnQuick').click();p.locator('#garageConfirm').click();p.locator('#stageScreen.show').wait_for()
-   p.locator(f'[data-stage="{i}"]').click();p.locator('#routeLayout').select_option(layout)
-   p.locator('#stageGo').click();p.locator('#raceLoading').wait_for(state='hidden',timeout=120000)
-   actual=p.evaluate("()=>({id:g.race.stage.id,layout:g.race.track.route.layout,key:g.race.track.recordKey,error:NFSThreeRace.getError(),perf:NFSThreeRace.getPerf(),engine:THREE.REVISION})")
-   assert actual['id']==city and actual['layout']==layout,actual
-   p.screenshot(path=out/f'{pref}-grid.jpg',quality=80)
-   # Matched in each layout/tier: same deterministic zone and distance, with no actual save or time records.
-   s=p.evaluate("""preferred=>{const r=g.race,zones=NFSTracks[r.stage.id].zones,zone=zones.find(z=>z.id===preferred)||zones[Math.min(1,zones.length-1)];const k=Math.floor((zone.startFrac+(zone.endFrac-zone.startFrac)*.43)*r.track.N);r.track.traffic=[];r.player.z=k*200;r.player.x=0;r.player.speed=0;r.startBanner=0;r.rivals.forEach(x=>x.finished=true);r.state='countdown';r.countdown=50;document.getElementById('countdown').style.visibility='hidden';NFSThreeRace.endShot();return {zone:zone.id,k}}""",preferred[city])
-   p.wait_for_timeout(650);p.screenshot(path=out/f'{pref}-zone.jpg',quality=88)
-   if city in ['gwadar','hunza']:
-    other='makran' if city=='gwadar' else 'spur'
-    p.evaluate("""id=>{const r=g.race,z=NFSTracks[r.stage.id].zones.find(z=>z.id===id);r.player.z=Math.floor((z.startFrac+(z.endFrac-z.startFrac)*.43)*r.track.N)*200;NFSThreeRace.endShot()}""",other)
-    p.wait_for_timeout(450);p.screenshot(path=out/f'{pref}-exposed.jpg',quality=85)
-   actual.update(s);actual.update({'tier':pref.split('-')[-1],'errors':errors[:],'http_errors':http[:],'last_error':p.evaluate('()=>NFSThreeRace.getError()'),'perf_after':p.evaluate('()=>NFSThreeRace.getPerf()')})
-   print(json.dumps(actual),flush=True);results.append(actual);(out/('legacy-results.json' if legacy else 'results.json')).write_text(json.dumps({'commit':sha,'cases':results},indent=2))
+   start=time.monotonic();print(city,layout,'real race entry',flush=True);errors.clear();http.clear()
+   p.set_viewport_size({'width':844 if legacy else 1280,'height':390 if legacy else 720})
+   p.evaluate("""a=>{const q=a.legacy?'low':'high';NFSPlatform.set('quality',q);g.save.settings.quality=q;g.startRace('time',0,a.i,{layout:a.layout,seed:970321})}""",{'legacy':legacy,'i':i,'layout':layout})
+   p.locator('#raceLoading').wait_for(state='hidden',timeout=120000)
+   actual=p.evaluate("()=>({id:g.race.stage.id,layout:g.race.track.route.layout,key:g.race.track.recordKey,error:NFSThreeRace.getError(),engine:THREE.REVISION})")
+   assert actual['id']==city and actual['layout']==layout and str(actual['engine'])==('149' if legacy else '187'),actual
+   # Real race entry, deterministic time-trial seed, no records completed. Matched camera station in both actual quality tiers.
+   s=p.evaluate("""preferred=>{const r=g.race,zones=NFSTracks[r.stage.id].zones,z=zones.find(z=>z.id===preferred)||zones[Math.min(1,zones.length-1)];const k=Math.floor((z.startFrac+(z.endFrac-z.startFrac)*.43)*r.track.N);r.player.z=k*200;r.player.x=0;r.player.speed=0;r.startBanner=0;r.state='countdown';r.countdown=50;document.getElementById('countdown').style.visibility='hidden';NFSThreeRace.endShot();return {zone:z.id,k}}""",preferred[city])
+   for tier in (['webgl1'] if legacy else ['high','low']):
+    q='low' if legacy else tier;pref=f'{city}-{layout}-{tier}'
+    if q=='low' and not legacy:
+     # Runtime uses a genuine quality switch and rebuilds route-identity keyed city/terrain pools at low detail.
+     # Load the low texture variant too; not merely a smaller screenshot of a high-tier frame.
+     p.evaluate("""async a=>{NFSPlatform.set('quality','low');g.save.settings.quality='low';await GTBenchmark.load(THREE,g.race.stage.id);const r=g.race;r.track.route={...r.track.route};r.player.z=a.k*200;NFSThreeRace.endShot()}""",s)
+     p.set_viewport_size({'width':960,'height':540})
+    p.wait_for_function("q=>NFSThreeRace.getPerf().tier===q&&window.__groveCounts?.low===(q==='low')&&window.__groveCounts?.route===g.race.track.route",q,timeout=30000)
+    p.wait_for_timeout(250);p.screenshot(path=out/f'{pref}-zone.jpg',quality=87)
+    metrics=p.evaluate("()=>({perf:NFSThreeRace.getPerf(),batches:window.__treeCounts,groves:window.__groveCounts?.visible,last_error:NFSThreeRace.getError()})")
+    if city in ['gwadar','hunza']:
+     other='makran' if city=='gwadar' else 'spur'
+     p.evaluate("""id=>{const r=g.race,z=NFSTracks[r.stage.id].zones.find(z=>z.id===id);r.player.z=Math.floor((z.startFrac+(z.endFrac-z.startFrac)*.43)*r.track.N)*200;NFSThreeRace.endShot()}""",other)
+     p.wait_for_timeout(250);p.screenshot(path=out/f'{pref}-exposed.jpg',quality=85)
+     p.evaluate('k=>{g.race.player.z=k*200;NFSThreeRace.endShot()}',s['k'])
+    case=dict(actual,**s,**metrics,tier=tier,errors=errors[:],http_errors=http[:],elapsed=round(time.monotonic()-start,1))
+    assert not case['last_error'] and not case['errors'] and not case['http_errors'],case
+    assert all(count<capacity for count,capacity in metrics['batches'].values()),metrics
+    results.append(case);(out/('legacy-results.json' if legacy else 'results.json')).write_text(json.dumps({'commit':sha,'cases':results},indent=2));print(json.dumps(case),flush=True)
    p.evaluate("()=>{document.getElementById('countdown').style.visibility='';g.quitToMenu()}");p.locator('#mainMenu.show').wait_for()
- context.close()
-with sync_playwright() as pw:
- b=pw.chromium.launch(channel='chrome',headless=True,args=['--mute-audio','--enable-gpu','--use-angle=d3d11','--force-high-performance-gpu'])
- if '--legacy' in sys.argv:
-  ids[:]=['gwadar','hunza'];tier_run(b,True,True)
- else:
-  for mob in [False,True]:tier_run(b,mob)
- b.close()
+ context.close();b.close()
 sv.shutdown()
-if '--legacy' in sys.argv:sys.exit(0)
-# One two-column proof per layout/tier, from actual game entry. Keep uncropped originals.
+if legacy:sys.exit(0)
 for layout in ['arcade','authentic']:
  for tier in ['high','low']:
   W=1760;cw=860;ch=480;gap=10;im=Image.new('RGB',(W,5*(ch+42)+70),'#101927');dr=ImageDraw.Draw(im)
