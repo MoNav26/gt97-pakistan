@@ -98,6 +98,10 @@ def combine(glb,m,panes,material):
  pts=[];norm=[];idx=[];count=0
  for pane in panes:
   p,n,f=pane.mesh();idx.extend(f+count);pts.extend(p);norm.extend(n);count+=len(p);print(glb.id,m['name'],'pane',round(pane.poly.area,3),'m2',len(p),'vertices','fit p95 mm',round(pane.err*1000,1),flush=True)
+ if glb.id=='cultus2000':
+  # Coverage closure can create microscopic slivers at clipped edges. Filter in
+  # the exact exported Float32 local coordinate space before committing indices.
+  A=np.array(m['matrix']).reshape((4,4),order='F');local=((np.asarray(pts)-A[:3,3])@np.linalg.inv(A[:3,:3]).T).astype('<f4');idx=np.asarray(idx);q=local[idx];area=np.linalg.norm(np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]),axis=1)*.5;keep=area>=1e-8;print('Cultus sub-micron slivers filtered',int((~keep).sum()),'fractional area',float(area[~keep].sum()/area.sum()),flush=True);idx=idx[keep]
  prim=glb.geometry(m,np.array(pts),np.array(norm),idx);prim['material']=material;return prim
 
 
