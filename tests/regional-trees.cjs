@@ -25,6 +25,7 @@ assert.ok(!sample('gwadar','makran',true).has('date'));
 assert.ok(!sample('gwadar','makran',false,'palm').has('date'));
 assert.ok(!sample('hunza','spur',false,'tree').has('poplar'));
 assert.ok(!sample('hunza','exposed',false,'tree').has('apricot'));
+assert.ok(!sample('hunza','exposed',true,'orchardTree').has('apricot'));
 assert.ok(sample('swat','orchard',true).has('willow'));
 assert.ok(sample('swat','forest',true).has('deodar'));
 assert.ok(sample('islamabad','margalla',true).has('chir'));

@@ -18,7 +18,7 @@
   if(id==='swat'&&/orchard|lodge|valley/.test(zone||''))list=['poplar','willow','mulberry','apricot'];
   if(id==='swat'&&/forest|high/.test(zone||''))list=['chir','deodar','bluepine'];
   if(id==='islamabad'&&/margalla|shakarparian/.test(zone||''))list=p.wild;
-  if(/orchard/i.test(kind)&&['quetta','hunza','swat'].includes(id))list=['apricot','mulberry'];
+  if(/orchard/i.test(kind)&&['quetta','hunza','swat'].includes(id)&&!(id==='hunza'&&/spur|summit|exposed/.test(zone||'')))list=['apricot','mulberry'];
   const key=list[(Math.imul(seed|0,2654435761)>>>0)%list.length];return forms[key];
  }
  root.GTRegionalTrees={choose,forms,city};if(typeof module!=='undefined')module.exports=root.GTRegionalTrees;
