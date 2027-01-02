@@ -14167,7 +14167,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
 <script src="./vendor/city-blocks.js?v=91.4.3"></script>
-<script src="./vendor/intersections.js?v=76"></script>
+<script src="./vendor/intersections.js?v=91.4.3"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
@@ -16128,13 +16128,14 @@ window.NFS_CAR_PHOTOS = {};
     const hit=window.GTRouteGeometry?.sweepRail?.(race.track,from,to,p.car.dims);
     if(!hit)return null;
     if(p.wreckTimer>0){p.x=hit.pose.x;return hit;}
-    const side=-hit.spec.side;
+    const side=-hit.spec.side, label=hit.spec.kind==='branch'?'BRANCH BARRIER':'GUARDRAIL';
     const out=Math.max(0,side*Math.sin(to.heading));
     const normalSpeed=p.speed*out;
     // Remove the outward normal component, retain the tangential impulse.
     // A glancing scrape is recoverable; a head-on strike costs much more.
     const retained=Math.max(.18,Math.sqrt(Math.max(.02,1-.93*out*out))*(.94-.21*out));
     p.speed*=retained;
+    p.boundaryKind=hit.spec.kind;
     p.x=hit.pose.x;
     p.headingErr=clamp(-side*Math.min(.40,.045+out*.31),-1.24,1.24);
     p.yawRate=-side*Math.min(.22,Math.abs(p.yawRate||0)*.20);
@@ -16163,8 +16164,8 @@ window.NFS_CAR_PHOTOS = {};
       try{window.NFSAudioExt?.event?.(sev>.48?'crash':'curb',.25+sev*.6);}catch(e){}
       try{window.NFSPlatform?.haptic?.('bump',.15+sev*.6);}catch(e){}
       resetStreetCred();bump(.20+sev*.52,sev>.48?'crash':'curb');
-      if(p.damage>=5){p.damage=0;p.hitCount=0;p.wreckTimer=1.5;p.speed*=.24;showMsg('GUARDRAIL · WRECKED',1.2,2);}
-      else showMsg(sev>.45?'GUARDRAIL IMPACT!':'GUARDRAIL SCRAPE',.85,1);
+      if(p.damage>=5){p.damage=0;p.hitCount=0;p.wreckTimer=1.5;p.speed*=.24;showMsg(label+' · WRECKED',1.2,2);}
+      else showMsg(label+(sev>.45?' IMPACT!':' SCRAPE'),.85,1);
     }
     return hit;
   }

@@ -24,7 +24,7 @@
       m.setMatrixAt(m.count,matrix.multiplyMatrices(base.matrix,d.matrix));
       m.setColorAt(m.count++,tint.set(c));
     }
-    function draw(path,i,mask) {
+    function draw(path,i,mask,track,n) {
       base.position.set(path.xs[i],path.ys[i],path.zs[i]);
       base.rotation.set(path.pitches[i],path.yaws[i],0,'YXZ');
       base.updateMatrix();
@@ -36,9 +36,13 @@
         for (const edge of [-1,1]) {
           box(28*s,.034,6.68*edge,40,.21,.34,0x978f7f);
           box(28*s,.012,6.05*edge,40,.022,.12,paint);
-          box(10.6*s,.46,4.25*edge,.12,.92,.12,iron);
-          box(10.6*s,.52,3.1*edge,.18,.23,5.5,paint);
-          for (let k=0;k<5;k++) box(10.6*s,.52,(1.1+k)*edge,.2,.24,.45,0xba4126);
+          const closure=root.GTRouteGeometry?.branchSpec?.(track,n,s);
+          const offset=closure?.offset??10.6;
+          const post=closure?.posts.find(q=>q.edge===edge)||{z:4.25*edge,y:.46,width:.12,height:.92,length:.12};
+          const beam=closure?.beams.find(q=>q.edge===edge)||{centre:3.1*edge,y:.52,width:.18,height:.23,length:5.5};
+          box(offset*s,post.y,post.z,post.width,post.height,post.length,iron);
+          box(offset*s,beam.y,beam.centre,beam.width,beam.height,beam.length,paint);
+          for (let k=0;k<5;k++) box(offset*s,beam.y,(1.1+k)*edge,.2,.24,.45,0xba4126);
         }
         for (let k=0;k<8;k++) box(s*(12+k*4.5),.012,0,2.5,.022,.13,paint);
         }
@@ -74,8 +78,8 @@
     const pool=pools.get(scene);
     pool.solid.count=pool.lights.count=0;
     for (let i=0; i<path.xs.length; i++) {
-      const mask=track.segments[(base+i-behind+track.N)%track.N].junction;
-      if (mask) pool.draw(path,i,mask);
+      const n=(base+i-behind+track.N)%track.N,mask=track.segments[n].junction;
+      if (mask) pool.draw(path,i,mask,track,n);
     }
     for (const m of [pool.solid,pool.lights]) {
       m.visible=!!m.count;

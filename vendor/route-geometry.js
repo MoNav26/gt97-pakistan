@@ -257,6 +257,8 @@
   // contract. Render +X is road-left; player +x is road-right. All dimensions
   // below are physical metres (the player renderer uses 7.6*.90 = 6.84m).
   const RAIL_OFFSET=11.8, RAIL_HALF=.08, POST_HALF=.085, PLAYER_HALF=6.84;
+  const BRANCH_OFFSET=10.6, BRANCH_HALF=.10;
+  const branchCache=new WeakMap();
   const railCache=new WeakMap();
   function railSpec(track,n,side){
     const r=track.route,mod=root.NFSTracks?.[track.stage?.id];
@@ -281,7 +283,25 @@
       const deck=water&&n%36===3&&!vista&&edge>25&&radius>50&&Math.abs(grade)<.052&&!track.segments[next].junctionGap&&!track.segments[prev].junctionGap;
       const a=[r.east[n]-Math.cos(h)*side*RAIL_OFFSET,r.north[n]+Math.sin(h)*side*RAIL_OFFSET];
       const b=[r.east[next]-Math.cos(r.heading[next])*side*RAIL_OFFSET,r.north[next]+Math.sin(r.heading[next])*side*RAIL_OFFSET];
-      spec={station:n,side,beam:!deck,deck,water,a,b};
+      spec={kind:'rail',station:n,side,beam:!deck,deck,water,a,b};
+    }
+    cache.set(key,spec);return spec;
+  }
+  // Mapped side road approaches are closed by two short red/cream beams
+  // (and two posts), not by a continuous invisible wall across the gap.
+  // These dimensions are used unchanged by the intersections renderer.
+  function branchSpec(track,n,side){
+    const r=track.route;if(!r)return null;
+    n=(n%r.N+r.N)%r.N;
+    let cache=branchCache.get(track);if(!cache){cache=new Map();branchCache.set(track,cache);}
+    const key=n*2+(side>0?1:0);if(cache.has(key))return cache.get(key);
+    let spec=null;
+    if(track.segments[n].junction&(side>0?1:2)){
+      const h=r.heading[n],p=r.pitch[n],x=side*BRANCH_OFFSET;
+      const world=(z,y)=>{z=z*Math.cos(p)+y*Math.sin(p);return [r.east[n]-x*Math.cos(h)+z*Math.sin(h),r.north[n]+x*Math.sin(h)+z*Math.cos(h)];};
+      const beams=[-1,1].map(edge=>({edge,centre:3.1*edge,length:5.5,height:.23,y:.52,width:.18,a:world(3.1*edge-2.75,.52),b:world(3.1*edge+2.75,.52),half:BRANCH_HALF}));
+      const posts=[-1,1].map(edge=>({edge,z:4.25*edge,y:.46,width:.12,height:.92,length:.12,pos:world(4.25*edge,.46),half:.06}));
+      spec={kind:'branch',station:n,side,offset:BRANCH_OFFSET,beams,posts};
     }
     cache.set(key,spec);return spec;
   }
@@ -307,20 +327,27 @@
     const r=track.route;if(!r)return null;
     const l=(dims?.[0]||4.2)*.5,w=(dims?.[1]||1.7)*.5;
     // A centre-line car plus its entire diagonal cannot reach either rail.
-    if(Math.abs(x)*PLAYER_HALF+Math.hypot(w,l)+.8<RAIL_OFFSET)return null;
+    if(Math.abs(x)*PLAYER_HALF+Math.hypot(w,l)+.8<BRANCH_OFFSET)return null;
     const p=railPose(track,z,x,heading),c=Math.cos(p.h),s=Math.sin(p.h),span=Math.ceil((l+w+2)/r.step)+2;
     const local=q=>{const e=q[0]-p.e,n=q[1]-p.north;return [e*c-n*s,e*s+n*c];};
     for(let j=-span;j<=span;j++)for(const side of [-1,1]){
-      const spec=railSpec(track,p.n+j,side);if(!spec)continue;
-      const a=local(spec.a),b=local(spec.b);
-      if(spec.beam&&slab(a[0],a[1],b[0],b[1],w+RAIL_HALF,l+RAIL_HALF)||Math.abs(a[0])<=w+POST_HALF*Math.SQRT2&&Math.abs(a[1])<=l+POST_HALF*Math.SQRT2)return spec;
+      const spec=railSpec(track,p.n+j,side);
+      if(spec){
+        const a=local(spec.a),b=local(spec.b);
+        if(spec.beam&&slab(a[0],a[1],b[0],b[1],w+RAIL_HALF,l+RAIL_HALF)||Math.abs(a[0])<=w+POST_HALF*Math.SQRT2&&Math.abs(a[1])<=l+POST_HALF*Math.SQRT2)return spec;
+      }
+      const branch=branchSpec(track,p.n+j,side);
+      if(branch){
+        for(const beam of branch.beams){const a=local(beam.a),b=local(beam.b);if(slab(a[0],a[1],b[0],b[1],w+beam.half,l+beam.half))return branch;}
+        for(const post of branch.posts){const a=local(post.pos),d=post.half*Math.SQRT2;if(Math.abs(a[0])<=w+d&&Math.abs(a[1])<=l+d)return branch;}
+      }
     }
     return null;
   }
   function sweepRail(track,from,to,dims){
     if(!track.route)return null;
     const diag=Math.hypot((dims?.[0]||4.2)*.5,(dims?.[1]||1.7)*.5);
-    if(Math.max(Math.abs(from.x),Math.abs(to.x))*PLAYER_HALF+diag+.8<RAIL_OFFSET)return null;
+    if(Math.max(Math.abs(from.x),Math.abs(to.x))*PLAYER_HALF+diag+.8<BRANCH_OFFSET)return null;
     const yaw=angle(to.heading-from.heading),dz=to.z-from.z,dx=to.x-from.x;
     const pose=t=>({z:from.z+dz*t,x:from.x+dx*t,heading:from.heading+yaw*t});
     const overlap=t=>{const p=pose(t);return railOverlap(track,p.z,p.x,p.heading,dims);};
@@ -342,5 +369,5 @@
     }
     return null;
   }
-  root.GTRouteGeometry={get,sample,footprintClear,gridOffset,railSpec,railPose,railOverlap,sweepRail,railOffset:RAIL_OFFSET};
+  root.GTRouteGeometry={get,sample,footprintClear,gridOffset,railSpec,branchSpec,railPose,railOverlap,sweepRail,railOffset:RAIL_OFFSET};
 })(window);
