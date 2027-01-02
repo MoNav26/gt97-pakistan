@@ -9,7 +9,7 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
-<meta name="application-version" content="91.0">
+<meta name="application-version" content="91.1">
 <meta itemprop="description" content="Independent browser street racing across ten Pakistani regions, with 20 selectable Arcade and Authentic layouts, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=91">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
@@ -650,6 +650,12 @@ kbd {
   text-transform: uppercase;
   color: rgba(205, 216, 230, 0.5);
   text-align: right;
+}
+
+.mast-ict-short { display: none; }
+@media (max-width: 900px) {
+  .mast-ict-full { display: none; }
+  .mast-ict-short { display: inline; }
 }
 
 .logo-lockup {
@@ -4393,7 +4399,10 @@ body.touch-device .toast {
   }
 
   .splash-mast-right {
-    display: none;
+    display: block;
+    font-size: 7px;
+    letter-spacing: .1em;
+    text-wrap: balance;
   }
 
   .logo-lockup {
@@ -7313,7 +7322,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
       <div class="splash-frame">
         <header class="splash-mast">
           <span class="eyebrow">Grand Trunk · Street Racing '97</span>
-          <span class="splash-mast-right">Karachi · Lahore · Islamabad · Peshawar · Quetta · Murree · Gwadar · Salt Range · Swat · Hunza</span>
+          <span class="splash-mast-right">Sindh · Punjab · <span class="mast-ict-full">Islamabad Capital Territory</span><span class="mast-ict-short" title="Islamabad Capital Territory">ICT</span> · Khyber Pakhtunkhwa · Balochistan · Gilgit-Baltistan</span>
         </header>
 
         <div class="logo-lockup">
