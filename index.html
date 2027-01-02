@@ -8025,6 +8025,11 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <button type="button" class="opt-btn on" data-opt="scheme" data-value="wheel" value="wheel">Wheel</button>
                 <button type="button" class="opt-btn" data-opt="scheme" data-value="buttons" value="buttons">Buttons</button>
               </div>
+              <div class="opt-row" role="group" aria-label="Handling model" style="grid-column:1 / -1;margin-top:8px">
+                <button type="button" class="opt-btn on" data-opt="handling" data-value="arcade" value="arcade">Arcade handling</button>
+                <button type="button" class="opt-btn" data-opt="handling" data-value="simulation" value="simulation">Simulation handling</button>
+              </div>
+              <p class="opt-note" id="optHandlingNote">Arcade: late-90s arcade turn-in, power-slides &amp; stability assist. Simulation: demanding precision.</p>
               <div class="toggle-row" style="margin-top:10px">
                 <span>Race assistant</span>
                 <button id="optAssist" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="assist">
@@ -8278,7 +8283,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <label>Drivers<select id="recordScope"><option value="current">This profile</option><option value="all">All local profiles</option></select></label>
               <label>Circuit<select id="recordTrack"><option value="">All tracks</option></select></label>
               <label>Layout<select id="recordLayout"><option value="">Both layouts</option><option value="arcade">Arcade</option><option value="authentic">Authentic</option></select></label>
-              <label>Handling<select id="recordEra"><option value="drift2">Current handling</option><option value="steer1">Previous steering</option><option value="classic">Classic handling</option><option value="all">All eras</option></select></label>
+              <label>Handling<select id="recordEra"><option value="drift2">Arcade handling</option><option value="sim">Simulation</option><option value="steer1">Previous steering</option><option value="classic">Classic handling</option><option value="all">All eras</option></select></label>
               <label>Mode<select id="recordMode"><option value="">All modes</option></select></label>
               <label>Sort<select id="recordSort"><option value="recent">Newest first</option><option value="lap">Fastest lap</option><option value="total">Fastest total (finished)</option><option value="position">Best finish position</option></select></label>
               <label>Race length<select id="recordLaps"><option value="">All lengths</option><option value="1">1 lap</option><option value="2">2 laps</option><option value="3">3 laps</option><option value="4">4 laps</option><option value="5">5 laps</option></select></label>
@@ -14352,7 +14357,7 @@ window.NFS_CAR_PHOTOS = {};
     settings: {
       difficulty: 'racer', laps: 2, traffic: true, mirror: true, music: true, sfx: true,
       volume: 0.8, musicVol: 0.8, sfxVol: 0.9, ambVol: 0.75,
-      camera: 'chase', quality: 'auto', scheme: 'wheel', assist: true,
+      camera: 'chase', quality: 'auto', scheme: 'wheel', assist: true, handling: 'arcade',
       invertSteer: false, sensitivity: 1.0, reducedMotion: false, colorblind: false, routeLayout: 'arcade'
     },
     keybinds: Object.assign({}, DEFAULT_KEYBINDS),
@@ -14397,6 +14402,7 @@ window.NFS_CAR_PHOTOS = {};
       const parsed = JSON.parse(raw);
       save = Object.assign(defaultSave(), parsed);
       save.settings = Object.assign(defaultSave().settings, parsed.settings || {});
+      save.settings.handling = save.settings.handling === 'simulation' ? 'simulation' : 'arcade';
       save.keybinds = Object.assign({}, DEFAULT_KEYBINDS);
       if (parsed.keybinds && typeof parsed.keybinds === 'object' && !Array.isArray(parsed.keybinds)) {
         for (const [act] of KEYBIND_DEFS) {
@@ -14761,7 +14767,10 @@ window.NFS_CAR_PHOTOS = {};
     if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
     const next={...stage,...authenticCircuitDisplay[stage.id],layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
   }
-  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):stage.region?'-arcade1':window.GTRouteGeometry?.get(stage)?'-osm1':'')+'-steer1-drift2';}
+  function routeRecordKey(stage){
+    const base = stage.id+(stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):stage.region?'-arcade1':window.GTRouteGeometry?.get(stage)?'-osm1':'')+'-steer1-drift2';
+    return save.settings.handling==='simulation' && gameMode!=='multiplayer' ? base+'-sim' : base;
+  }
   function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
   function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
@@ -15064,8 +15073,13 @@ window.NFS_CAR_PHOTOS = {};
   const nosPower=v=>1-(v.nosDamage||0);
   const nosSpeed=v=>1-.72*(v.nosDamage||0);
 
-  // Shared dry lateral acceleration budget in SI; no route-following force.
-  const cornerGrip=(car,surface)=>9.81*1.27*clamp((car.handling||76)/76,.69,1.32)*surface;
+  // Shared lateral acceleration budget in SI; no route-following force.
+  // Arcade (default) uses planted late-90s grip so modest Street cars corner eagerly;
+  // Simulation retains the exact demanding v91.7.2 physics curve.
+  const isSimHandling=()=>((typeof race!=='undefined'&&race&&race.handling)||(typeof save!=='undefined'&&save&&save.settings&&save.settings.handling))==='simulation';
+  const cornerGrip=(car,surface,forceSim=false)=>(forceSim||isSimHandling())
+    ? 9.81*1.27*clamp((car.handling||76)/76,.69,1.32)*surface
+    : 9.81*1.50*clamp(.86+((car.handling||76)-64)/115,.86,1.35)*surface;
   function roadGrip(rain,dust) {
     return (1 - (rain > .25 ? rain*.18 : 0)) * (1 - (dust > .25 ? dust*.10 : 0));
   }
@@ -15146,8 +15160,10 @@ window.NFS_CAR_PHOTOS = {};
     return v.pull*Math.pow(Math.max(.08,1-fraction),.62);
   }
 
-  function brakeLimit(spec, grip) {
-    return (5.45 + .044*(spec.braking || 60))*grip;
+  function brakeLimit(spec, grip, forceSim=false) {
+    return (forceSim||isSimHandling())
+      ? (5.45 + .044*(spec.braking || 60))*grip
+      : (6.75 + .052*(spec.braking || 60))*grip;
   }
 
   // Damped pitch, roll and heave respond to acceleration, not pedal position.
@@ -15228,8 +15244,8 @@ window.NFS_CAR_PHOTOS = {};
     let cache=paceCache.get(route);if(!cache){cache=new Map();paceCache.set(route,cache);}
     const key=[car.id,car.topSpeed,car.handling,car.braking,car.accel,stage.weather].join('/');
     if(cache.has(key))return cache.get(key);
-    const grip=cornerGrip(car,roadGrip(stage.weather==='rain'?1:0,0));
-    const brake=brakeLimit(car,roadGrip(stage.weather==='rain'?1:0,0))*.76;
+    const grip=cornerGrip(car,roadGrip(stage.weather==='rain'?1:0,0),true);
+    const brake=brakeLimit(car,roadGrip(stage.weather==='rain'?1:0,0),true)*.76;
     const top=car.topSpeed/3.6*.96, ds=route.step, n=route.N;
     const speed=Float64Array.from(route.turn,t=>Math.min(top,Math.sqrt(grip*.76/Math.max(.0001,Math.abs(t)/ds))));
     // Brake backward from corners, then accelerate forward using a tapered
@@ -15400,6 +15416,7 @@ window.NFS_CAR_PHOTOS = {};
       time: 0, countdown: 3.0, state: 'countdown', finishTimer: 0,
       lastCount: 4, results: null, awardDone: false,
       difficulty, aiScale, camera: save.settings.camera,
+      handling: mode === 'multiplayer' ? 'arcade' : (save.settings.handling === 'simulation' ? 'simulation' : 'arcade'),
       shake: 0, roll: 0, hitStop: 0, msgTimer: 0, msg2Timer: 0, wrongWayTimer: 0,
       startBanner: 0, frameId: 0, camX: 0,
       fx: { fog: stage.weather === 'rain' ? 0.35 : 0, dust: stage.weather === 'dust' ? 0.35 : 0, rain: stage.weather === 'rain' ? 0.65 : 0, gust: 0 },
@@ -16050,27 +16067,34 @@ window.NFS_CAR_PHOTOS = {};
   // The stock drivetrain, height and surface matter without rewriting the
   // normal steering/grip calibration used by all 24 cars.
   function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, input, dt) {
+    const sim=isSimHandling();
     const layout=p.car.specs?.drive||'RWD';
-    const factor=({RWD:1.12,FWD:.79,AWD:.94,'4WD':.68})[layout]||.9;
+    const factor=(sim?{RWD:1.12,FWD:.79,AWD:.94,'4WD':.68}:{RWD:1.16,FWD:.80,AWD:.98,'4WD':.68})[layout]||.9;
     const height=clamp(1.45/(p.car.dims?.[2]||1.45),.75,1.1);
-    const speedFactor=clamp((p.speed-36)/46,0,1);
+    const speedFactor=sim?clamp((p.speed-36)/46,0,1):clamp((p.speed-26)/32,0,1);
     const old=p.drift||0,steer=p.steer||0;
     const counter=old*input<-.055;
     const catchLock=counter?Math.abs(input):0;
-    let target=0,rate=counter?5.5:2.55;
-    if(p.offroad||p.speed<40||brake>.65)rate=5.0;
-    else if(hand&&Math.abs(steer)>.12&&!counter&&Math.abs(input)>.12&&steer*input>0){
-      // Initial rear-axle lock and deliberate turn build the signed slip.
+    let target=0,rate=counter?(sim?5.5:6.2):(sim?2.55:3.0);
+    const minSpeed=sim?40:28,minSteer=sim?.12:.08,minThrottle=sim?.35:.28,sustainSpeed=sim?55:42;
+    const brakeTapEntry=!sim&&brake>.25&&Math.abs(steer)>.35&&Math.abs(input)>.35&&steer*input>0&&!counter&&p.speed>58;
+    if(p.offroad||p.speed<minSpeed||(!brakeTapEntry&&brake>.65))rate=sim?5.0:6.0;
+    else if((hand&&Math.abs(steer)>minSteer&&!counter&&Math.abs(input)>minSteer&&steer*input>0)||brakeTapEntry){
+      // Initial rear-axle lock (or late-90s brake tap in Arcade) builds the signed slip.
       target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
-      rate=3.8;
-    }else if(Math.abs(old)>.12&&throttle>.35&&p.speed>55){
+      rate=sim?3.8:5.4;
+    }else if(Math.abs(old)>.12&&throttle>minThrottle&&p.speed>sustainSpeed){
       // A loaded rear axle can stay sideways with the handbrake held
       // or released. Modest opposite lock balances it; full lock or
       // lifted throttle catches it. FWD and 4WD recover sooner.
-      const sustain=layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36;
-      const balance=1-clamp((catchLock-.24)/.58,0,1);
-      target=old*sustain*balance*clamp((throttle-.35)/.5,0,1)*(hand?.90:.93);
-      rate=counter?lerp(1.65,5.5,1-balance):1.65;
+      const sustain=sim
+        ?(layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36)
+        :(layout==='RWD'?1:layout==='AWD'?.62:layout==='FWD'?.29:.35);
+      const balance=sim
+        ?(1-clamp((catchLock-.24)/.58,0,1))
+        :(1-clamp((catchLock-.36)/.48,0,1));
+      target=old*sustain*balance*clamp((throttle-minThrottle)/(sim?.5:.48),0,1)*(hand?(sim?.90:.93):(sim?.93:.95));
+      rate=counter?lerp(sim?1.65:2.1,sim?5.5:6.2,1-balance):(sim?1.65:1.85);
     }
     p.drift=damp(old,target,rate,dt);
     if(Math.abs(p.drift)<.008)p.drift=0;
@@ -16095,7 +16119,9 @@ window.NFS_CAR_PHOTOS = {};
   function steeringDemand(p,surfaceGrip,brake,hand) {
     const speed=Math.max(0,p.speed/3.6), wb=clamp((p.car.dims?.[0]||4.1)*.61,1.85,3.35);
     // Small, speed-sensitive steering lock for digital and analogue input.
-    const lock=.34/(1+Math.pow(speed/12,1.28));
+    const lock=isSimHandling()
+      ? .34/(1+Math.pow(speed/12,1.28))
+      : .355/(1+Math.pow(speed/13.0,1.25));
     const steer=clamp(p.steer,-1.25,1.25);
     const want=speed*Math.tan(steer*lock)/wb;
     const grip=cornerGrip(p.eff||p.car,surfaceGrip);
@@ -16103,9 +16129,12 @@ window.NFS_CAR_PHOTOS = {};
     return {speed,want,grip,lateral,load:lateral/Math.max(.1,grip)};
   }
   function steerMotion(p,track,surfaceGrip,axles,brake,hand,prevSpeed,dt) {
+    const sim=isSimHandling();
     const d=steeringDemand(p,surfaceGrip,brake,hand);
-    const reserve=Math.sqrt(Math.max(.24,1-Math.pow(brake*.64,2)));
-    const available=d.grip*reserve*(1-.16*axles.wash)*(hand?.82:1);
+    const reserve=sim
+      ? Math.sqrt(Math.max(.24,1-Math.pow(brake*.64,2)))
+      : Math.sqrt(Math.max(.58,1-Math.pow(brake*.42,2)));
+    const available=d.grip*reserve*(1-(sim?.16:.06)*axles.wash)*(hand?(sim?.82:.88):1);
     const yawLimit=available/Math.max(1,d.speed);
     // Excess lock consumes tyre force rather than steering the chassis harder.
     // The resulting tyre scrub costs energy; high speed understeers outwards.
@@ -16115,12 +16144,21 @@ window.NFS_CAR_PHOTOS = {};
     // rotate about that moving vector. Rear slip presents the front axle
     // to the turn even at moderate opposite lock. No route curvature is
     // used here: countersteer limits tyre force, not a road-following aid.
-    const slipAngle=drift*.60;
-    const driftSteer=d.want*axles.turn*.72+slipAngle*.32;
-    const yaw=clamp(lerp(d.want*axles.turn,driftSteer,blend),-yawLimit,yawLimit);
-    p.yawRate=damp(p.yawRate||0,yaw,lerp(11,5.2,blend),dt);
+    const slipAngle=drift*(sim?.60:.54);
+    const driftSteer=d.want*axles.turn*(sim?.72:.80)+slipAngle*(sim?.32:.35);
+    let rawYaw=lerp(d.want*axles.turn,driftSteer,blend);
+    if(!sim && yawLimit>.01 && Math.abs(rawYaw)>yawLimit*.82){
+      // Progressive soft saturation keeps limit transitions predictable (late-90s feel).
+      const s=Math.sign(rawYaw), over=(Math.abs(rawYaw)-yawLimit*.82)/Math.max(.05,yawLimit*.18);
+      rawYaw=s*yawLimit*(.82+.18*Math.tanh(over));
+    }
+    const yaw=clamp(rawYaw,-yawLimit,yawLimit);
+    // Pure travel-direction stability assist in Arcade: when steering relaxes
+    // near neutral, damp residual yaw smoothly toward 0 (actual velocity vector).
+    const yawResp=(!sim&&Math.abs(p.steer)<.14&&!hand)?lerp(18.0,9.0,blend):lerp(sim?11:12.6,sim?5.2:6.5,blend);
+    p.yawRate=damp(p.yawRate||0,yaw,yawResp,dt);
     const slip=clamp((d.lateral-available)/Math.max(1,available),0,1.8);
-    p.speed=Math.max(0,p.speed-slip*(7+Math.abs(p.steer)*5)*dt);
+    p.speed=Math.max(0,p.speed-slip*((sim?7:3.4)+Math.abs(p.steer)*(sim?5:2.4))*dt);
     p.skid=Math.max(p.skid,Math.min(.88,Math.max(slip*.58,slide*.66)));
     const move=(p.speed+prevSpeed)/7.2*dt;
     // World momentum remains in its own direction when the rear slides.
@@ -16150,7 +16188,8 @@ window.NFS_CAR_PHOTOS = {};
     const normalSpeed=p.speed*out;
     // Remove the outward normal component, retain the tangential impulse.
     // A glancing scrape is recoverable; a head-on strike costs much more.
-    const retained=Math.max(.18,Math.sqrt(Math.max(.02,1-.93*out*out))*(.94-.21*out));
+    const sim=isSimHandling();
+    const retained=Math.max(sim?.18:.42,Math.sqrt(Math.max(.02,1-.93*out*out))*(.94-.21*out));
     p.speed*=retained;
     p.boundaryKind=hit.spec.kind;
     p.x=hit.pose.x;
@@ -16172,7 +16211,7 @@ window.NFS_CAR_PHOTOS = {};
       p.railCd=.58;p.collisionCd=Math.max(p.collisionCd||0,.38);
       const sev=clamp(normalSpeed/85,.09,1);
       p.railHits=(p.railHits||0)+1;
-      p.damage=clamp((p.damage||0)+.16+sev*1.24,0,5);p.hitCount=Math.ceil(p.damage);
+      p.damage=clamp((p.damage||0)+(sim?.16:.10)+sev*(sim?1.24:.88),0,5);p.hitCount=Math.ceil(p.damage);
       if(p.suspension)p.suspension.rollRate-=side*(.26+sev*.95);
       const shakeMul=save.settings.reducedMotion?.2:1;
       race.shake=Math.max(race.shake||0,(.12+sev*.55)*shakeMul);
@@ -16208,11 +16247,15 @@ window.NFS_CAR_PHOTOS = {};
     p.braking = brake > .08;
     const turn = clamp(rawSteer * sens * inv, -1.25, 1.25);
 
-    // Class-specific physics tuning (Street, Sport, GT) — smoother keyboard tap feel
+    // Class-specific physics tuning (Street, Sport, GT) — snappy late-90s response in Arcade
+    const sim = isSimHandling();
     const klass = car.klass || 'Street';
-    const steerResp = (klass === 'Sport' ? 9.0 : klass === 'GT' ? 7.2 : 8.2) * (usingKeys ? 0.78 : 1.0);
+    const steerResp = sim
+      ? (klass === 'Sport' ? 9.0 : klass === 'GT' ? 7.2 : 8.2) * (usingKeys ? 0.78 : 1.0)
+      : (klass === 'Sport' ? 11.2 : klass === 'GT' ? 9.6 : 10.4) * (usingKeys ? 0.88 : 1.0);
     const driftSlip = klass === 'GT' ? 1.25 : klass === 'Sport' ? 1.15 : 0.95;
-    p.steer = damp(p.steer, turn, steerResp, dt);
+    const steerReturn = !sim && (Math.abs(turn) < Math.abs(p.steer) || turn * p.steer < 0) ? 1.85 : 1.0;
+    p.steer = damp(p.steer, turn, steerResp * steerReturn, dt);
 
     const seg = race.track.segments[Math.floor(p.z / SEG_LEN) % race.track.N];
     const onRoad = Math.abs(p.x) <= 1.02;
@@ -16253,7 +16296,7 @@ window.NFS_CAR_PHOTOS = {};
     const wet = race.fx.rain > 0.25 ? race.fx.rain : 0;
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
     const patchGrip=contextGrip(p,race.track);
-    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1)*patchGrip);
+    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? (sim ? 0.56 : 0.74) : (p.filmGrip || 1)*patchGrip);
     if(patchGrip<1 && p.speed>30){
       p.speed=Math.max(25,p.speed-(1-patchGrip)*15*dt);
       p.skid=Math.max(p.skid||0,(1-patchGrip)*.6);
@@ -16322,8 +16365,8 @@ window.NFS_CAR_PHOTOS = {};
     } else {
       if ((p.driftCharge || 0) >= 0.65 && !p.offroad && p.speed>42 && p.collisionCd<=0) {
         const gold = p.driftCharge >= 1.45;
-        p.driftBoostTimer = gold ? 1.2 : 0.9;
-        p.driftBoostPower = gold ? 24 : 14;
+        p.driftBoostTimer = gold ? (sim ? 1.2 : 1.35) : (sim ? 0.9 : 1.0);
+        p.driftBoostPower = gold ? (sim ? 24 : 28) : (sim ? 14 : 17);
         p.driftBoosts = (p.driftBoosts || 0) + 1;
         if (gold) p.nitro = Math.min(p.nitroMax, p.nitro + 12);
         p.backfire = 0.16;
@@ -16367,7 +16410,7 @@ window.NFS_CAR_PHOTOS = {};
     if (throttle > 0.02 && p.speed < topCap) {
       const a = motorPull(p,eff,speedPct) * throttle * (1-brake);
       const boostMul = p.nitroActive ? (1.42 * (eff.nitroPower || 1)) : (p.driftBoostTimer > 0 ? 1.32 : (p.slingshotTimer > 0 ? 1.18 : 1));
-      demand = a * (hand ? .80 : 1) * boostMul;
+      demand = a * (hand ? (sim ? .80 : .90) : 1) * boostMul;
     }
     if (p.driftBoostTimer > 0) demand += 16;
     demand*=nosPower(p);
@@ -16377,7 +16420,7 @@ window.NFS_CAR_PHOTOS = {};
     p.speed += axles.accel * dt;
     p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip, axles.scrub);
     if (brake > 0.02) {
-      const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,.75);
+      const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,sim?.75:.48);
       const b = 3.6*brakeLimit(eff,brakeGrip)*axles.brake*brake*Math.sqrt(1-cornerLoad*cornerLoad)*dt;
       p.speed = Math.max(0, p.speed - b);
     }
@@ -16387,7 +16430,7 @@ window.NFS_CAR_PHOTOS = {};
       const drag = 1.75 + 1.24*(p.rpm||0) + .000112*p.speed*p.speed*1100/(car.weight||1100);
       p.speed = Math.max(0,p.speed-drag*dt);
     }
-    p.speed=Math.max(0,p.speed-((hand?6:0)+Math.abs(p.drift)*(hand?4.0:1.8))*dt);
+    p.speed=Math.max(0,p.speed-((hand?(sim?6:2.6):0)+Math.abs(p.drift)*(hand?(sim?4.0:1.8):(sim?1.8:.75)))*dt);
     // Gentle off-road drag that keeps a crawl floor so players never stall stuck
     if (p.offroad) {
       const drag = throttle > 0.05 && p.speed < 44 ? 0 : (p.speed < 44 ? 10 : 18 + p.speed * 0.28);
@@ -16610,7 +16653,7 @@ window.NFS_CAR_PHOTOS = {};
     const pressure = clamp(-lead / 155,-1,1);
     const speedLimit = cap * (0.94 + (skill-.90)*.30 + (style==='aggressive' ? .016:0))
       * r.aiScale * (1+pressure*(race.difficulty==='elite' ? .042:.057)) * (1-.025*wet);
-    const brake = brakeLimit(spec,roadGrip(wet,dust))*(style==='lateBraker'?1.08:1);
+    const brake = brakeLimit(spec,roadGrip(wet,dust),true)*(style==='lateBraker'?1.08:1);
     const speed = r.speed / 3.6;
     const horizon = Math.ceil((24 + speed*.47 + speed*speed/(2*brake)) / m);
     let limit = speedLimit, apex = 0, distance = Infinity;
@@ -16627,7 +16670,7 @@ window.NFS_CAR_PHOTOS = {};
       // beyond the same lateral acceleration budget as the human car.
       const kappa=Math.abs(track.route?.turn[(idx+k)%track.N] ?? Math.atanh(Math.min(.995,severity/5.4))/17)/m;
       const reserve=clamp(.80+(skill-.90)*.32+(race.difficulty==='elite'?.09:race.difficulty==='rookie'?-.08:0)+(push?.025:0),.65,.99);
-      const physical=kappa>1e-5 ? 3.6*Math.sqrt(cornerGrip(spec,roadGrip(wet,dust))*reserve/kappa):Infinity;
+      const physical=kappa>1e-5 ? 3.6*Math.sqrt(cornerGrip(spec,roadGrip(wet,dust),true)*reserve/kappa):Infinity;
       const apexKmh=Math.min(oldLimit,physical);
       const run = Math.max(0,k*m - speed*.28);
       limit = Math.min(limit, Math.sqrt(apexKmh*apexKmh + 2*brake*run*12.96));
@@ -16871,7 +16914,7 @@ window.NFS_CAR_PHOTOS = {};
         : 0;
       r.braking = target < r.speed - 4;
       const kappa=Math.abs(track.route?.turn[idx] ?? Math.atanh(Math.min(.995,Math.abs(look.curve)/5.4))/17)/track.metresPerSegment;
-      const corner=Math.pow(r.speed/3.6,2)*kappa/Math.max(.1,cornerGrip(spec,surface));
+      const corner=Math.pow(r.speed/3.6,2)*kappa/Math.max(.1,cornerGrip(spec,surface,true));
       const axles = driveForces(r, demand, surface, clamp(Math.min(.67,Math.abs(desired-r.x)*32)+corner*surface,0,1.2), r.braking ? 1 : 0, false, dt);
       const rAccel = target > r.speed ? axles.accel : r.decel*axles.brake;
       r.x += clamp(desired-r.x,-laneRate*dt*axles.turn,laneRate*dt*axles.turn);
@@ -17391,11 +17434,11 @@ window.NFS_CAR_PHOTOS = {};
     $('recordPBs').innerHTML=STAGES.map(stage=>{
       const times=Object.entries(save.best||{}).filter(([key,v])=>(key===stage.id||key.startsWith(stage.id+'-'))&&v?.lap>0&&Number.isFinite(v.lap));
       const best=era=>{const group=times.filter(([key])=>handlingEra(key)===era).map(([,v])=>v.lap);return fmtTime(group.length?Math.min(...group):null);};
-      return '<div class="record-pb">'+escapeName(stage.city)+'<b>'+best('drift2')+'</b><small>Previous '+best('steer1')+' · Classic '+best('classic')+'</small></div>';
+      return '<div class="record-pb">'+escapeName(stage.city)+'<b>'+best('drift2')+'</b><small>Sim '+best('sim')+' · Prev '+best('steer1')+' · Classic '+best('classic')+'</small></div>';
     }).join('');
     recordPageIndex=0;renderRecords();
   }
-  const handlingEra=key=>String(key||'').endsWith('-steer1-drift2')?'drift2':String(key||'').endsWith('-steer1')?'steer1':'classic';
+  const handlingEra=key=>String(key||'').endsWith('-steer1-drift2-sim')?'sim':String(key||'').endsWith('-steer1-drift2')?'drift2':String(key||'').endsWith('-steer1')?'steer1':'classic';
   function renderRecords(){
     let all=(save.runHistory||[]).filter(validRun);
     if($('recordScope').value==='all'){
@@ -17409,7 +17452,7 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
     const track=$('recordTrack').value,layout=$('recordLayout').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
-    const layoutOf=r=>/-authentic\d+(?:-steer1(?:-drift2)?)?$/.test(r.route)?'authentic':'arcade';
+    const layoutOf=r=>/-authentic\d+(?:-steer1(?:-drift2(?:-sim)?)?)?$/.test(r.route)?'authentic':'arcade';
     const eraOf=r=>handlingEra(r.route);
     const era=$('recordEra').value||'drift2';
     let rows=all.filter(r=>(era==='all'||eraOf(r)===era)&&(!track||r.track===track)&&(!layout||layoutOf(r)===layout)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
@@ -17424,7 +17467,8 @@ window.NFS_CAR_PHOTOS = {};
       const stage=STAGES.find(s=>s.id===r.track), car=findCar(r.car), model=RETIRED_CARS[r.car]?RETIRED_CARS[r.car].label+' (retired)':window.NFSModelCode?.(car)||shortName(car);
       const d=new Date(r.when);
       const pos=r.position===null||r.field<2?'—':r.position+'/'+r.field;
-      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+(layoutOf(r)==='authentic'?'Authentic':'Arcade')+' · '+(eraOf(r)==='drift2'?'Current':eraOf(r)==='steer1'?'Previous':'Classic')+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
+      const eraLbl=({sim:'Sim',drift2:'Arcade',steer1:'Previous',classic:'Classic'})[eraOf(r)]||'Classic';
+      return '<article class="record-row'+(r.status==='Finished'?' ok':'')+'"><div><b>'+escapeName(stage?.city||r.track)+'</b><small>'+escapeName(recordModes[r.mode])+' · '+(layoutOf(r)==='authentic'?'Authentic':'Arcade')+' · '+eraLbl+' · '+r.completed+'/'+r.laps+' laps</small></div>'+
        '<div class="record-detail"><b>'+escapeName(r.driver)+' · '+escapeName(model)+(r.profile?' · '+escapeName(r.profile):'')+'</b><small>'+escapeName(r.status)+' · '+escapeName(String(r.difficulty||'racer'))+' · '+pos+' · '+escapeName(isNaN(d.getTime())?'':d.toLocaleString())+'</small></div>'+
        '<div class="record-time"><b>'+fmtTime(r.bestLap)+'</b><small>BEST LAP</small></div><div class="record-time"><b>'+fmtTime(r.total)+'</b><small>TOTAL</small></div></article>';
     }).join('')||'<p class="record-note">No matching runs yet. Your first race will appear here automatically.</p>';
@@ -18544,6 +18588,7 @@ window.NFS_CAR_PHOTOS = {};
     document.querySelectorAll('[data-opt="camera"]').forEach(b => b.classList.toggle('on', b.dataset.value === s.camera));
     document.querySelectorAll('[data-opt="quality"]').forEach(b => b.classList.toggle('on', b.dataset.value === (s.quality || 'auto')));
     document.querySelectorAll('[data-opt="scheme"]').forEach(b => b.classList.toggle('on', b.dataset.value === (s.scheme || 'wheel')));
+    document.querySelectorAll('[data-opt="handling"]').forEach(b => b.classList.toggle('on', b.dataset.value === (s.handling === 'simulation' ? 'simulation' : 'arcade')));
     for (const [id, key] of [
       ['optTraffic', 'traffic'], ['optMirror','mirror'], ['optMusic', 'music'], ['optSfx', 'sfx'],
       ['optReducedMotion', 'reducedMotion'], ['optColorblind', 'colorblind'], ['optAssist', 'assist'], ['optInvertSteer', 'invertSteer']
@@ -18595,7 +18640,7 @@ window.NFS_CAR_PHOTOS = {};
         toast('Controls reset to defaults', 1100);
       });
     }
-    document.querySelectorAll('[data-opt="difficulty"],[data-opt="laps"],[data-opt="camera"],[data-opt="quality"],[data-opt="scheme"]').forEach(btn => {
+    document.querySelectorAll('[data-opt="difficulty"],[data-opt="laps"],[data-opt="camera"],[data-opt="quality"],[data-opt="scheme"],[data-opt="handling"]').forEach(btn => {
       btn.addEventListener('click', () => {
         const opt = btn.dataset.opt;
         if (opt === 'difficulty') save.settings.difficulty = btn.dataset.value;
@@ -18603,6 +18648,7 @@ window.NFS_CAR_PHOTOS = {};
         if (opt === 'laps') save.settings.laps = +btn.dataset.value;
         if (opt === 'quality') save.settings.quality = btn.dataset.value;
         if (opt === 'scheme') save.settings.scheme = btn.dataset.value;
+        if (opt === 'handling') save.settings.handling = btn.dataset.value === 'simulation' ? 'simulation' : 'arcade';
         persist(); syncOptionsUI(); applyUxSettings(); sfx('click'); updateStageDetail();
       });
     });
