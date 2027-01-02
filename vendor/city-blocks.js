@@ -534,7 +534,7 @@
 
   // Two silhouettes share a cutout atlas. Draw branches and sunlit leaf
   // clusters once, then use crossed planes only beyond the detailed trees.
-  function groveMaterial(T,id){
+  function groveMaterial(T,id,hunzaBlend=null){
     const cv=document.createElement('canvas');cv.width=512;cv.height=256;
     const ctx=cv.getContext('2d'),dry=id==='quetta';
     let seed=811;
@@ -569,7 +569,18 @@
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\nnormal *= faceDirection;');
+      if(hunzaBlend){
+        // These crossed-plane canopies belong to the fine terrain, not the
+        // distance-compressed mountain. Fade them slightly ahead of the
+        // cut so they cannot appear as unsupported, opaque sky-coloured dots.
+        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtGroveOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtGroveOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
+        shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtGroveOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+          float gtGroveCoverage=1.0-smoothstep(${hunzaBlend},length(gtGroveOffset));
+          float gtGroveThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
+          if(gtGroveCoverage<=gtGroveThreshold)discard;`).replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
+      }
     };
+    if(hunzaBlend)mat.customProgramCacheKey=()=> 'gt-hunza-grove-'+hunzaBlend;
     return mat;
   }
 
@@ -795,7 +806,8 @@
     const rows=pilot?originalRows.concat(rc.buildings):originalRows;
     const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
       : {woods:new Map(),bases:new Map()};
-    const leaves=woods.size?groveMaterial(T,id):null;
+    const hunzaBlend=track.stage.id==='hunza'?(route.layout==='authentic'?(low?'125.0,245.0':'165.0,320.0'):(low?'80.0,165.0':'125.0,230.0')):null;
+    const leaves=woods.size?groveMaterial(T,id,hunzaBlend):null;
     // Index cheaply once. Allocate geometry only for the moving window.
     const byChunk=new Map(), grounded=new Map();
     for(const chunk of woods.keys())byChunk.set(chunk,[]);

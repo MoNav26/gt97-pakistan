@@ -534,15 +534,24 @@
     // A fogged opaque edge on the cropped fine DEM can otherwise hide the
     // surveyed mountain behind it. Blend the two actual elevation layers with
     // a stable screen-door coverage transition; retain opaque depth near road.
-    if(authentic&&root.GTAuthenticDEM?.[course]?.wide){
+    if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)){
+      // The steep Hunza cut approaches the horizon earlier than the
+      // gentler city soils. Fade only its distant coverage before native
+      // fog can turn its solid mountain silhouette into a false sky mask.
+      const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(low?'200.0,400.0':'260.0,480.0');
       mat.onBeforeCompile=shader=>{
         shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
         shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
-          float gtCoverage=1.0-smoothstep(${low?'200.0,400.0':'260.0,480.0'},length(gtCutOffset));
+          float gtCoverage=1.0-smoothstep(${cutBlend},length(gtCutOffset));
           float gtThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
           if(gtCoverage<=gtThreshold)discard;`);
+        if(hunza){
+          // Other scenery retains its scene fog. The far terrain atlas has
+          // its own atmospheric shading, so limit only the steep cut's fog.
+          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
+        }
       };
-      mat.customProgramCacheKey=()=>low?'gt-survey-cut-low':'gt-survey-cut-high';
+      mat.customProgramCacheKey=()=>hunza?'gt-hunza-cut-'+cutBlend:(low?'gt-survey-cut-low':'gt-survey-cut-high');
     }
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';

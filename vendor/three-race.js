@@ -3938,6 +3938,11 @@
             const rightSpan = isSpanningProp(rightKind);
             const slot = (kind, side) => {
               if (!kind || retiredBuilding.test(kind)) return null;
+              // The Arcade Hunza River Shelf starts water at the outer edge
+              // of its 12m dry verge. Optional ground slots for rocks,
+              // barriers and trees otherwise place unsupported objects in
+              // shallow water. District bank guardrails/chevrons stay intact.
+              if(side===1&&S.stageObj.id==='hunza'&&track.route?.layout!=='authentic'&&z?.id==='hanna-lake'&&/^(rock|barrier|tree)$/i.test(kind))return null;
               // Giant decorative cliff meshes predate the real DEM. Their
               // separated dodecahedron/rock cap can float above a road cut.
               if(track.route?.layout==='authentic'&&/cliffoutcrop/i.test(kind))return null;
