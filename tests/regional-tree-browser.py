@@ -21,7 +21,7 @@ with sync_playwright() as pw:
  p.locator('#splashStart').click(force=True);p.locator('#mainMenu.show').wait_for()
  p.evaluate("""()=>{window.g=NFS_GAME;Object.assign(g.save.settings,{music:false,sfx:false,camera:'chase',reducedMotion:true});
  const original=Districts.update;Districts.update=function(T,scene,...rest){const ret=original.call(this,T,scene,...rest);window.__treeCounts={};for(const m of scene.children){if(m.isInstancedMesh&&/District \\/ (spray|pine|leaf|trunk|stem|palmStem|regionTree_)/.test(m.name))window.__treeCounts[m.name]=[m.count,m.instanceMatrix.count]};return ret};
- const oldBlocks=GTCityBlocks.update;GTCityBlocks.update=function(scene,track,path,base,behind,low){const ret=oldBlocks.call(this,scene,track,path,base,behind,low);window.__groveCounts={low,route:track.route,visible:scene.children.filter(m=>m.name==='Hillside canopy'&&m.visible).length};return ret};}""")
+ const oldBlocks=GTCityBlocks.update;GTCityBlocks.update=function(scene,track,path,base,behind,low){const ret=oldBlocks.call(this,scene,track,path,base,behind,low);window.__groveCounts={low,route:track.route,surface:GTTerrain.surface(scene),visible:scene.children.filter(m=>m.name==='Hillside canopy'&&m.visible).length};return ret};}""")
  for city in (['hunza','gwadar'] if legacy else ['hunza','murree','swat','gwadar','saltrange','islamabad','quetta','peshawar','karachi','lahore']):
   i=ids.index(city)
   for layout in ('arcade','authentic'):
@@ -36,11 +36,11 @@ with sync_playwright() as pw:
    for tier in (['webgl1'] if legacy else ['high','low']):
     q='low' if legacy else tier;pref=f'{city}-{layout}-{tier}'
     if q=='low' and not legacy:
-     # Runtime uses a genuine quality switch and rebuilds route-identity keyed city/terrain pools at low detail.
+     # Runtime uses a genuine quality switch; GTTerrain rebuilds at low detail and GTCityBlocks follows its new surface identity.
      # Load the low texture variant too; not merely a smaller screenshot of a high-tier frame.
-     p.evaluate("""async a=>{NFSPlatform.set('quality','low');g.save.settings.quality='low';await GTBenchmark.load(THREE,g.race.stage.id);const r=g.race;r.track.route={...r.track.route};r.player.z=a.k*200;NFSThreeRace.endShot()}""",s)
+     p.evaluate("""async a=>{window.__highSurface=window.__groveCounts?.surface;NFSPlatform.set('quality','low');g.save.settings.quality='low';await GTBenchmark.load(THREE,g.race.stage.id);const r=g.race;r.player.z=a.k*200;NFSThreeRace.endShot()}""",s)
      p.set_viewport_size({'width':960,'height':540})
-    p.wait_for_function("q=>NFSThreeRace.getPerf().tier===q&&window.__groveCounts?.low===(q==='low')&&window.__groveCounts?.route===g.race.track.route",arg=q,timeout=30000)
+    p.wait_for_function("q=>NFSThreeRace.getPerf().tier===q&&window.__groveCounts?.low===(q==='low')&&window.__groveCounts?.route===g.race.track.route&&(q!=='low'||!window.__highSurface||window.__groveCounts?.surface!==window.__highSurface)",arg=q,timeout=30000)
     p.wait_for_timeout(250);p.screenshot(path=out/f'{pref}-zone.jpg',quality=87)
     metrics=p.evaluate("()=>({perf:NFSThreeRace.getPerf(),batches:window.__treeCounts,groves:window.__groveCounts?.visible,last_error:NFSThreeRace.getError()})")
     if city in ['gwadar','hunza']:
