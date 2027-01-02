@@ -353,12 +353,56 @@
     return obj;
   }
 
+  // Original bounded compact Karakoram shrubs and cultivated crowns. Use
+  // the existing procedural bark/leaf resources rather than the old flat
+  // olive/pistachio umbrella (a poor match for tamarisk and dry juniper).
+  // A longer trunk and forked stems connect the foliage above the orchard.
+  const hunzaLeafMats=new Map();
+  function hunzaProp(T,profile,seed){
+    const form=profile.key==='juniper'?'pine':'neem';
+    const obj=window.NFSThreeShaders?.makeFoliageTree?.(T,form,seed);
+    if(!obj)return null;
+    const root=obj.children[0];
+    if(!root?.isMesh)return null;
+    const dry=profile.key==='tamarisk'||profile.key==='juniper';
+    if(form==='neem'){
+      // Keep each existing alpha-cutout card in the connected crown. The
+      // root extends into the centre rather than ending below the foliage.
+      root.scale.y*=dry?1.18:1.34;root.position.y=root.scale.y*.5;
+      const tips=obj.children.slice(1);
+      for(const card of tips){
+        card.position.x*=.42;card.position.z*=.42;card.scale.x*=dry?.69:.83;card.scale.y*=dry?.76:.89;
+        card.position.y=Math.max(root.scale.y*.76,card.position.y*(dry?.87:.97));
+      }
+      for(let i=0;i<2;i++){
+        const angle=seed+i*2.4,end=new T.Vector3(Math.cos(angle)*(dry?.67:.87),root.scale.y*.91,Math.sin(angle)*(dry?.67:.87));
+        const start=new T.Vector3(dry?Math.cos(angle)*.09:0,dry?.14:root.scale.y*.43,dry?Math.sin(angle)*.09:0);
+        const dir=end.clone().sub(start),branch=root.clone();
+        branch.position.copy(start).addScaledVector(dir,.5);branch.scale.set(dry?.48:.36,dir.length(),dry?.48:.36);
+        branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());obj.add(branch);
+      }
+    }
+    let material;
+    for(const card of obj.children){
+      if(!card.material?.alphaTest)continue;
+      material=hunzaLeafMats.get(profile.key);
+      if(!material){material=card.material.clone();material.color.multiply(new T.Color(profile.tint));material.userData._nfsShared=true;window.GTLighting?.foliage(material);hunzaLeafMats.set(profile.key,material);}
+      card.material=material;
+    }
+    const j=.91+(seed%17)*.012;
+    obj.scale.set(profile.width*j*(dry?.84:1),profile.height*j*(form==='pine'?.81:1),profile.width*j*(dry?.84:1));
+    obj.rotation.y=(seed%360)*Math.PI/180;
+    obj.userData.regionalSpecies=profile.key;obj.userData._isFoliageGLB=true;obj.userData._nfsEnvGLB=true;
+    return obj;
+  }
+
   function getProp(stageId, kind, seed, zone, rural=false) {
     const sid = String(stageId || '').toLowerCase();
     const k = String(kind || '').toLowerCase();
     const s = Math.abs(seed | 0);
     // 1. Check real textured alpha-cutout foliage GLBs first!
     const archetype=treeKind.test(k)&&window.GTRegionalTrees?.choose(sid,zone?.id||zone,s,rural,k);
+    if(sid==='hunza'&&archetype&&archetype.key!=='poplar')return hunzaProp(window.THREE,archetype,s);
     const fEntry = archetype?{key:formAsset[archetype.form],scale:1,cluster:/cluster/.test(k)}:FOLIAGE_MAP[k];
     if (fEntry) {
       const primary = cloneKey(fEntry.key);

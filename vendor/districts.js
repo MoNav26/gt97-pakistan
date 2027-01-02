@@ -2516,13 +2516,14 @@
       return;
     }
     const conifer=form==='conifer'||form==='chir', column=form==='column',thorn=form==='thorn',orchard=form==='orchard',juniper=form==='juniper';
-    const trunkH=column||conifer?height*.95:height*(thorn?.52:orchard?.62:.69);
+    const hunzaCompact=id==='hunza'&&!conifer&&!column;
+    const trunkH=column||conifer?height*.95:height*(hunzaCompact?(juniper?.66:.86):thorn?.52:orchard?.62:.69);
     const trunkW=column?.14:thorn?.20:orchard?.24:.205;
     put(conifer?'stem':'trunk',x,y+trunkH*.5,z,trunkW,trunkH,trunkW,0x80654d,seed);
     const layers=thin?(conifer?3:column?4:4):(conifer?6:column?7:7);
     if(!thin&&!conifer&&!column)for(let j=0;j<2;j++){
       const a=seed+j*2.4,len=height*(thorn?.45:.29),tilt=thorn?.88:.65,d=.5*len*Math.sin(tilt);
-      put('trunk',x+Math.cos(a)*d,y+height*(thorn?.32:.47)+len*.5*Math.cos(tilt),z-Math.sin(a)*d,.08,len,.08,0x80654d,a,-tilt);
+      put('trunk',x+Math.cos(a)*d,y+height*(hunzaCompact?.57:thorn?.32:.47)+len*.5*Math.cos(tilt),z-Math.sin(a)*d,.08,len,.08,0x80654d,a,-tilt);
     }
     for(let j=0;j<layers;j++){
       const t=j/Math.max(1,layers-1),a=seed+j*2.399, jitter=.92+.17*Math.sin(a*3.27);
@@ -2540,7 +2541,7 @@
         }
         put('pine',x,y+cy,z,w,w*(chir?.79:1.16),w,r.tint,a,sway*(.3+t*.6),.12*Math.sin(a));
       }else{
-        const spread=column?.07:thorn?.27:orchard?.19:juniper?.14:.18;
+        const spread=column?.07:hunzaCompact?(juniper?.10:.12):thorn?.27:orchard?.19:juniper?.14:.18;
         const radius=height*width*spread*(.65+.35*Math.sin(Math.PI*t));
         let w=height*width*(column?.49:thorn?.61:juniper?.68:.73)*jitter;
         const cy=y+height*(column?.30+.62*t:thorn?.63+.15*t:orchard?.67+.25*t:juniper?.42+.46*t:.69+.25*t);

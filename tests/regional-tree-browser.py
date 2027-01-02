@@ -64,4 +64,3 @@ for layout in ['arcade','authentic']:
   for j,city in enumerate(ids):
    f=out/f'{city}-{layout}-{tier}-zone.jpg';a=Image.open(f).convert('RGB');a.thumbnail((cw,ch));x=14+(j%2)*(cw+gap);y=58+(j//2)*(ch+42);dr.text((x,y),city.upper(),font=font,fill='white');im.paste(a,(x+(cw-a.width)//2,y+32))
   im.save(out/f'GT97-TREES-{layout.upper()}-{tier.upper()}.jpg',quality=90)
-
