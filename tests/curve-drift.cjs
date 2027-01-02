@@ -6,6 +6,7 @@ for(const name of ['authentic-dem','authentic-paths'])vm.runInContext(fs.readFil
 const pilot=require('./player-steering-pilot.cjs');
 const g=context.NFS_GAME,keys=g.keys;let now=0;
 function launch(car,wet=0){
+ g.save.settings.handling='simulation';
  Object.assign(keys,{up:false,down:false,left:false,right:false,handbrake:false,nitro:false});
  context.NFSPlatform.getAxes=()=>null;
  g.startRace('time',g.cars.findIndex(c=>c.id===car),g.stages.findIndex(s=>s.id==='murree'),{layout:'arcade',seed:970421});

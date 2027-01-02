@@ -108,6 +108,7 @@ for(const id of ['karachi','lahore','islamabad','peshawar','quetta','murree'])vm
 for(const id of ['authentic-dem','authentic-paths','authentic-expansion-surroundings'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/terrain-pipeline/'+id+'.js'),'utf8'),context);
 const game=context.NFS_GAME,geom=context.GTRouteGeometry;let now=0;
 function scenario(layout){
+ game.save.settings.handling='simulation';
  game.startRace('time',game.cars.findIndex(c=>c.id==='civic96'),game.stages.findIndex(s=>s.id==='murree'),{layout,seed:970421});
  now=runUntilRacing(now+50);const r=game.race,p=r.player,t=r.track,n=Math.ceil(45/t.metresPerSegment),turn=t.route.turn;
  r.track.traffic=[];r.track.context=[];r.potholes=[];r.hazards=[];r.rivals=[];r.fx.rain=r.fx.dust=r.fx.gust=0;
@@ -129,6 +130,7 @@ function scenario(layout){
 }
 scenario('arcade');scenario('authentic');
 function branchOrOpen(mode){
+ game.save.settings.handling='simulation';
  game.startRace('time',game.cars.findIndex(c=>c.id==='civic96'),game.stages.findIndex(s=>s.id==='murree'),{layout:'authentic',seed:970421});now=runUntilRacing(now+50);
  const r=game.race,p=r.player,t=r.track; r.track.traffic=[];r.track.context=[];r.potholes=[];r.hazards=[];r.rivals=[];r.fx.rain=r.fx.dust=r.fx.gust=0;
  const n=mode==='branch'?1840:Array.from({length:t.N},(_,i)=>i).find(i=>i>250&&i<t.N-250&&[-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8].every(d=>!geom.railSpec(t,i+d,-1)&&!geom.branchSpec(t,i+d,-1))&&t.segments[i].clearanceRight>35);

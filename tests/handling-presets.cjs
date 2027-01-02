@@ -48,79 +48,67 @@ assert.equal(simRace.handling, 'simulation');
 assert.equal(simRace.track.recordKey, 'karachi-osm1-steer1-drift2-sim');
 assert.notEqual(arcRace.track.recordKey, simRace.track.recordKey);
 
-// 2. Zero road-following autopilot in BOTH presets
-for (const preset of ['arcade', 'simulation']) {
-  for (const city of ['murree', 'hunza', 'saltrange']) {
-    const r = launch(city, 'authentic', 'civic96', preset);
-    const p = r.player, h = strongest(r);
-    p.z = h.best * 200; p.x = 0; p.speed = 80;
-    let maxX = 0, maxHead = 0, off = false;
-    for (let k = 0; k < 400 && p.z < (h.best + h.n) * 200 && !p.wreckTimer; k++) {
-      tick();
-      maxX = Math.max(maxX, Math.abs(p.x));
-      maxHead = Math.max(maxHead, Math.abs(p.headingErr || 0));
-      off ||= p.offroad || Math.abs(p.x) > 1.02;
-    }
-    assert.ok(off && maxHead > 0.17 && maxX > 1.02, `${preset} ${city} neutral input must NOT auto-steer`);
+// 2. Simulation retains v91.4.2/v91.7.2 physical steering (zero road-following autopilot)
+for (const city of ['murree', 'hunza', 'saltrange']) {
+  const r = launch(city, 'authentic', 'civic96', 'simulation');
+  const p = r.player, h = strongest(r);
+  p.z = h.best * 200; p.x = 0; p.speed = 80;
+  let maxX = 0, maxHead = 0, off = false;
+  for (let k = 0; k < 400 && p.z < (h.best + h.n) * 200 && !p.wreckTimer; k++) {
+    tick();
+    maxX = Math.max(maxX, Math.abs(p.x));
+    maxHead = Math.max(maxHead, Math.abs(p.headingErr || 0));
+    off ||= p.offroad || Math.abs(p.x) > 1.02;
   }
+  assert.ok(off && maxHead > 0.17 && maxX > 1.02, `simulation ${city} neutral input must NOT auto-steer`);
 }
 
-// 3. Modest Street car turn-in, grip & braking: Arcade feels noticeably livelier & more forgiving
-function cornerTest(carId, preset, speed = 92) {
-  const r = launch('karachi', 'arcade', carId, preset);
-  const p = r.player;
-  p.z = 0; p.x = 0; p.speed = speed;
-  keys.up = true; keys.right = true;
-  for (let i = 0; i < 8; i++) tick();
-  const turnYaw = p.yawRate;
-  const turnX = p.x;
-  keys.right = false; keys.up = false;
-  for (let i = 0; i < 6; i++) tick();
-  return { turnYaw, turnX, settledYaw: Math.abs(p.yawRate) };
-}
-function brakeTest(carId, preset) {
-  const r = launch('karachi', 'arcade', carId, preset);
-  const p = r.player; p.speed = 110;
-  keys.down = true;
-  for (let i = 0; i < 16; i++) tick();
-  return p.speed;
-}
-const mehranArc = cornerTest('mehran', 'arcade', 88);
-const mehranSim = cornerTest('mehran', 'simulation', 88);
-assert.ok(mehranArc.turnYaw > mehranSim.turnYaw * 1.12, `Mehran Arcade turn-in (${mehranArc.turnYaw.toFixed(3)}) must beat Sim (${mehranSim.turnYaw.toFixed(3)})`);
-assert.ok(mehranArc.turnX > mehranSim.turnX * 1.1, 'Mehran Arcade carves tighter');
-const brakeArc = brakeTest('mehran', 'arcade');
-const brakeSim = brakeTest('mehran', 'simulation');
-assert.ok(brakeArc < brakeSim, `Arcade braking (${brakeArc.toFixed(1)}) must stop stronger than Sim (${brakeSim.toFixed(1)})`);
-
-// 4. Late-90s Arcade brake-tap drift entry + low speed-loss + RWD > FWD > 4WD personality
-function driftRun(carId, preset, brakeTap = false) {
+// 3. Arcade restores classic v91.4 (b2363c0) road-frame handling, drift, countersteer & mini-turbo
+function driftRun(carId, preset, counter = false) {
   const r = launch('karachi', 'arcade', carId, preset);
   const p = r.player;
   const straight = r.track.segments.findIndex((s, i) => i > 50 && r.track.segments.slice(i, i + 15).every(q => Math.abs(q.curve) < 0.35));
-  p.z = Math.max(0, straight) * 200; p.x = -0.6; p.speed = 88;
-  Object.assign(keys, { up: true, right: true, down: brakeTap, handbrake: !brakeTap });
+  p.z = Math.max(0, straight) * 200; p.x = -0.65; p.speed = 85;
+  Object.assign(keys, { up: true, right: true, handbrake: true });
   for (let i = 0; i < 10; i++) tick();
-  const onset = { drift: Math.abs(p.drift), speed: p.speed };
-  Object.assign(keys, { right: false, left: true, down: false, handbrake: false });
-  for (let i = 0; i < 5; i++) tick();
-  return { onset, afterCatch: Math.abs(p.drift) };
+  const onset = { drift: p.drift, yaw: p.bodyYaw, speed: p.speed, headingErr: p.headingErr };
+  Object.assign(keys, { right: false, left: counter, handbrake: false });
+  for (let i = 0; i < 6; i++) tick();
+  const recovered = { drift: p.drift, x: p.x };
+  return { onset, recovered };
 }
-const rwdArc = driftRun('merc70', 'arcade');
-const rwdSim = driftRun('merc70', 'simulation');
-const fwdArc = driftRun('civic96', 'arcade');
-const fourArc = driftRun('pajero', 'arcade');
-const brakeArcNoSpin = driftRun('merc70', 'arcade', true);
-assert.ok(rwdArc.onset.speed > rwdSim.onset.speed, 'Arcade drift carries more exit momentum than Sim');
-assert.ok(rwdArc.onset.drift > fwdArc.onset.drift && fwdArc.onset.drift > fourArc.onset.drift, 'Arcade preserves RWD > FWD > 4WD drift personality');
-assert.equal(brakeArcNoSpin.onset.drift, 0, 'Ordinary braking must NOT trigger surprise drift spinouts');
+const rwdArcNeutral = driftRun('merc70', 'arcade', false);
+const rwdArcCounter = driftRun('merc70', 'arcade', true);
+const fwdArc = driftRun('civic96', 'arcade', false);
+const fourArc = driftRun('pajero', 'arcade', false);
+assert.equal(rwdArcNeutral.onset.headingErr, 0, 'Arcade uses v91.4 road-frame handling (headingErr === 0)');
+assert.ok(rwdArcNeutral.onset.drift > fwdArc.onset.drift && fwdArc.onset.drift > fourArc.onset.drift, 'Arcade preserves RWD > FWD > 4WD drift personality');
+assert.ok(rwdArcNeutral.recovered.drift > 0.5, 'Arcade retains drift momentum after releasing steering/handbrake');
+assert.ok(rwdArcCounter.recovered.drift < rwdArcNeutral.recovered.drift * 0.6 && rwdArcCounter.recovered.drift > 0, 'Countersteer catches slide smoothly without reversing');
+
+// 4. Arcade Murree curve drift stays on the road and awards mini-turbo
+{
+  const r = launch('murree', 'arcade', 'merc70', 'arcade');
+  const p = r.player;
+  p.z = 1072 * 200; p.x = -0.20; p.speed = 74;
+  Object.assign(keys, { up: true, right: true, left: false, handbrake: true });
+  for (let i = 0; i < 18; i++) {
+    tick();
+    assert.ok(Math.abs(p.x) < 1.02 && !p.wreckTimer, `Murree arcade curve drift stays on asphalt (frame ${i}, x=${p.x.toFixed(3)})`);
+  }
+  const charged = p.driftCharge;
+  assert.ok(charged >= 0.65, 'Sustained curve drift earns mini-turbo: ' + charged);
+  keys.handbrake = false;
+  tick();
+  assert.ok(p.driftBoostTimer > 0 && p.driftBoosts === 1, 'Releasing handbrake fires mini-turbo once');
+}
 
 // 5. Restore default setting
 g.save.settings.handling = 'arcade';
-console.log('Arcade/Simulation handling presets verified.', {
-  mehranArc: { yaw: +mehranArc.turnYaw.toFixed(3), x: +mehranArc.turnX.toFixed(3) },
-  mehranSim: { yaw: +mehranSim.turnYaw.toFixed(3), x: +mehranSim.turnX.toFixed(3) },
-  brake110: { arcade: +brakeArc.toFixed(1), sim: +brakeSim.toFixed(1) },
-  driftSpeed: { arcade: +rwdArc.onset.speed.toFixed(1), sim: +rwdSim.onset.speed.toFixed(1) },
-  driftPeak: { rwd: +rwdArc.onset.drift.toFixed(3), fwd: +fwdArc.onset.drift.toFixed(3), '4wd': +fourArc.onset.drift.toFixed(3), brakeSpin: brakeArcNoSpin.onset.drift }
+console.log('Arcade (v91.4 classic) / Simulation (v91.7.2) handling presets verified.', {
+  rwdPeak: +rwdArcNeutral.onset.drift.toFixed(3),
+  fwdPeak: +fwdArc.onset.drift.toFixed(3),
+  fourPeak: +fourArc.onset.drift.toFixed(3),
+  neutralHold: +rwdArcNeutral.recovered.drift.toFixed(3),
+  counterCatch: +rwdArcCounter.recovered.drift.toFixed(3)
 });

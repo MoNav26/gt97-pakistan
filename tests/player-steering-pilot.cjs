@@ -14,6 +14,15 @@ module.exports=function pilot(race, context, throttleOverride) {
    const turn=Math.sqrt(grip*.78/Math.max(.0001,k));
    safe=Math.min(safe,3.6*Math.sqrt(turn*turn+2*5.8*j*step));
  }
+ if (race.handling !== 'simulation') {
+   const seg = track.segments[at % n];
+   const steer = clamp(-p.x * 1.45 + (seg?.curve || 0) * 0.16, -1, 1);
+   const brake = throttleOverride === undefined ? clamp((p.speed - safe * 1.18) / 10, 0, 1) : 0;
+   const throttle = throttleOverride === undefined ? (brake > 0.15 ? 0 : 1) : throttleOverride;
+   const axes = { active: true, steer, throttle, brake };
+   context.NFSPlatform.getAxes = () => axes;
+   return axes;
+ }
  const desired=clamp(-p.x*.28,-.27,.27);
  const yaw=curvature(at+Math.ceil(v*.11/step))*v + (desired-(p.headingErr||0))*3.5;
  const wb=clamp((p.car.dims?.[0]||4.1)*.61,1.85,3.35);

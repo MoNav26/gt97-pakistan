@@ -8029,7 +8029,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <button type="button" class="opt-btn on" data-opt="handling" data-value="arcade" value="arcade">Arcade handling</button>
                 <button type="button" class="opt-btn" data-opt="handling" data-value="simulation" value="simulation">Simulation handling</button>
               </div>
-              <p class="opt-note" id="optHandlingNote">Arcade: late-90s arcade turn-in, power-slides &amp; stability assist. Simulation: demanding precision.</p>
+              <p class="opt-note" id="optHandlingNote">Arcade: classic v91.4 arcade handling, countersteer drift &amp; mini-turbo. Simulation: physical steering.</p>
               <div class="toggle-row" style="margin-top:10px">
                 <span>Race assistant</span>
                 <button id="optAssist" class="toggle on" type="button" role="switch" aria-checked="true" data-opt="assist">
@@ -15103,12 +15103,8 @@ window.NFS_CAR_PHOTOS = {};
   const nosSpeed=v=>1-.72*(v.nosDamage||0);
 
   // Shared lateral acceleration budget in SI; no route-following force.
-  // Arcade (default) uses planted late-90s grip so modest Street cars corner eagerly;
-  // Simulation retains the exact demanding v91.7.2 physics curve.
   const isSimHandling=()=>((typeof race!=='undefined'&&race&&race.handling)||(typeof save!=='undefined'&&save&&save.settings&&save.settings.handling))==='simulation';
-  const cornerGrip=(car,surface,forceSim=false)=>(forceSim||isSimHandling())
-    ? 9.81*1.27*clamp((car.handling||76)/76,.69,1.32)*surface
-    : 9.81*1.50*clamp(.86+((car.handling||76)-64)/115,.86,1.35)*surface;
+  const cornerGrip=(car,surface)=>9.81*1.27*clamp((car.handling||76)/76,.69,1.32)*surface;
   function roadGrip(rain,dust) {
     return (1 - (rain > .25 ? rain*.18 : 0)) * (1 - (dust > .25 ? dust*.10 : 0));
   }
@@ -15189,10 +15185,8 @@ window.NFS_CAR_PHOTOS = {};
     return v.pull*Math.pow(Math.max(.08,1-fraction),.62);
   }
 
-  function brakeLimit(spec, grip, forceSim=false) {
-    return (forceSim||isSimHandling())
-      ? (5.45 + .044*(spec.braking || 60))*grip
-      : (6.75 + .052*(spec.braking || 60))*grip;
+  function brakeLimit(spec, grip) {
+    return (5.45 + .044*(spec.braking || 60))*grip;
   }
 
   // Damped pitch, roll and heave respond to acceleration, not pedal position.
@@ -15892,8 +15886,10 @@ window.NFS_CAR_PHOTOS = {};
   function apexSpeed(severity, car) {
     const weather=1-.088*race.fx.rain-.04*race.fx.dust;
     const handling=clamp((car.handling-65)*.002,-.065,.065);
+    const arc=Math.max(58,car.topSpeed*(1.03+handling-.077*Math.max(0,severity-.65))*weather);
+    if(!isSimHandling()) return arc;
     const physical=race.track.route?3.6*Math.sqrt(cornerGrip(car,roadGrip(race.fx.rain,race.fx.dust))/Math.max(.0002,Math.atanh(Math.min(.995,severity/5.4))/17/race.track.metresPerSegment)):Infinity;
-    return Math.min(physical,Math.max(58,car.topSpeed*(1.03+handling-.077*Math.max(0,severity-.65))*weather));
+    return Math.min(physical,arc);
   }
   function updateDrivingAssist(dt) {
     if (!race || !save.settings.assist) return;
@@ -16104,37 +16100,45 @@ window.NFS_CAR_PHOTOS = {};
   function updateDrift(p, hand, throttle, brake, surfaceGrip, classSlip, input, dt) {
     const sim=isSimHandling();
     const layout=p.car.specs?.drive||'RWD';
-    const factor=(sim?{RWD:1.12,FWD:.79,AWD:.94,'4WD':.68}:{RWD:1.14,FWD:.78,AWD:.96,'4WD':.68})[layout]||.9;
+    const factor=({RWD:1.12,FWD:.79,AWD:.94,'4WD':.68})[layout]||.9;
     const height=clamp(1.45/(p.car.dims?.[2]||1.45),.75,1.1);
-    const speedFactor=sim?clamp((p.speed-36)/46,0,1):clamp((p.speed-28)/34,0,1);
+    const speedFactor=clamp((p.speed-36)/46,0,1);
     const old=p.drift||0,steer=p.steer||0;
+    if(!sim){
+      const counter=old*steer<-.055;
+      let target=0,rate=counter?5.5:2.55;
+      if(p.offroad||p.speed<40||brake>.65)rate=5.0;
+      else if(hand&&Math.abs(steer)>.12){
+        if(counter&&Math.abs(old)>.12){target=0;rate=5.5;}
+        else{
+          target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
+          rate=3.8;
+        }
+      }else if(Math.abs(old)>.12&&!counter&&layout==='RWD'&&throttle>.35&&old*steer>.035&&p.speed>55){
+        // Power oversteer briefly holds a slide when the rear is still loaded.
+        target=old*.76;rate=1.6;
+      }
+      p.drift=damp(old,target,rate,dt);
+      if(Math.abs(p.drift)<.008)p.drift=0;
+      return;
+    }
     const counter=old*input<-.055;
     const catchLock=counter?Math.abs(input):0;
-    let target=0,rate=counter?(sim?5.5:6.6):(sim?2.55:3.2);
-    const minSpeed=sim?40:30,minSteer=sim?.12:.09,minThrottle=sim?.35:.28,sustainSpeed=sim?55:44;
-    if(p.offroad||p.speed<minSpeed||brake>.65)rate=sim?5.0:6.2;
-    else if(hand&&Math.abs(steer)>minSteer&&!counter&&Math.abs(input)>minSteer&&steer*input>0){
-      // Intentional drift initiation only (no surprise brake-tap spinouts).
+    let target=0,rate=counter?5.5:2.55;
+    if(p.offroad||p.speed<40||brake>.65)rate=5.0;
+    else if(hand&&Math.abs(steer)>.12&&!counter&&Math.abs(input)>.12&&steer*input>0){
       target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
-      rate=sim?3.8:5.0;
-    }else if(Math.abs(old)>.12&&throttle>minThrottle&&p.speed>sustainSpeed){
+      rate=3.8;
+    }else if(Math.abs(old)>.12&&throttle>.35&&p.speed>55){
       // A loaded rear axle can stay sideways with the handbrake held
       // or released. Modest opposite lock balances it; full lock or
       // lifted throttle catches it. FWD and 4WD recover sooner.
-      const sustain=sim
-        ?(layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36)
-        :(layout==='RWD'?1:layout==='AWD'?.58:layout==='FWD'?.27:.34);
-      const balance=sim
-        ?(1-clamp((catchLock-.24)/.58,0,1))
-        :(1-clamp((catchLock-.32)/.44,0,1));
-      target=old*sustain*balance*clamp((throttle-minThrottle)/(sim?.5:.48),0,1)*(hand?(sim?.90:.92):(sim?.93:.94));
-      rate=counter?lerp(sim?1.65:2.2,sim?5.5:6.6,1-balance):(sim?1.65:1.85);
+      const sustain=layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36;
+      const balance=1-clamp((catchLock-.24)/.58,0,1);
+      target=old*sustain*balance*clamp((throttle-.35)/.5,0,1)*(hand?.90:.93);
+      rate=counter?lerp(1.65,5.5,1-balance):1.65;
     }
     p.drift=damp(old,target,rate,dt);
-    // Gentle outer-edge slide settling in Arcade so drifting finishes cleanly inside guardrails.
-    if(!sim&&Math.abs(p.drift)>.20&&Math.abs(p.x)>.82&&p.x*Math.sin(p.headingErr||0)>0){
-      p.drift*=Math.max(0,1-3.6*dt);
-    }
     if(Math.abs(p.drift)<.008)p.drift=0;
   }
 
@@ -16157,9 +16161,7 @@ window.NFS_CAR_PHOTOS = {};
   function steeringDemand(p,surfaceGrip,brake,hand) {
     const speed=Math.max(0,p.speed/3.6), wb=clamp((p.car.dims?.[0]||4.1)*.61,1.85,3.35);
     // Small, speed-sensitive steering lock for digital and analogue input.
-    const lock=isSimHandling()
-      ? .34/(1+Math.pow(speed/12,1.28))
-      : .355/(1+Math.pow(speed/13.0,1.25));
+    const lock=.34/(1+Math.pow(speed/12,1.28));
     const steer=clamp(p.steer,-1.25,1.25);
     const want=speed*Math.tan(steer*lock)/wb;
     const grip=cornerGrip(p.eff||p.car,surfaceGrip);
@@ -16167,38 +16169,22 @@ window.NFS_CAR_PHOTOS = {};
     return {speed,want,grip,lateral,load:lateral/Math.max(.1,grip)};
   }
   function steerMotion(p,track,surfaceGrip,axles,brake,hand,prevSpeed,dt) {
-    const sim=isSimHandling();
     const d=steeringDemand(p,surfaceGrip,brake,hand);
-    const reserve=sim
-      ? Math.sqrt(Math.max(.24,1-Math.pow(brake*.64,2)))
-      : Math.sqrt(Math.max(.58,1-Math.pow(brake*.42,2)));
+    const reserve=Math.sqrt(Math.max(.24,1-Math.pow(brake*.64,2)));
     const drift=p.drift||0, slide=Math.abs(drift);
     const blend=clamp(slide/.45,0,1);
-    const available=sim
-      ? d.grip*reserve*(1-.16*axles.wash)*(hand?.82:1)
-      : d.grip*reserve*(1-.06*axles.wash)*(hand?.88:1);
+    const available=d.grip*reserve*(1-.16*axles.wash)*(hand?.82:1);
     const yawLimit=available/Math.max(1,d.speed);
     // HeadingErr is the direction of travel, while the actual body can
-    // rotate about that moving vector. In Arcade, drifting carves smoothly
-    // while steering INTO the slide, and releases inward pull immediately
-    // when centering/countersteering so curves finish cleanly off the walls.
-    const slipAngle=drift*(sim?.60:.54);
-    const driftSteer=sim
-      ? (d.want*axles.turn*.72+slipAngle*.32)
-      : (d.want*axles.turn*.80+slipAngle*.35);
-    let rawYaw=lerp(d.want*axles.turn,driftSteer,blend);
-    if(!sim && yawLimit>.01 && Math.abs(rawYaw)>yawLimit*.82){
-      // Progressive soft saturation keeps limit transitions predictable (late-90s feel).
-      const s=Math.sign(rawYaw), over=(Math.abs(rawYaw)-yawLimit*.82)/Math.max(.05,yawLimit*.18);
-      rawYaw=s*yawLimit*(.82+.18*Math.tanh(over));
-    }
+    // rotate about that moving vector. Excess lock consumes tyre force rather
+    // than steering the chassis harder; high speed understeers outwards.
+    const slipAngle=drift*.60;
+    const driftSteer=d.want*axles.turn*.72+slipAngle*.32;
+    const rawYaw=lerp(d.want*axles.turn,driftSteer,blend);
     const yaw=clamp(rawYaw,-yawLimit,yawLimit);
-    // Pure travel-direction stability assist in Arcade: when steering relaxes
-    // near neutral, damp residual yaw smoothly toward 0 (actual velocity vector).
-    const yawResp=(!sim&&Math.abs(p.steer)<.14&&!hand)?lerp(18.0,9.0,blend):lerp(sim?11:12.6,sim?5.2:6.5,blend);
-    p.yawRate=damp(p.yawRate||0,yaw,yawResp,dt);
+    p.yawRate=damp(p.yawRate||0,yaw,lerp(11,5.2,blend),dt);
     const slip=clamp((d.lateral-available)/Math.max(1,available),0,1.8);
-    p.speed=Math.max(0,p.speed-slip*((sim?7:3.4)+Math.abs(p.steer)*(sim?5:2.4))*dt);
+    p.speed=Math.max(0,p.speed-slip*(7+Math.abs(p.steer)*5)*dt);
     p.skid=Math.max(p.skid,Math.min(.88,Math.max(slip*.58,slide*.66)));
     const move=(p.speed+prevSpeed)/7.2*dt;
     // World momentum remains in its own direction when the rear slides.
@@ -16243,6 +16229,7 @@ window.NFS_CAR_PHOTOS = {};
     if(window.GTRouteGeometry.railOverlap(race.track,hit.pose.z,p.x,contactYaw,p.car.dims)){
       p.x=contactX;p.headingErr=clamp(hit.pose.heading-p.drift*.60,-1.24,1.24);p.bodyYaw=hit.pose.heading/.45;
     }
+    if(!sim){p.headingErr=0;p.yawRate=0;}
     p.offroad=Math.abs(p.x)>1.02;p.cleanLap=false;
     p.skid=Math.max(p.skid,Math.min(.88,.25+out*.55));
     // Collision geometry always runs, even during audio/damage cooldown.
@@ -16287,15 +16274,13 @@ window.NFS_CAR_PHOTOS = {};
     p.braking = brake > .08;
     const turn = clamp(rawSteer * sens * inv, -1.25, 1.25);
 
-    // Class-specific physics tuning (Street, Sport, GT) — snappy late-90s response in Arcade
+    // Class-specific physics tuning (Street, Sport, GT) — smoother keyboard tap feel
     const sim = isSimHandling();
     const klass = car.klass || 'Street';
-    const steerResp = sim
-      ? (klass === 'Sport' ? 9.0 : klass === 'GT' ? 7.2 : 8.2) * (usingKeys ? 0.78 : 1.0)
-      : (klass === 'Sport' ? 11.2 : klass === 'GT' ? 9.6 : 10.4) * (usingKeys ? 0.88 : 1.0);
+    const steerResp = (klass === 'Sport' ? 9.0 : klass === 'GT' ? 7.2 : 8.2) * (usingKeys ? 0.78 : 1.0);
+    const understeer = klass === 'Street' ? 0.16 : klass === 'GT' ? 0.10 : 0.06;
     const driftSlip = klass === 'GT' ? 1.25 : klass === 'Sport' ? 1.15 : 0.95;
-    const steerReturn = !sim && (Math.abs(turn) < Math.abs(p.steer) || turn * p.steer < 0) ? 1.85 : 1.0;
-    p.steer = damp(p.steer, turn, steerResp * steerReturn, dt);
+    p.steer = damp(p.steer, turn, steerResp, dt);
 
     const seg = race.track.segments[Math.floor(p.z / SEG_LEN) % race.track.N];
     const onRoad = Math.abs(p.x) <= 1.02;
@@ -16336,7 +16321,7 @@ window.NFS_CAR_PHOTOS = {};
     const wet = race.fx.rain > 0.25 ? race.fx.rain : 0;
     const dusty = race.fx.dust > 0.25 ? race.fx.dust : 0;
     const patchGrip=contextGrip(p,race.track);
-    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? (sim ? 0.56 : 0.74) : (p.filmGrip || 1)*patchGrip);
+    const surfaceGrip = roadGrip(wet,dusty) * (p.offroad ? 0.56 : (p.filmGrip || 1)*patchGrip);
     if(patchGrip<1 && p.speed>30){
       p.speed=Math.max(25,p.speed-(1-patchGrip)*15*dt);
       p.skid=Math.max(p.skid||0,(1-patchGrip)*.6);
@@ -16405,8 +16390,8 @@ window.NFS_CAR_PHOTOS = {};
     } else {
       if ((p.driftCharge || 0) >= 0.65 && !p.offroad && p.speed>42 && p.collisionCd<=0) {
         const gold = p.driftCharge >= 1.45;
-        p.driftBoostTimer = gold ? (sim ? 1.2 : 1.35) : (sim ? 0.9 : 1.0);
-        p.driftBoostPower = gold ? (sim ? 24 : 28) : (sim ? 14 : 17);
+        p.driftBoostTimer = gold ? 1.2 : 0.9;
+        p.driftBoostPower = gold ? 24 : 14;
         p.driftBoosts = (p.driftBoosts || 0) + 1;
         if (gold) p.nitro = Math.min(p.nitroMax, p.nitro + 12);
         p.backfire = 0.16;
@@ -16450,17 +16435,18 @@ window.NFS_CAR_PHOTOS = {};
     if (throttle > 0.02 && p.speed < topCap) {
       const a = motorPull(p,eff,speedPct) * throttle * (1-brake);
       const boostMul = p.nitroActive ? (1.42 * (eff.nitroPower || 1)) : (p.driftBoostTimer > 0 ? 1.32 : (p.slingshotTimer > 0 ? 1.18 : 1));
-      demand = a * (hand ? (sim ? .80 : .90) : 1) * boostMul;
+      demand = a * (hand ? .80 : 1) * boostMul;
     }
     if (p.driftBoostTimer > 0) demand += 16;
     demand*=nosPower(p);
-    const requestedLoad=steeringDemand(p,surfaceGrip,brake,hand).load;
-    const axles = driveForces(p, demand, surfaceGrip,
-      clamp(requestedLoad*surfaceGrip,.0,1.2), brake, hand, dt);
+    const cornerArg = sim
+      ? clamp(steeringDemand(p,surfaceGrip,brake,hand).load*surfaceGrip,.0,1.2)
+      : (Math.abs(p.steer)*.67 + Math.abs(seg.curve)*.09);
+    const axles = driveForces(p, demand, surfaceGrip, cornerArg, brake, hand, dt);
     p.speed += axles.accel * dt;
     p.skid = Math.max(p.skid, axles.frontSlip, axles.rearSlip, axles.scrub);
     if (brake > 0.02) {
-      const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,sim?.75:.48);
+      const cornerLoad = clamp(Math.abs(p.steer)*p.speed/205,0,.75);
       const b = 3.6*brakeLimit(eff,brakeGrip)*axles.brake*brake*Math.sqrt(1-cornerLoad*cornerLoad)*dt;
       p.speed = Math.max(0, p.speed - b);
     }
@@ -16470,7 +16456,7 @@ window.NFS_CAR_PHOTOS = {};
       const drag = 1.75 + 1.24*(p.rpm||0) + .000112*p.speed*p.speed*1100/(car.weight||1100);
       p.speed = Math.max(0,p.speed-drag*dt);
     }
-    p.speed=Math.max(0,p.speed-((hand?(sim?6:2.6):0)+Math.abs(p.drift)*(hand?(sim?4.0:1.8):(sim?1.8:.75)))*dt);
+    p.speed=Math.max(0,p.speed-((hand?6:0)+Math.abs(p.drift)*(hand?4.0:1.8))*dt);
     // Gentle off-road drag that keeps a crawl floor so players never stall stuck
     if (p.offroad) {
       const drag = throttle > 0.05 && p.speed < 44 ? 0 : (p.speed < 44 ? 10 : 18 + p.speed * 0.28);
@@ -16479,8 +16465,41 @@ window.NFS_CAR_PHOTOS = {};
     if (p.speed > topCap) p.speed = damp(p.speed, topCap, 2.4, dt);
 
     const beforeRail=railPoseOf(p);
-    let advance=steerMotion(p,race.track,surfaceGrip,axles,brake,hand,prevSpeed,dt);
-    if(Math.abs(p.x)>1.14) p.cleanLap=false;
+    let advance;
+    const moving = clamp(p.speed/55,0,1);
+    if (!sim) {
+      // Original v91.4 (b2363c0) road-frame arcade handling & controllable drift
+      const grip = clamp(eff.handling / 76, 0.56, 1.42) * surfaceGrip;
+      const weightTransfer = brake > 0.2 ? 1.12 : throttle > 0.5 ? (1 - understeer * speedPct) : 1.0;
+      const steerSpeedFac = clamp(p.speed / 18, 0, 1);
+      const severity = Math.abs(seg.curve);
+      const limit = apexSpeed(severity, eff);
+      const over = clamp((p.speed - limit) / Math.max(28, limit * .29), 0, 1.35);
+      const committed = clamp(Math.sign(seg.curve) * p.steer, 0, 1);
+      const load = over * clamp((severity - .9) / 2.6, 0, 1);
+      const slide = hand ? .48 : brake > .15 ? .64 : 1;
+      const steerRate = (.76 + 1.05 * speedPct) * grip * weightTransfer * axles.turn * steerSpeedFac *
+        (hand ? 1.04 : 1) * (1 - load * .18 * slide);
+      const help = save.settings.assist ? .60 : 1;
+      p.x += (p.steer * steerRate * (.55 + .45 * axles.response) * (1 - .34 * axles.wash * help)
+        + axles.slide * .50 * help * steerSpeedFac) * dt;
+      const push = (race.difficulty === 'rookie' ? .80 : 1) * (1 + .58 * load * slide);
+      const cent = seg.curve * .132 * Math.pow(clamp(p.speed / 110, 0, 2.5), 1.52) * push / Math.max(.83, surfaceGrip);
+      p.x -= cent * dt;
+      if (load > 0 && !p.offroad) {
+        p.speed -= Math.min(p.speed - limit, load * (21 - committed * 9) * slide * dt);
+        p.skid = Math.max(p.skid, Math.min(.74, load * .64));
+      }
+      if (Math.abs(p.x) > 1.14) p.cleanLap = false;
+      // Residual lateral momentum persists after the handbrake or steering is released.
+      p.x += p.drift * .46 * dt * clamp(p.speed / 75, 0, 1.25);
+      p.headingErr = 0; p.yawRate = 0;
+      p.bodyYaw = damp(p.bodyYaw, clamp((p.steer*(.32+axles.yaw) + p.drift*.96 + axles.slide*.31)*moving, -1.24, 1.24), 7.5, dt);
+      advance = ((p.speed+prevSpeed) / 7.2) * SEG_LEN / race.track.metresPerSegment * dt * Math.cos(Math.min(.40, Math.abs(p.drift)*.31));
+    } else {
+      advance = steerMotion(p, race.track, surfaceGrip, axles, brake, hand, prevSpeed, dt);
+      if (Math.abs(p.x) > 1.14) p.cleanLap = false;
+    }
     if (race.fx.gust) p.x += race.fx.gust * 0.36 * clamp(p.speed / 80, 0, 1.2) * dt;
     if (wet > 0.55 && p.speed > 110) p.x += Math.sin(race.time * 9 + p.z * 0.01) * 0.05 * wet * dt;
     if (p.offroad && p.speed > 4) p.x += Math.sin(race.time * 18 + p.z * 0.02) * dt * 0.05;
@@ -16511,8 +16530,7 @@ window.NFS_CAR_PHOTOS = {};
     }
 
     p.skid=Math.max(p.skid,Math.min(.92,Math.abs(p.drift)*.74));
-    const moving = clamp(p.speed/55,0,1);
-    ride(p,prevSpeed,clamp((p.yawRate||0)*(p.speed/3.6)/9.81,-1.3,1.3)*moving,dt);
+    ride(p,prevSpeed,sim?clamp((p.yawRate||0)*(p.speed/3.6)/9.81,-1.3,1.3)*moving:(p.steer*.83 + clamp(seg.curve*.125,-.56,.56))*moving,dt);
     race.camX = p.x * ROAD_W;
 
     // Progress & Lap wrap

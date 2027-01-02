@@ -128,7 +128,7 @@ const rev = +T.REVISION;
   assert.match(html, /studio:\s*garageStudioMode/);
   assert.doesNotMatch(html, /garageBackdropToggle[^>]*onclick=/i);
   const sw = fs.readFileSync(path.join(root, 'nfs-sw.js'), 'utf8');
-  assert.match(sw, /const CACHE_NAME = `\$\{CACHE_PREFIX\}v91\.(?:8|9)`;/);
+  assert.match(sw, /const CACHE_NAME = `\$\{CACHE_PREFIX\}v91\.(?:8|9|10)`;/);
   for (const mod of ['terrain.js', 'road-film.js', 'three-postfx.js', 'three-race.js', 'three-showroom.js']) {
     assert.ok(new RegExp(`\\.\\/vendor\\/${mod.replace('.', '\\.')}\\?v=91\\.(?:8|9)`).test(html), 'missing ?v=91.8/9 cache-bust for ' + mod);
   }

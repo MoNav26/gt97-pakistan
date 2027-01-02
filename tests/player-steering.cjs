@@ -6,6 +6,7 @@ for(const name of ['authentic-dem','authentic-paths'])vm.runInContext(fs.readFil
 const pilot=require('./player-steering-pilot.cjs');
 const g=context.NFS_GAME, keys=g.keys;let now=0;
 function launch(city,layout,car='civic96'){
+ g.save.settings.handling='simulation';
  Object.assign(keys,{up:false,down:false,left:false,right:false,handbrake:false,nitro:false});context.NFSPlatform.getAxes=()=>null;
  g.startRace('time',g.cars.findIndex(c=>c.id===car),g.stages.findIndex(s=>s.id===city),{layout,seed:970421});
  now=runUntilRacing(now+50);const r=g.race;
@@ -43,7 +44,7 @@ g.save.best['karachi-osm1-steer1']={lap:2};g.save.ghosts['karachi-osm1-steer1']=
 const previous=JSON.stringify([g.save.best['karachi-osm1-steer1'],g.save.ghosts['karachi-osm1-steer1']]);
 const legacy=JSON.stringify([g.save.best['karachi-osm1'],g.save.ghosts['karachi-osm1']]);
 const newRace=launch('karachi','arcade');
-assert.equal(newRace.track.recordKey,'karachi-osm1-steer1-drift2');assert.ok(!newRace.ghost);
+assert.equal(newRace.track.recordKey,'karachi-osm1-steer1-drift2-sim');assert.ok(!newRace.ghost);
 newRace.player.z=newRace.track.length-2;newRace.player.speed=55;newRace.time=100;newRace.player.lapStart=0;
 tick();assert.ok(newRace.player.lap===1);
 assert.ok(g.save.best[newRace.track.recordKey]?.lap>1);
