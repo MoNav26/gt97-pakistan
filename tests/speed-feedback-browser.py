@@ -16,7 +16,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet) as sv:
  threading.Thread(target=sv.serve_forever,daemon=True).start()
  with sync_playwright() as pw:
   browser=pw.chromium.launch(channel=os.environ.get('GT_BROWSER_CHANNEL','chrome'),headless=True,args=(['--disable-webgl2'] if legacy else [])+['--mute-audio','--enable-gpu','--force-high-performance-gpu']+(['--use-angle=d3d11'] if os.name=='nt' else []))
-  p=browser.new_page(viewport={'width':844 if legacy else 1280,'height':390 if legacy else 720},is_mobile=legacy,has_touch=legacy,service_workers='block')
+  p=browser.new_page(viewport={'width':844 if legacy else 1280,'height':390 if legacy else 720},is_mobile=legacy,has_touch=legacy,service_workers='block',**({'user_agent':pw.devices['Pixel 7']['user_agent']} if legacy else {}))
   p.set_default_timeout(90000);errors=[];consoleErrors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.on('console',lambda m:consoleErrors.append(m.text) if m.type=='error' and any(x in m.text for x in ('Shader Error','GL_INVALID','WebGL','THREE.WebGL')) else None)
@@ -47,7 +47,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Quiet) as sv:
     r.player.z=r.track.length*.065;r.player.x=0;r.player.drift=0;r.player.skid=0;r.player.wreckTimer=0;r.shake=0;
     for(let i=0;i<43;i++)NFSThreeRace.render(r,'chase',false,5000,200,.05,false);
     const L=window.__speedFeedbackLast,o=L.args[3];return {speed:o.speed,top:o.topSpeed,tier:o.tier,zone:o.action.zone,flow:o.action.flow,actualProfile:NFSThreePostFX.motionProfile(o),race:r.state,station:r.player.z/200,engine:String(THREE.REVISION),mobile:!!o.mobile,depth:!!(window.GTGeospatial&&L.args[0].capabilities.isWebGL2),webgl:L.args[0].capabilities.isWebGL2};}""")
-  assert setup['zone']>.5 and setup['webgl']!=legacy and setup['tier']==quality and setup['engine']==('149' if legacy else '187'),setup
+  assert setup['zone']>.5 and setup['webgl']!=legacy and setup['tier']==quality and setup['engine']==('149' if legacy else '187') and setup['mobile']==legacy,setup
   # Freeze the exact same scene/camera object and compare only the postFX inputs.
   results=[]
   for label,speed,zone,boost,brake,reduced in [('00-stop',0,0,0,0,False),('01-80',80,0,0,0,False),('02-160-zone-off',160,0,0,0,False),('03-160-zone-on',160,setup['zone'],0,0,False),('04-200-plus',210,1,0,0,False),('05-80-boost',80,0,1,0,False),('06-160-brake',160,setup['zone'],0,1,False),('07-160-reduced',160,setup['zone'],0,0,True)]:
