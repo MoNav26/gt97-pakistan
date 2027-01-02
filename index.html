@@ -15947,9 +15947,9 @@ window.NFS_CAR_PHOTOS = {};
     race.startBanner = Math.max(0, race.startBanner - dt);
     race.shake = Math.max(0, race.shake - dt * 2.4);
     race.msgTimer = Math.max(0, race.msgTimer - dt);
-    if (race.msgTimer <= 0) $('raceMsg').textContent = '';
+    if (race.msgTimer <= 0 && $('raceMsg')?.textContent) $('raceMsg').textContent = '';
     race.msg2Timer = Math.max(0, (race.msg2Timer || 0) - dt);
-    if (race.msg2Timer <= 0 && $('raceMsg2')) $('raceMsg2').textContent = '';
+    if (race.msg2Timer <= 0 && $('raceMsg2')?.textContent) $('raceMsg2').textContent = '';
     const curSeg = race.track.segments[Math.floor(race.player.z / SEG_LEN) % race.track.N];
     const motionScale = save.settings.reducedMotion ? 0.25 : 1;
     race.roll = damp(race.roll, (-race.player.steer * 0.022 - curSeg.curve * 0.0015) * motionScale, 5, dt);
@@ -18226,19 +18226,21 @@ window.NFS_CAR_PHOTOS = {};
   }
 
   /* ---------------- HUD ---------------- */
+  // NOVA_HUD_IDEMPOTENT: Preserve immediate updates without rewriting stable DOM text.
+  function setHudText(node, value) { const t = String(value); if (node.textContent !== t) node.textContent = t; }
   function updateHudValues() {
     if (!race) return;
     const p = race.player;
     const racers = [...race.rivals.filter(r => !r.ghost && !r.eliminated), p];
     racers.sort((a, b) => (b.lap * race.track.length + b.z) - (a.lap * race.track.length + a.z));
     const pos = racers.indexOf(p) + 1;
-    $('hudPos').textContent = String(pos);
-    $('hudPosOf').textContent = String(racers.length);
-    $('hudLap').textContent = String(Math.min(race.laps, p.lap + 1));
-    $('hudTime').textContent = fmtTime(race.time);
-    $('hudSpeed').textContent = String(Math.round(p.speed));
-    $('hudGear').textContent = p.speed < 2 ? 'N' : String(calcGear(p));
-    if (p.bestLap != null) $('hudBest').textContent = fmtTime(save.best[race.track.recordKey]?.lap ?? p.bestLap);
+    setHudText($('hudPos'), String(pos));
+    setHudText($('hudPosOf'), String(racers.length));
+    setHudText($('hudLap'), String(Math.min(race.laps, p.lap + 1)));
+    setHudText($('hudTime'), fmtTime(race.time));
+    setHudText($('hudSpeed'), String(Math.round(p.speed)));
+    setHudText($('hudGear'), p.speed < 2 ? 'N' : String(calcGear(p)));
+    if (p.bestLap != null) setHudText($('hudBest'), fmtTime(save.best[race.track.recordKey]?.lap ?? p.bestLap));
 
     const mirror=$('rearView');
     mirror.style.display=save.settings.mirror===false?'none':'';
@@ -18249,7 +18251,7 @@ window.NFS_CAR_PHOTOS = {};
     const nPct = Math.round(clamp((p.nitro / Math.max(1, p.nitroMax)) * 100, 0, 100));
     const nFill = $('hudNitroFill'), nVal = $('hudNitroVal'), nWrap = $('hudNitroWrap');
     if (nFill) nFill.style.width = nPct + '%';
-    if (nVal) nVal.textContent = (p.nitro<16 && !p.nitroActive ? 'CHARGING  ' : '') + nPct + '%';
+    if (nVal) setHudText(nVal, (p.nitro<16 && !p.nitroActive ? 'CHARGING  ' : '') + nPct + '%');
     if (nWrap) {
       nWrap.classList.toggle('active', !!p.nitroActive);
       nWrap.classList.toggle('hot',(p.nosHeat||0)>=.67);
@@ -18257,7 +18259,7 @@ window.NFS_CAR_PHOTOS = {};
     }
     const heat=Math.round((p.nosHeat||0)*100),heatFill=$('hudNitroHeatFill'),heatLabel=$('hudNitroHeatLabel');
     if(heatFill)heatFill.style.width=heat+'%';
-    if(heatLabel)heatLabel.textContent=p.nosTripped?'ENGINE CUT':(p.nosDamage||0)>.02?'POWER -'+Math.round(p.nosDamage*100)+'%':'HEAT '+heat+'%';
+    if(heatLabel)setHudText(heatLabel, p.nosTripped?'ENGINE CUT':(p.nosDamage||0)>.02?'POWER -'+Math.round(p.nosDamage*100)+'%':'HEAT '+heat+'%');
 
     // 5-pip Integrity / Damage HUD meter (immediate visual feedback on every hit)
     const dmgEl = $('hudDamage'), pipsEl = $('hudDmgPips');
@@ -18281,8 +18283,8 @@ window.NFS_CAR_PHOTOS = {};
       tcEl.classList.toggle('show', hasTurn);
       tcEl.classList.toggle('brake', hasTurn && !!race.assist.caution);
       if (hasTurn) {
-        tcArr.textContent = race.assist.arrow;
-        tcSpd.textContent = String(race.assist.spd || '');
+        setHudText(tcArr, race.assist.arrow);
+        setHudText(tcSpd, String(race.assist.spd || ''));
       }
     }
 
@@ -18291,10 +18293,10 @@ window.NFS_CAR_PHOTOS = {};
     if (lbEl) {
       lbEl.classList.remove('show', 'gold');
       if (race.state === 'racing') {
-        if ((p.driftCharge || 0) >= 1.45) { lbEl.textContent = 'GOLD DRIFT!'; lbEl.classList.add('show', 'gold'); }
-        else if ((p.driftCharge || 0) >= 0.65) { lbEl.textContent = 'MINI-TURBO'; lbEl.classList.add('show'); }
-        else if ((p.slingshotTimer || 0) > 0) { lbEl.textContent = 'SLINGSHOT!'; lbEl.classList.add('show', 'gold'); }
-        else if ((p.draftCharge || 0) > 0.25) { lbEl.textContent = 'DRAFT'; lbEl.classList.add('show'); }
+        if ((p.driftCharge || 0) >= 1.45) { setHudText(lbEl, 'GOLD DRIFT!'); lbEl.classList.add('show', 'gold'); }
+        else if ((p.driftCharge || 0) >= 0.65) { setHudText(lbEl, 'MINI-TURBO'); lbEl.classList.add('show'); }
+        else if ((p.slingshotTimer || 0) > 0) { setHudText(lbEl, 'SLINGSHOT!'); lbEl.classList.add('show', 'gold'); }
+        else if ((p.draftCharge || 0) > 0.25) { setHudText(lbEl, 'DRAFT'); lbEl.classList.add('show'); }
       }
     }
 
@@ -18318,7 +18320,7 @@ window.NFS_CAR_PHOTOS = {};
         todLabel = 'RAIN';
       }
       if (todEl.textContent !== todLabel) {
-        todEl.textContent = todLabel;
+        setHudText(todEl, todLabel);
         const clsKey = todLabel.toLowerCase().split(/\s+/)[0];
         todEl.className = 'hud-tod tod-' + (['morning', 'golden', 'sunset', 'dusk', 'night', 'rain'].includes(clsKey) ? clsKey : 'sunset');
       }
@@ -18332,15 +18334,15 @@ window.NFS_CAR_PHOTOS = {};
         mp.classList.add('show');
         const cp=race.checkpoint;
         const meters=Math.max(0, (cp.nextSector/cp.sectors - p.lap - p.z/race.track.length)*race.track.N*race.track.metresPerSegment);
-        mk.textContent = 'Gate ' + Math.min(cp.nextSector,race.laps*4) + '/' + race.laps*4 + ' · ' + Math.ceil(meters) + ' m';
-        mv.textContent = race.checkpoint.timer.toFixed(1) + 's';
+        setHudText(mk, 'Gate ' + Math.min(cp.nextSector,race.laps*4) + '/' + race.laps*4 + ' · ' + Math.ceil(meters) + ' m');
+        setHudText(mv, race.checkpoint.timer.toFixed(1) + 's');
         if (race.checkpoint.timer < 8) mp.classList.add('warn', 'bad');
         else if (race.checkpoint.timer > 18) mp.classList.add('good');
       } else if (race.mode === 'knockout') {
         mp.classList.add('show');
         const inDanger = pos === racers.length && racers.length > 1;
-        mk.textContent = `Knockout · ${racers.length} left`;
-        mv.textContent = inDanger ? 'DANGER!' : `SAFE #${pos}`;
+        setHudText(mk, `Knockout · ${racers.length} left`);
+        setHudText(mv, inDanger ? 'DANGER!' : `SAFE #${pos}`);
         mp.classList.add(inDanger ? 'warn' : 'good');
       } else if (race.ghost && race.ghost.pts && race.state === 'racing') {
         mp.classList.add('show');
@@ -18353,13 +18355,13 @@ window.NFS_CAR_PHOTOS = {};
         }
         const [t0,z0]=pts[lo], [t1,z1]=pts[hi];
         const delta=race.time-p.lapStart-lerp(t0,t1,clamp((p.z-z0)/Math.max(1,z1-z0),0,1));
-        mk.textContent = 'S'+(race.sectorTimes.length+1)+' · Ghost';
-        mv.textContent = (delta <= 0 ? '' : '+') + delta.toFixed(2) + 's';
+        setHudText(mk, 'S'+(race.sectorTimes.length+1)+' · Ghost');
+        setHudText(mv, (delta <= 0 ? '' : '+') + delta.toFixed(2) + 's');
         mp.classList.add(delta <= 0 ? 'good' : 'bad');
       } else if (race.mode==='time') {
         mp.classList.add('show');
-        mk.textContent='S'+(race.sectorTimes.length+1)+' · Qualify';
-        mv.textContent=fmtTime(qualifyingTime(race.stage,p.car));
+        setHudText(mk, 'S'+(race.sectorTimes.length+1)+' · Qualify');
+        setHudText(mv, fmtTime(qualifyingTime(race.stage,p.car)));
       } else {
         mp.classList.remove('show');
       }
@@ -18371,8 +18373,8 @@ window.NFS_CAR_PHOTOS = {};
       assistEl.classList.toggle('show', showAssist);
       assistEl.classList.toggle('warn', showAssist && !!race.assist?.caution);
       if (showAssist) {
-        assistK.textContent = race.assist?.alert || (race.assist?.caution ? 'Brake cue' : 'Race assistant');
-        assistV.textContent = race.assist?.label || 'CLEAR AHEAD';
+        setHudText(assistK, race.assist?.alert || (race.assist?.caution ? 'Brake cue' : 'Race assistant'));
+        setHudText(assistV, race.assist?.label || 'CLEAR AHEAD');
       }
     }
     const styleEl = $('hudStyle'), styleMult = $('hudStyleMult'), stylePts = $('hudStylePts');
@@ -18380,8 +18382,8 @@ window.NFS_CAR_PHOTOS = {};
       const showStyle = race.state === 'racing' && (p.stylePoints > 0 || p.comboTimer > 0);
       styleEl.classList.toggle('show', showStyle);
       styleEl.classList.toggle('hot', p.comboMult > 1);
-      styleMult.textContent = 'x' + (p.comboMult || 1).toFixed(2);
-      stylePts.textContent = Math.round(p.stylePoints || 0).toLocaleString('en-PK') + ' pts';
+      setHudText(styleMult, 'x' + (p.comboMult || 1).toFixed(2));
+      setHudText(stylePts, Math.round(p.stylePoints || 0).toLocaleString('en-PK') + ' pts');
     }
   }
   function drawHudGauge(now) {
@@ -19041,7 +19043,7 @@ window.NFS_CAR_PHOTOS = {};
       return;
     }
     if (PERF.hud) { drawHudGauge(now); drawMinimap(now); }
-    $('countdown').textContent = race.state === 'countdown' ? String(Math.ceil(race.countdown)) : race.startBanner > 0 ? 'GO' : '';
+    const countdownText = race.state === 'countdown' ? String(Math.ceil(race.countdown)) : race.startBanner > 0 ? 'GO' : ''; const countdownNode = $('countdown'); if (countdownNode.textContent !== countdownText) countdownNode.textContent = countdownText;
   }
 
   /* ---------------- frame loop ---------------- */
