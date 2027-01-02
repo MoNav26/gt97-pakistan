@@ -1173,7 +1173,7 @@
     return g;
   }
 
-  function buildFlag(T, seed) {
+  function buildFlag(T, seed, stage) {
     var g = new T.Group();
     var pole = new T.Mesh(
       cachedGeo('mur_flag_p', function () { return new T.CylinderGeometry(0.06, 0.09, 6.2, 6); }),
@@ -1181,7 +1181,8 @@
     );
     pole.position.y = 3.1;
     g.add(pole);
-    var v = Math.abs(seed || 0) % 3;
+    // Swat shares mountain props, not Murree town-branded pennants.
+    var v = stage?.id==='swat' ? 0 : Math.abs(seed || 0) % 3;
     var flag = new T.Mesh(
       cachedGeo('mur_flag_c', function () { return new T.PlaneGeometry(2.2, 1.35); }),
       cachedMat('mur_flag_m_' + v, function () { return new T.MeshBasicMaterial({ map: makeFlagTex(T, v), side: T.DoubleSide }); })
@@ -1530,7 +1531,7 @@
       case 'barrier':        g = buildBarrier(T, seed); break;
       case 'wall':           g = buildWall(T); break;
       case 'viewShelter':    g = buildViewShelter(T); break;
-      case 'flag':           g = buildFlag(T, seed); break;
+      case 'flag':           g = buildFlag(T, seed,ctx?.stage); break;
       case 'billboard':      g = buildBillboard(T, seed); break;
       case 'fogBeacon':      g = buildFogBeacon(T); break;
       case 'parkedCar':      g = buildParkedCar(T, seed); break;
