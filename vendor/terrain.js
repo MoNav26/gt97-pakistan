@@ -257,10 +257,20 @@
           // Preserve depth ordering *within* each horizon layer. A
           // single constant clip depth lets large far polygons overwrite
           // nearby ridges and hide the outer road terrain.
+          ${course==='hunza'?`
+          // A perspective camera has clip.w = positive view depth. Keep
+          // exact projected self-occlusion with an affine remap of 1/w,
+          // rather than sorting triangles by a radial distance in only
+          // ~59 depth codes. Reserve the background range behind the
+          // genuine road-cut terrain. This also works with the mirror's
+          // shorter far plane (its projection z must not clip the peaks).
+          gl_Position.z=gl_Position.w*.999985-.14;
+          `:`
           if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
           // Arcade expansion horizons must sit behind the 310 m road
           // window but in front of the opaque sky dome at 560 m.
           else gl_Position.z=gl_Position.w*(${mappedWide?'.999991+.000007*remote':course?'.99943+.00009*remote':'.999991+.000007*remote'});
+          `}
         }
       `,
       fragmentShader:`
