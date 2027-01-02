@@ -2693,22 +2693,26 @@
     }
   }
 
+  // Honour either the game accessibility toggle or the OS preference.
+  const motionPreference=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduceRaceMotion=()=>!!window.NFSPlatform?.reducedMotion||!!motionPreference?.matches;
+
   function renderOverlay(race, camMode, now, W, H) {
     const ctx = S.overlayCtx;
     if (!ctx) return;
     const p = race.player, stage = race.stage;
     const topSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
     const spdFrac = (p.speed || 0) / topSpd;
-    const reduced = !!window.NFSPlatform?.reducedMotion;
+    const reduced = reduceRaceMotion();
     const fx=S.actionFx||{};
-    const hasSpeedFx = !reduced && (fx.boost>.15 || fx.flow>.72);
+    const hasSpeedFx = !reduced && (fx.boost>.12 || fx.flow>.45 || fx.zone>.08);
     const hasDraft = !reduced && (p.draftCharge || 0) > 0.12 && !p.nitroActive && (fx.impact||0)<.15 && (fx.brake||0)<.3;
     const hasSparks = race.sparks && race.sparks.length > 0;
     const hasPips = S.rivalPips && S.rivalPips.length > 0;
     const hasCritDmg = (p.damage || 0) >= 3.6 && (p.wreckTimer || 0) <= 0;
     const hasRainGlass = camMode === 'hood' && (S.lastRainAmt > 0.08 || (stage && stage.weather === 'rain'));
     const hasSunFlare = !!(S.sunScreen && S.sunScreen.alpha > 0.02);
-    const hasActionFx=!reduced && (fx.impact>.06 || fx.flow>.35 || fx.slip>.25);
+    const hasActionFx=!reduced && (fx.impact>.06 || fx.flow>.35 || fx.slip>.25 || fx.zone>.08);
     const hasFx = hasActionFx || hasSpeedFx || hasDraft || hasSparks || hasPips || hasCritDmg || hasRainGlass || hasSunFlare;
 
     if (S.lastCamMode === 'hood' && camMode !== 'hood') {
@@ -2825,12 +2829,35 @@
       ctx.restore();
     }
 
-    if (window.NFSArt && hasSpeedFx) window.NFSArt.drawSpeedFx(ctx,.50+Math.min(.24,(fx.boost||0)*.19+(PERF.tier==='low'?(fx.flow||0)*.12:.035)),now/1000);
+    if(hasSpeedFx){
+      // In-the-zone peripheral wind cues, not lines through the central road
+      // or car. Low-tier fallback is just a few Canvas2D strokes, no RT/pass.
+      const low=PERF.tier==='low',cockpit=camMode==='hood';
+      const amount=Math.min(1,Math.max(0,(fx.flow||0)*.48+(fx.zone||0)*.70+(fx.boost||0)*.38-.16))
+        *(1-.8*Math.max(fx.brake||0,fx.impact||0));
+      if(amount>.015){
+        ctx.save();
+        ctx.strokeStyle='rgba(204,231,247,1)';
+        const count=low?8:12;
+        for(let i=0;i<count;i++){
+          const sign=i%2===0?-1:1, phase=(now*.0026+i*.371)%1;
+          const side=.34+phase*.18, x=W*(.5+sign*side);
+          const y=H*(.24+((i*.381966)%1)*(cockpit?.48:.52));
+          const stretch=Math.min(W*.14,20+amount*W*.048)*(1+phase*.45);
+          ctx.globalAlpha=amount*(low?.18:.10)*(1-phase*.78);
+          ctx.lineWidth=.9+amount*.65;
+          ctx.beginPath();ctx.moveTo(x,y);
+          ctx.lineTo(x+sign*stretch,y+(y-H*.55)*.16);ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     if(hasActionFx){
       // One edge envelope: warm contact transient, cool flow/drift. No flash
       // over the centre or extra camera shake when these overlap.
-      const impact=fx.impact||0, flow=(fx.flow||0)*.032+(fx.slip||0)*.023;
-      const edge=Math.min(.12,Math.max(impact*.13,flow));
+      const impact=fx.impact||0;
+      const flow=((fx.flow||0)*.047+(fx.zone||0)*.075+(fx.slip||0)*.019)*(1-.7*Math.max(fx.brake||0,impact));
+      const edge=Math.min(.15,Math.max(impact*.13,flow));
       const vg=ctx.createLinearGradient(0,0,W,0), color=impact>.12?'255,156,100':'143,182,212';
       vg.addColorStop(0,`rgba(${color},${edge})`);vg.addColorStop(.22,`rgba(${color},0)`);
       vg.addColorStop(.78,`rgba(${color},0)`);vg.addColorStop(1,`rgba(${color},${edge})`);
@@ -3016,9 +3043,9 @@
   // priority. The road centre and HUD remain stable.
   function actionFeedback(race,dt,top,reduced){
     const p=race.player;
-    if(!S.actionFx||S.actionFx.owner!==p)S.actionFx={owner:p,flow:0,brake:0,slip:0,boost:0,impact:0,rough:0};
+    if(!S.actionFx||S.actionFx.owner!==p)S.actionFx={owner:p,flow:0,zone:0,brake:0,slip:0,boost:0,impact:0,rough:0};
     const f=S.actionFx, cl=v=>Math.max(0,Math.min(1,v));
-    const active=!reduced&&!race.cameraShot&&!race.loading&&race.countdown<=0;
+    const active=!reduced&&!race.cameraShot&&!race.loading&&!race.attract&&race.state==='racing'&&race.countdown<=0;
     const spd=p.wreckTimer>0?0:cl((p.speed-42)/Math.max(65,top*.64)), impact=cl((race.shake||0)*1.18);
     const braking=p.braking?cl(p.speed/95):0;
     const sliding=cl((Math.abs(p.drift||0)-.15)*1.7+(p.skid||0)*.20);
@@ -3029,6 +3056,10 @@
       const v=active?target[key]:0;
       f[key]=reduced||race.cameraShot?0:f[key]+(v-f[key])*(1-Math.exp(-dt*(v>f[key]?key==='impact'?32:10:key==='impact'?15:5.5)));
     }
+    f.zone=window.NFSThreePostFX?.advanceZone?.(f.zone,dt,{
+      active,reduced,speed:p.wreckTimer>0?0:p.speed,topSpeed:top,
+      action:{brake:braking,impact,slip:sliding}
+    })||0;
     return f;
   }
 
@@ -3659,7 +3690,7 @@
       }
     }
 
-    const reduced = !!window.NFSPlatform?.reducedMotion;
+    const reduced = reduceRaceMotion();
     const pTopSpd = Math.max(95, (p.eff || p.car || {}).topSpeed || 180);
     updateCamera(race, camMode, stepDt, now, basePct, targetPx, grade, pTopSpd, reduced);
     if (race.cameraShot) {
@@ -4965,6 +4996,9 @@
           topSpeed: pTopSpd,
           nitro: !!(p.nitroOn || p.nitroActive),
           reduced,
+          cockpit: seatView,
+          mobile: S.isMob,
+          cinematic: !!(race.cameraShot||race.loading||race.attract||warming||race.state!=='racing'||race.countdown>0),
           action: S.actionFx,
           nightFactor: S.todState ? S.todState.nightFactor : 0,
           tier: PERF.tier
