@@ -179,6 +179,12 @@ for id,meshes in DATA.items():
         pr['indices']=new_accessor(j,buf,T.reshape(-1).astype('<u4'),34963,'SCALAR',5125)
         compare[id].append(dict(mesh=m['name'],old_p=p.tolist(),old_n=n.tolist(),old_t=tri.tolist(),new_p=P.tolist(),new_n=N.tolist(),new_t=T.tolist()))
     assert bytes(buf[:len(original_bin)])==original_bin
+    if id=='mehran':
+        # Original opaque 17-vertex, 13-triangle windshield backing runs
+        # 11–15mm behind the glass and blocks the driver. Dedicated node only.
+        assert j['nodes'][2]['mesh']==2 and j['materials'][j['meshes'][2]['primitives'][0]['material']]['name']=='material_19'
+        assert j['accessors'][j['meshes'][2]['primitives'][0]['attributes']['POSITION']]['count']==17
+        del j['nodes'][2]['mesh']
     if id=='bolan':
         # Dedicated window material; native garage and race upgrade the same panes.
         for material in j['materials']:

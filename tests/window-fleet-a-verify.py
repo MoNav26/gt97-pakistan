@@ -21,6 +21,9 @@ for id,meshes in after.items():
     before,binary=unwrap(subprocess.check_output(['git','show',f'{BASE}:{rel}'],cwd=ROOT))
     current,new_binary=unwrap((ROOT/rel).read_bytes())
     assert new_binary[:len(binary)]==binary,(id,'original binary modified')
+    if id=='mehran':
+        assert before['nodes'][2]['mesh']==2 and 'mesh' not in current['nodes'][2]
+        del before['nodes'][2]['mesh'] # detached only the dedicated opaque inner windshield
     assert before['nodes']==current['nodes'] and before['scenes']==current['scenes'],(id,'vehicle transform changed')
     assert before['accessors']==current['accessors'][:len(before['accessors'])]
     assert before['bufferViews']==current['bufferViews'][:len(before['bufferViews'])]
