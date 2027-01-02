@@ -541,27 +541,44 @@
     else if(hunza) mat.color.setRGB(2.35,4.25,8.1);
     else if(desert) mat.color.setRGB(4.22,5.0,6.1);
     else mat.color.multiplyScalar(3.65);
-    // A fogged opaque edge on the cropped fine DEM can otherwise hide the
-    // surveyed mountain behind it. Blend the two actual elevation layers with
-    // a stable screen-door coverage transition; retain opaque depth near road.
+    // Prevent the cut's cropped edge masking the far ridge with solid
+    // sky-blue fog. Other mapped routes retain their established transition.
+    // On Hunza's steep slopes the screen-door pattern itself was visible as
+    // diagonal speckled tears, particularly at the lower resolution tier.
+    let fadeMesh=null;
     if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)){
-      // The steep Hunza cut approaches the horizon earlier than the
-      // gentler city soils. Fade only its distant coverage before native
-      // fog can turn its solid mountain silhouette into a false sky mask.
       const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(low?'200.0,400.0':'260.0,480.0');
-      mat.onBeforeCompile=shader=>{
-        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
-        shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
-          float gtCoverage=1.0-smoothstep(${cutBlend},length(gtCutOffset));
-          float gtThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
-          if(gtCoverage<=gtThreshold)discard;`);
-        if(hunza){
-          // Other scenery retains its scene fog. The far terrain atlas has
-          // its own atmospheric shading, so limit only the steep cut's fog.
-          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
-        }
+      const installCutBlend=(material,pass)=>{
+        material.onBeforeCompile=shader=>{
+          shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
+          const coverage=pass==='solid'?'if(gtCoverage<.999)discard;':
+            pass==='fade'?'if(gtCoverage>=.999||gtCoverage<=.001)discard; diffuseColor.a*=gtCoverage;':`
+            float gtThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
+            if(gtCoverage<=gtThreshold)discard;`;
+          shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+            float gtCoverage=1.0-smoothstep(${cutBlend},length(gtCutOffset));
+            ${coverage}`);
+          if(hunza){
+            // Other scenery retains its scene fog. The far terrain atlas has
+            // its own atmospheric shading; cap only the steep cut's fog.
+            shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
+          }
+        };
+        material.customProgramCacheKey=()=>hunza?'gt-hunza-cut-'+cutBlend+'-'+pass:(low?'gt-survey-cut-low':'gt-survey-cut-high');
       };
-      mat.customProgramCacheKey=()=>hunza?'gt-hunza-cut-'+cutBlend:(low?'gt-survey-cut-low':'gt-survey-cut-high');
+      if(hunza){
+        // Full-depth opaque core plus one smooth, depth-tested transition
+        // pass over the real panorama. The same vertices/index window are
+        // shared; no added terrain, elevation or texture allocations. Do
+        // not write translucent pixels into the depth buffer, and render
+        // front faces only to avoid a blended underside on steep cuts.
+        const fade=mat.clone();
+        fade.transparent=true;fade.depthWrite=false;fade.side=T.FrontSide;
+        installCutBlend(mat,'solid');installCutBlend(fade,'fade');
+        fadeMesh=new T.Mesh(geo,fade);
+        fadeMesh.name='Terrain · cut slope blend';
+        fadeMesh.frustumCulled=false;fadeMesh.renderOrder=-10;
+      }else installCutBlend(mat,'dither');
     }
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
@@ -637,15 +654,16 @@
         pos[h+row+3]*(du+dv-1)+pos[h+row]*(1-du)+pos[h+3]*(1-dv);
       return {y:y+centre.y,k,water:!!(waterFlags&&(waterFlags[a]||waterFlags[a+1]||waterFlags[a+width]||waterFlags[a+width+1]))};
     }
-    return {mesh,crop,surface,water};
+    return {mesh,crop,surface,water,fadeMesh};
   }
   function dispose(scene) {
     const pool=pools.get(scene);
     if(!pool) return;
     scene.remove(pool.group);
     pool.detail.dispose();
+    const disposed=new Set();
     for (const obj of pool.group.children) {
-      obj.geometry.dispose();
+      if(!disposed.has(obj.geometry)){obj.geometry.dispose();disposed.add(obj.geometry);}
       obj.material.dispose();
     }
     pools.delete(scene);
@@ -679,6 +697,7 @@
       const group=new T.Group();
       group.name='Terrain · '+id;
       group.add(foothills.mesh,horizon);
+      if(foothills.fadeMesh)group.add(foothills.fadeMesh);
       if(precise)group.add(precise);
       if(foothills.water)group.add(foothills.water);
       const sun=scene.children.find(obj=>obj.isDirectionalLight);

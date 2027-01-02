@@ -13,7 +13,31 @@ for(const stage of stages.filter(s=>s.id==='hunza')){
  for(const tier of ['high','low']){
   GTRouteGeometry.sample(route,0,0,path,behind);
   GTTerrain.update(scene,{route,stage,N:route.N},path,0,behind,tier,0);
-  const atlas=scene.children.find(o=>o.name.startsWith('Terrain')).children.find(o=>o.name==='Terrain · elevation atlas');
+  const group=scene.children.find(o=>o.name.startsWith('Terrain'));
+  const atlas=group.children.find(o=>o.name==='Terrain · elevation atlas');
+  const core=group.children.find(o=>o.name==='Terrain · cut slopes');
+  const blend=group.children.find(o=>o.name==='Terrain · cut slope blend');
+  assert.ok(core&&blend,'smooth cut transition missing');
+  assert.equal(blend.geometry,core.geometry,'duplicated terrain geometry allocation');
+  assert.equal(core.material.depthWrite,true);
+  assert.equal(core.material.transparent,false);
+  assert.equal(blend.material.depthWrite,false);
+  assert.equal(blend.material.depthTest,true);
+  assert.equal(blend.material.transparent,true);
+  assert.equal(blend.material.side,THREE.FrontSide);
+  assert.ok(blend.renderOrder<0,'fade must precede unrelated transparency');
+  const probe=mat=>{
+   const gl={vertexShader:'#include <common>\n#include <project_vertex>',fragmentShader:'#include <common>\n#include <alphatest_fragment>\n#include <fog_fragment>'};
+   mat.onBeforeCompile(gl);
+   assert.ok(!gl.fragmentShader.includes('gl_FragCoord'),'screen-door tearing reintroduced');
+   return gl.fragmentShader;
+  };
+  const solidSource=probe(core.material),blendSource=probe(blend.material);
+  assert.ok(solidSource.includes('if(gtCoverage<.999)discard;'));
+  assert.ok(blendSource.includes('if(gtCoverage>=.999||gtCoverage<=.001)discard; diffuseColor.a*=gtCoverage;'));
+  assert.notEqual(core.material.customProgramCacheKey(),blend.material.customProgramCacheKey());
+  let destroyed=0;
+  core.geometry.addEventListener('dispose',()=>destroyed++);
   const shader=atlas.material.vertexShader;
   const equation=/gl_Position\.z\s*=\s*gl_Position\.w\*([\d.]+)-([\d.]+);/.exec(shader);
   assert.ok(equation,'view depth mapping is absent');
@@ -32,7 +56,8 @@ for(const stage of stages.filter(s=>s.id==='hunza')){
    const foreground=(f+n)/(f-n)-2*f*n/((f-n)*d);
    assert.ok(depth(300)>foreground,'far atlas can paint over nearby foreground');
   }
-  console.log(stage.layout,tier,'far-ridge depth bins',bins,'foreground/mirror depth ordering passed');
+  GTTerrain.dispose(scene);assert.equal(destroyed,1,'shared geometry disposed more than once');
+  console.log(stage.layout,tier,'far-ridge depth bins',bins,'foreground/mirror depth and shared smooth transition passed');
  }
  GTTerrain.dispose(scene);
 }
