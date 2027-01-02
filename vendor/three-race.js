@@ -2158,7 +2158,9 @@
     // Surveyed expansion horizons write their background depth before the
     // transparent near-DEM layer. Draw the sky first: a later opaque sky
     // could erase the farther ridge and expose a false floating shelf.
-    S.skyMesh.renderOrder=stage.region&&layout==='authentic'?-1000:1000;
+    const geographicBackdrop=!!stage.region&&layout==='authentic';
+    S.skyMesh.renderOrder=geographicBackdrop?-1000:(S.skyMesh.userData.isAtmosphericSky?1000:0);
+    S.skyMesh.material.depthWrite=!geographicBackdrop&&!S.skyMesh.userData.isAtmosphericSky;
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
       // Refresh once after the stage pack resolves, including return visits to cached cities.
