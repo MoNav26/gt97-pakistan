@@ -213,7 +213,7 @@
       benchForest:{value:0},forestDetail:{value:root.GTBenchmark?.canopy?.()||detail}
     };
     const mat=new T.ShaderMaterial({
-      uniforms, vertexColors:true, side:T.DoubleSide,transparent:precise,
+      uniforms, vertexColors:true, side:T.DoubleSide,transparent:precise,depthWrite:!precise,
       vertexShader:`
         uniform vec3 sun;
         uniform float authentic;
@@ -257,20 +257,16 @@
           // Preserve depth ordering *within* each horizon layer. A
           // single constant clip depth lets large far polygons overwrite
           // nearby ridges and hide the outer road terrain.
-          ${course==='hunza'?`
-          // A perspective camera has clip.w = positive view depth. Keep
-          // exact projected self-occlusion with an affine remap of 1/w,
-          // rather than sorting triangles by a radial distance in only
-          // ~59 depth codes. Reserve the background range behind the
-          // genuine road-cut terrain. This also works with the mirror's
-          // shorter far plane (its projection z must not clip the peaks).
-          gl_Position.z=gl_Position.w*.999985-.14;
-          `:`
-          if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
-          // Arcade expansion horizons must sit behind the 310 m road
-          // window but in front of the opaque sky dome at 560 m.
-          else gl_Position.z=gl_Position.w*(${mappedWide?'.999991+.000007*remote':course?'.99943+.00009*remote':'.999991+.000007*remote'});
-          `}
+          // Preserve true perspective ordering for every atlas. Separate the
+          // projected local DEM slightly in front of the broad atlas, but
+          // retain an ordinary depth test against uncompressed foreground.
+          // Recover the real perspective near plane from the projection.
+          // The driver seat (0.028 m), chase (0.2 m) and mirror (0.18 m)
+          // must reserve the background band in proportion to its depth
+          // precision, so it cannot overwrite their physical road geometry.
+          float depthNear=abs(projectionMatrix[3][2])/(1.-projectionMatrix[2][2]);
+          float depthScale=depthNear/.2;
+          gl_Position.z=gl_Position.w*(1.-${precise?'.00020':'.000015'}*depthScale)-.14*depthScale;
         }
       `,
       fragmentShader:`
@@ -318,6 +314,7 @@
     });
     const mesh=new T.Mesh(geo,mat);
     mesh.name=precise?'Terrain · geographic horizon':'Terrain · elevation atlas';
+    if(precise)mesh.renderOrder=-11;
     mesh.frustumCulled=false;
     return mesh;
   }
@@ -541,44 +538,32 @@
     else if(hunza) mat.color.setRGB(2.35,4.25,8.1);
     else if(desert) mat.color.setRGB(4.22,5.0,6.1);
     else mat.color.multiplyScalar(3.65);
-    // Prevent the cut's cropped edge masking the far ridge with solid
-    // sky-blue fog. Other mapped routes retain their established transition.
-    // On Hunza's steep slopes the screen-door pattern itself was visible as
-    // diagonal speckled tears, particularly at the lower resolution tier.
+    // Transition mapped-wide cuts without quantized screen-door coverage.
+    // Same geometry and index crop, a solid depth-writing near core and
+    // smooth, depth-tested outer pass over its real or regional backdrop.
     let fadeMesh=null;
-    if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)){
-      const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(low?'200.0,400.0':'260.0,480.0');
+    const mountainCut=authentic&&(wooded||desert||id==='peshawar');
+    if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)||mountainCut){
+      const cutBlend=hunza?(authentic?(low?'145.0,285.0':'190.0,365.0'):(low?'100.0,195.0':'145.0,265.0')):(mountainCut&&!authentic?.wide?(low?'145.0,285.0':'190.0,365.0'):(low?'200.0,400.0':'260.0,480.0'));
       const installCutBlend=(material,pass)=>{
         material.onBeforeCompile=shader=>{
           shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
-          const coverage=pass==='solid'?'if(gtCoverage<.999)discard;':
-            pass==='fade'?'if(gtCoverage>=.999||gtCoverage<=.001)discard; diffuseColor.a*=gtCoverage;':`
-            float gtThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
-            if(gtCoverage<=gtThreshold)discard;`;
+          const coverage=pass==='solid'?'if(gtCoverage<.999)discard;':'if(gtCoverage>=.999||gtCoverage<=.001)discard; diffuseColor.a*=gtCoverage;';
           shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
             float gtCoverage=1.0-smoothstep(${cutBlend},length(gtCutOffset));
             ${coverage}`);
-          if(hunza){
-            // Other scenery retains its scene fog. The far terrain atlas has
-            // its own atmospheric shading; cap only the steep cut's fog.
-            shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
-          }
+          // The backdrop carries its own atmospheric shading. Avoid a
+          // solid scene-fog wall masking steep mapped terrain.
+          shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
         };
-        material.customProgramCacheKey=()=>hunza?'gt-hunza-cut-'+cutBlend+'-'+pass:(low?'gt-survey-cut-low':'gt-survey-cut-high');
+        material.customProgramCacheKey=()=> 'gt-smooth-cut-'+cutBlend+'-'+pass;
       };
-      if(hunza){
-        // Full-depth opaque core plus one smooth, depth-tested transition
-        // pass over the real panorama. The same vertices/index window are
-        // shared; no added terrain, elevation or texture allocations. Do
-        // not write translucent pixels into the depth buffer, and render
-        // front faces only to avoid a blended underside on steep cuts.
-        const fade=mat.clone();
-        fade.transparent=true;fade.depthWrite=false;fade.side=T.FrontSide;
-        installCutBlend(mat,'solid');installCutBlend(fade,'fade');
-        fadeMesh=new T.Mesh(geo,fade);
-        fadeMesh.name='Terrain · cut slope blend';
-        fadeMesh.frustumCulled=false;fadeMesh.renderOrder=-10;
-      }else installCutBlend(mat,'dither');
+      const fade=mat.clone();
+      fade.transparent=true;fade.depthWrite=false;fade.side=T.FrontSide;
+      installCutBlend(mat,'solid');installCutBlend(fade,'fade');
+      fadeMesh=new T.Mesh(geo,fade);
+      fadeMesh.name='Terrain · cut slope blend';
+      fadeMesh.frustumCulled=false;fadeMesh.renderOrder=-10;
     }
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';

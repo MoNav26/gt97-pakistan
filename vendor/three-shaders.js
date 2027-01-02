@@ -220,6 +220,9 @@
         vWorldDir = mat3(modelMatrix) * vDomeDir;
         vLightXZ = (uSunDir * mat3(modelMatrix)).xz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // Sky is the farthest sample in every camera, including the mirror.
+        // Render last with no depth writes; only uncovered pixels survive.
+        gl_Position.z=gl_Position.w;
       }
     `;
 
