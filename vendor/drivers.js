@@ -339,9 +339,20 @@ const seatAnchors={
 // preserve the full-size shoes (sole below ankle) with a small safety margin.
 // Retain individual seat, dashboard, and camera calibration unchanged.
 const ankleFloors={merc70:.360,w123:.380,fx:.335,khyber:.235,swift:.250,starlet:.275,margalla:.250,sunny:.355,hilux:.580,audi100:.300,pajero:.520,mehran:.335,bolan:.715,corolla:.365,civic95:.330,civic96:.255,baleno99:.305,alto2000:.255,cuore2000:.285,santro2000:.280,cultus2000:.255,civic01:.255,accord03:.285,corolla02:.375};
+// Car-forward is +Z, so positive X is the driver's left. Match the
+// actual source cockpit before market convention; shell-only Pakistan
+// variants have no modeled steering side and use their local RHD default.
+// Source wheel/dash evidence is documented in DRIVER-HANDEDNESS.md.
+const DRIVER_SIDES=Object.freeze({
+ fx:-1,mehran:-1,khyber:-1,bolan:1,starlet:-1,hilux:-1,
+ margalla:-1,swift:-1,civic95:-1,civic96:1,corolla:1,sunny:1,
+ pajero:1,merc70:1,w123:1,audi100:1,alto2000:-1,cultus2000:-1,
+ cuore2000:1,santro2000:-1,baleno99:1,corolla02:-1,civic01:1,accord03:-1
+});
+function driverSide(id){return DRIVER_SIDES[typeof id==='object'?id?.id:id]||-1;}
 function cabinFit(car,d,actor){
  const h=d.hgt||car.dims?.[2]||1.4,w=d.width||car.dims?.[1]||1.65,l=d.len||car.dims?.[0]||4.1;
- const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux'].includes(car.id),x=-clamp(w*.20,.29,.37);
+ const roof=Math.min(h,roofCaps[car.id]||h),high=['bolan','pajero','hilux'].includes(car.id),side=driverSide(car.id),x=side*clamp(w*.20,.29,.37);
  const legacyZ=l*(car.id==='bolan'?.245:car.id==='hilux'?.035:car.id==='pajero'?.018:-.012),sitHeight=actor.headTop-actor.hip.y;
  // Keep wheel/dashboard and direct camera calibration independent of avatar height;
  // the creator's real adult stature is already normalized by addActor().
@@ -357,7 +368,7 @@ function cabinFit(car,d,actor){
  // The mesh's existing separate steering column is retained, but the reach
  // is calibrated to the true seat position, as on an adjustable street car.
  const dashWheelZ=legacyZ+.32*legacyScale,wheelZ=Math.min(dashWheelZ,anchorZ+.365);
- return {x,y:hipY,z,roof,w,l,scale,rake,seatAnchor:{y:anchorY,z:anchorZ},radius,wheelScale:legacyScale,footFloor:ankleFloors[car.id]||(high?.40:.28),footReach:car.id==='bolan'?.30:.50,wheelY,wheelZ,dashWheelZ,viewZ:legacyZ,viewScale:legacyScale};
+ return {x,side,handedness:side>0?'LHD':'RHD',shiftHand:side>0?'R':'L',y:hipY,z,roof,w,l,scale,rake,seatAnchor:{x,y:anchorY,z:anchorZ},radius,wheelScale:legacyScale,footFloor:ankleFloors[car.id]||(high?.40:.28),footReach:car.id==='bolan'?.30:.50,wheelY,wheelZ,dashWheelZ,viewZ:legacyZ,viewScale:legacyScale};
 }
 // Two source shells lack any closed underside in the front cabin. Add an
 // opaque thin pressed-floor panel within their rocker sills so the fully
@@ -378,7 +389,7 @@ function closeFootwell(parent,car,f){
 }
 function makeWheel(parent,f){
  const T=root.THREE,m=matte(0x27282a,.78,.08),spoke=matte(0x333539,.68,.18),ws=f.wheelScale||f.scale;
- const mount=new T.Group(),wheel=new T.Group();mount.position.set(f.x,f.wheelY,f.wheelZ);mount.rotation.x=.22;mount.add(wheel);parent.add(mount);mount.name='Right-hand-drive steering column';
+ const mount=new T.Group(),wheel=new T.Group();mount.position.set(f.x,f.wheelY,f.wheelZ);mount.rotation.x=.22;mount.add(wheel);parent.add(mount);mount.name=(f.side>0?'Left':'Right')+'-hand-drive steering column';
  if(f.dashWheelZ-f.wheelZ>.025)segment(parent,new T.Vector3(f.x,f.wheelY,f.wheelZ+.018),new T.Vector3(f.x,f.wheelY-.045,f.dashWheelZ+.03),.038,.033,m,10);
  mesh(wheel,new T.TorusGeometry(f.radius,.019*ws,10,40),m,0,0,0);
  mesh(wheel,new T.CylinderGeometry(.070*ws,.065*ws,.047*ws,24),spoke,0,0,0).rotation.x=Math.PI/2;
@@ -388,13 +399,93 @@ function makeWheel(parent,f){
  }
  return wheel;
 }
-function hideOldWheel(carRoot){
- const T=root.THREE,bb=new T.Box3(),s=new T.Vector3(),c=new T.Vector3();carRoot.updateMatrixWorld(true);
+// Factory rim/hub/column components surveyed from exact normalized GLBs.
+// Crop connected components by exact mesh name plus their six bounds; never
+// hide an entire dashboard material. The synthetic steering wheel replaces
+// these only when a real driver is installed, on the documented factory side.
+const SOURCE_WHEEL_COMPONENTS={
+ fx:[['Object_69',-.45431,.77315,.25418,-.12151,1.04866,.46812],['Object_69',-.35485,.80773,.32130,-.21697,.94503,.45382],['Object_66',-.37029,.63501,.39953,-.20057,.88383,.68976]],
+ mehran:[['Material3015',-.50918,.66664,.29220,-.14049,1.01765,.43358],['Material3004',-.48562,.76999,.33604,-.16851,.89882,.45459],['Material3004',-.40859,.68621,.42568,-.25758,.84072,.58595]],
+ bolan:[['Object_96',.12955,.77617,.95012,.51399,1.27776,1.34946]],
+ civic96:[['Honda_Civic_Body_Black_MAT_0',.17374,.71462,.17065,.54597,1.04668,.38354],['Honda_Civic_Body_Black_MAT_0',.25890,.59384,.32195,.44234,.87770,.53163]],
+ sunny:[['Object_10',.11206,.60861,.48231,.52957,.99756,.64612],['Object_10',.26835,.69932,.57643,.37430,.82470,.72918]],
+ pajero:[['Object_4',.27758,.79661,.50761,.59296,1.09996,.61684],['Object_4',.29020,.82727,.51837,.57882,1.00529,.58653],['Object_4',.36281,.82149,.55792,.50895,1.00716,.76253]],
+ merc70:[['Object_51',.22615,.78725,.36582,.59956,1.10954,.53993],['Object_51',.29362,.84958,.40129,.52819,1.05285,.51199]],
+ w123:[['Object_30',.26345,.78957,.42798,.61172,1.09320,.60857]],
+ audi100:[['Object_6',.21362,.64525,.47240,.64880,1.01664,.79244]],
+ cuore2000:[['BODY_black_0',.17711,.68396,.26348,.43779,.93010,.37110],['BODY_black_0',.21548,.61773,.28407,.40528,.84812,.62012]],
+ civic01:[['Object_57',.17805,.69917,.30616,.49153,.89508,.47345],['Object_57',.14574,.71728,.31216,.52999,1.02699,.46399],['Object_57',.13959,.7189,.31397,.2179,.89110,.40212],['Object_58',.25831,.55349,.42652,.42920,.84411,.84837]],
+ accord03:[['Object_47',-.61347,.74095,.26153,-.23083,1.09309,.70550]],
+ corolla02:[['Object_842',-.59702,.70944,.47266,-.19574,1.07628,.63227],['Object_850',-.53416,.77893,.49728,-.25945,.95037,.56589],['Object_871',-.53368,.76179,.49913,-.25703,.95036,.68131]]
+};
+const SOURCE_WHEEL_NODES={khyber:'Movsteer101_lambert2_0',baleno99:'steer_wheel_l_interior_low_0'};
+function isFactorySteeringCandidate(id,name){return SOURCE_WHEEL_NODES[id]===name||!!SOURCE_WHEEL_COMPONENTS[id]?.some(b=>b[0]===name);}
+// This never mutates shared source index/vertex buffers. Cache the filtered
+// geometry once per exact shared mesh/normalized transform.
+const factoryWheelCache=new WeakMap();
+function hideFactorySteering(carRoot,id){
+ const T=root.THREE,boxes=SOURCE_WHEEL_COMPONENTS[id]||[],node=SOURCE_WHEEL_NODES[id],
+  report={components:0,triangles:0,nodes:0,expected:boxes.length+(node?1:0),matches:[]};
+ if(!boxes.length&&!node)return report;
+ carRoot.updateWorldMatrix(true,true);
+ const inv=carRoot.matrixWorld.clone().invert(),v=new T.Vector3(),bb=new T.Box3();
  carRoot.traverse(o=>{
-  if(!o.isMesh||!/steering.?wheel|volante|volant|steerwheel|wheel.?steer|stuur/i.test(o.name+' '+(o.material?.name||'')))return;
-  bb.setFromObject(o,true);bb.getSize(s);carRoot.worldToLocal(bb.getCenter(c));
-  if(s.length()<.85&&c.y>.46&&Math.abs(c.x)<.68&&Math.abs(c.z)<carRoot.userData.len*.34)o.visible=false;
+  if(!o.isMesh||!o.visible||!o.geometry?.attributes?.position)return;
+  const g=o.geometry,p=g.attributes.position,I=g.index,n=I?I.count:p.count,
+   matrix=inv.clone().multiply(o.matrixWorld);
+  if(node===o.name){
+   bb.setFromObject(o,true);carRoot.worldToLocal(bb.getCenter(v));
+   if(Math.sign(v.x)===driverSide(id)&&Math.abs(v.x)<carRoot.userData.width*.48&&v.y>.4){o.visible=false;report.nodes++;report.triangles+=Math.floor(n/3);report.matches.push(o.name);}
+   return;
+  }
+  const candidates=boxes.filter(b=>b[0]===o.name);
+  if(!candidates.length)return;
+  let cache=factoryWheelCache.get(g);
+  if(!cache){cache=new Map();factoryWheelCache.set(g,cache);g.addEventListener('dispose',()=>{for(const cut of cache.values())cut.geo?.dispose();cache.clear();});}
+  const key=id+'|'+o.name+'|'+matrix.elements.map(x=>x.toFixed(5)).join(',');
+  let cut=cache.get(key);
+  if(!cut){
+   // Weld coincident seams in normalized metres before forming components.
+   // A gauge bezel or neighbouring trim can be spatially close but is
+   // never deleted unless its complete connected bounds match the survey.
+   const parents=new Int32Array(p.count),weld=new Map(),coords=new Float64Array(p.count*3);
+   for(let i=0;i<p.count;i++){parents[i]=i;v.fromBufferAttribute(p,i).applyMatrix4(matrix);coords[i*3]=v.x;coords[i*3+1]=v.y;coords[i*3+2]=v.z;}
+   const find=i=>{while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;};
+   const join=(a,b)=>{a=find(a);b=find(b);if(a!==b)parents[b]=a;};
+   const ix=i=>I?I.getX(i):i,used=new Uint8Array(p.count);
+   for(let i=0;i+2<n;i+=3){
+    const a=ix(i),b=ix(i+1),c=ix(i+2);
+    for(const j of [a,b,c])if(!used[j]){used[j]=1;const x=Math.round(coords[j*3]*3000),y=Math.round(coords[j*3+1]*3000),z=Math.round(coords[j*3+2]*3000),tag=x+','+y+','+z;
+     if(weld.has(tag))join(j,weld.get(tag));else weld.set(tag,j);}
+    join(a,b);join(b,c);
+   }
+   const parts=new Map();
+   for(let i=0;i<p.count;i++)if(used[i]){
+    const k=find(i),b=parts.get(k)||{bounds:[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity],vertices:0};
+    for(let j=0;j<3;j++){b.bounds[j]=Math.min(b.bounds[j],coords[i*3+j]);b.bounds[j+3]=Math.max(b.bounds[j+3],coords[i*3+j]);}b.vertices++;parts.set(k,b);
+   }
+   const remove=new Set(),matched=[];
+   for(const box of candidates){
+    let chosen=null,score=Infinity;
+    for(const [k,part] of parts){if(remove.has(k))continue;
+     const diff=Math.max(...part.bounds.map((x,i)=>Math.abs(x-box[i+1])));
+     if(diff<.026&&diff<score){chosen=k;score=diff;}
+    }
+    if(chosen!==null){remove.add(chosen);matched.push({name:o.name,bounds:parts.get(chosen).bounds,error:score,vertices:parts.get(chosen).vertices});}
+   }
+   const out=[],groups=[],sourceGroups=g.groups.length?g.groups:[{start:0,count:n,materialIndex:0}];let triangles=0;
+   for(const group of sourceGroups){
+    const start=out.length,end=Math.min(n,group.start+group.count);
+    for(let j=group.start;j+2<end;j+=3){const a=ix(j);if(remove.has(find(a))){triangles++;continue;}out.push(a,ix(j+1),ix(j+2));}
+    if(out.length>start&&g.groups.length)groups.push({start,count:out.length-start,materialIndex:group.materialIndex});
+   }
+   let geo=null;
+   if(triangles&&out.length){geo=g.clone();geo.setIndex(out);geo.clearGroups();for(const q of groups)geo.addGroup(q.start,q.count,q.materialIndex);geo.setDrawRange(0,Infinity);geo.userData._nfsShared=true;geo._nfsShared=true;}
+   cut={geo,triangles,matches:matched};cache.set(key,cut);
+  }
+  if(cut.triangles){if(cut.geo)o.geometry=cut.geo;else o.visible=false;report.triangles+=cut.triangles;report.components+=cut.matches.length;report.matches.push(...cut.matches);}
  });
+ return report;
 }
 // Three car exports bake glazing into an opaque atlas. Cut only the
 // same cabin/window region used by the existing tint shaders; the solid pass
@@ -442,8 +533,8 @@ function install(carRoot,car,profile,livery,opponent=false){
  actor.fit=f;actor.root=carRoot;actor.opponent=opponent;if(actor.kurtaHem?.morphTargetInfluences)actor.kurtaHem.morphTargetInfluences[0]=.9;splitAtlasWindows(carRoot,car,livery);
  actor.group.scale.setScalar(f.scale);
  actor.group.position.set(f.x-actor.hip.x*f.scale,f.y-actor.hip.y*f.scale,f.z-actor.hip.z*f.scale);
- parent.add(actor.group);closeFootwell(parent,car,f);hideOldWheel(carRoot);
- actor.wheel=makeWheel(parent,f);actor.parent=parent;actor.gearShift=new root.THREE.Vector3(f.x+.25*f.scale,f.y+.12*f.scale,f.viewZ+.24*f.wheelScale);
+ parent.add(actor.group);closeFootwell(parent,car,f);carRoot.userData.factorySteering=hideFactorySteering(carRoot,car.id);
+ actor.wheel=makeWheel(parent,f);actor.parent=parent;actor.gearShift=new root.THREE.Vector3(f.x-f.side*.25*f.scale,f.y+.12*f.scale,f.viewZ+.24*f.wheelScale);
  carRoot.userData.driver=actor;
  // Factory tint should disclose a human silhouette, not turn the windshield
  // into an opaque mirror. Retain the user-selected heavy tint as a limit.
@@ -486,8 +577,8 @@ function update(actor,v,dt,time,tier='high',force=false){
  const easy=hard<.27 && !v.braking && !v.nitroActive && (v.speed||0)>15;
  const informal=easy&&actor.profile.drivingStyle!=='sport'?(.58+.42*(.5+.5*Math.sin(time*.23+(actor.opponent?2.8:0)))):0;
  actor.relax=(actor.relax||0)+(informal-(actor.relax||0))*(1-Math.exp(-dt*(easy?2.4:8)));
- const cockpit=!!actor.cockpitGrip,leftRelax=cockpit?0:Math.max(actor.relax,shiftWeight);
- root.GTAnatomy?.poseHands(actor,cockpit?.9:.90-leftRelax*.68,.9);
+ const cockpit=!!actor.cockpitGrip,shiftRelax=cockpit?0:Math.max(actor.relax,shiftWeight);
+ root.GTAnatomy?.poseHands(actor,cockpit?.9:.90-(f.shiftHand==='L'?shiftRelax*.68:0),cockpit?.9:.90-(f.shiftHand==='R'?shiftRelax*.68:0));
  actor.wheel.rotation.z=-actor.steer*1.18;
  reset(actor);
  const accel=clamp(Number(v.squat)||0,-.15,.15);
@@ -498,7 +589,7 @@ function update(actor,v,dt,time,tier='high',force=false){
  const world=(x,y,z)=>parent.localToWorld(new T.Vector3(x,y,z));
  let cockpitOK=true;
  for(const s of ['L','R']){
-  const side=s==='L'?1:-1,angle=cockpit?(s==='L'?Math.PI*.08:Math.PI*.92):(s==='L'?Math.PI*.20:Math.PI*.89+actor.relax*.24);
+  const side=s==='L'?1:-1,angle=cockpit?(s==='L'?Math.PI*.08:Math.PI*.92):(s==='L'?Math.PI*.20-(f.shiftHand==='R'?actor.relax*.24:0):Math.PI*.89+(f.shiftHand==='L'?actor.relax*.24:0));
   const hand=b['Hand'+s],finger=b['Middle2'+s]||b['Middle1'+s],real=actor.anatomy?.hands?.[s];
   const grip=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*f.radius,Math.sin(angle)*f.radius,-.052*f.scale));
   const pole=world(f.x+side*.26*f.scale,f.y+.23*f.scale,f.z+.035*f.scale);
@@ -528,11 +619,11 @@ function update(actor,v,dt,time,tier='high',force=false){
   }else{
    if(cockpit)cockpitOK=false;
    // Original relaxed exterior grip/gear movement, independent of camera.
-   if(s==='L'&&leftRelax>.001)grip.lerp(parent.localToWorld(actor.gearShift.clone()),leftRelax);
+   if(s===f.shiftHand&&shiftRelax>.001)grip.lerp(parent.localToWorld(actor.gearShift.clone()),shiftRelax);
    solve2(b['UpperArm'+s],b['LowerArm'+s],hand,grip,pole);
    if(hand&&finger){
     const tip=actor.wheel.localToWorld(new T.Vector3(Math.cos(angle)*f.radius,Math.sin(angle)*f.radius,.015));
-    if(s==='L'&&leftRelax>.001)tip.lerp(parent.localToWorld(actor.gearShift.clone().add(new T.Vector3(.008,-.065,0))),leftRelax);
+    if(s===f.shiftHand&&shiftRelax>.001)tip.lerp(parent.localToWorld(actor.gearShift.clone().add(new T.Vector3(-f.side*.008,-.065,0))),shiftRelax);
     aim(hand,finger,tip);
    }
   }
@@ -563,5 +654,5 @@ function dispose(actor){
  actor.group.parent?.remove(actor.group);for(const q of rigs)q?.dispose?.();for(const m of mats)m?.dispose?.();for(const geo of geos)geo?.dispose?.();
 }
 function cleanupCar(carRoot){const a=carRoot?.userData?.driver;if(!a)return;const rigs=new Set();a.group.traverse(o=>{if(o.isSkinnedMesh)rigs.add(o.skeleton);});for(const r of rigs)r?.dispose?.();}
-root.GTDrivers={normalize,reroll,defaults,options,colors,sliders,lockKeys,preload,load,modelFor,addActor,install,update,cabinFit,idlePose,npc,rivalLivery,dispose,cleanupCar};
+root.GTDrivers={driverSide,driverSides:DRIVER_SIDES,hideFactorySteering,isFactorySteeringCandidate,normalize,reroll,defaults,options,colors,sliders,lockKeys,preload,load,modelFor,addActor,install,update,cabinFit,idlePose,npc,rivalLivery,dispose,cleanupCar};
 })(typeof window==='undefined'?globalThis:window);

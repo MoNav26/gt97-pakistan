@@ -2324,7 +2324,7 @@
     const keysByMaterial=new Map();
     body.traverseVisible(mesh=>{
       const g=mesh.geometry, m=mesh.material;
-      if (!mesh.isMesh || /^SteeringWheel/i.test(mesh.name) || mesh.children.length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
+      if (!mesh.isMesh || mesh.userData.gtSteeringSource || /^SteeringWheel/i.test(mesh.name) || mesh.children.length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
           mesh.morphTargetInfluences || !m || Array.isArray(m) || m.transparent || m.transmission ||
           !g?.attributes.normal || g.drawRange.start || g.drawRange.count!==Infinity) return;
       let base=mesh.parent;
@@ -3098,6 +3098,11 @@
       const lenses=raceLenses(inner);
       brakeMats=brakeMats.map(m=>lenses.get(m)||m);
       headMats=headMats.map(m=>lenses.get(m)||m);
+      // Preserve only surveyed steering source meshes until a driver is
+      // actually installed. Batching them with dashboard/trim would lose
+      // the exact node name and prevent safe component-only removal.
+      if(opts.driver&&window.GTDrivers?.isFactorySteeringCandidate)
+        inner.traverse(o=>{if(o.isMesh&&window.GTDrivers.isFactorySteeringCandidate(carIdStr,o.name))o.userData.gtSteeringSource=true;});
       batchRaceCar(inner,wheels);
     }
     if(!originalReplacement)fitPlates(root,carIdStr);
@@ -3243,15 +3248,18 @@
   function appearanceKey(l){return [l.bodyFinish,l.rimColor,l.rimFinish,l.rimStyle||'factory',l.tintColor,l.tintStrength,l.underColor,l.underMode,l.cabinColor,l.cabinMode].join('/');}
   function buildCarWithExternal(car, colorHex, opts) {
     const id = car && car.id ? String(car.id) : '';
+    let result;
     if (id && EXTERNAL_MODELS.has(id)) {
       touchCacheKey(id);
-      return appearance(normalizeExternalCar(EXTERNAL_MODELS.get(id), car, colorHex, opts),car,opts?.livery,opts);
+      result=appearance(normalizeExternalCar(EXTERNAL_MODELS.get(id), car, colorHex, opts),car,opts?.livery,opts);
+    }else{
+      if (id && GLB_MANIFEST.has(id) && !TRIED_LOADS.has(id)) loadExternalModel(id);
+      // Keep cars visible and collidable even when the browser cannot read a GLB.
+      result=appearance(buildCar(car, colorHex, opts),car,opts?.livery,opts);
     }
-    if (id && GLB_MANIFEST.has(id) && !TRIED_LOADS.has(id)) {
-      loadExternalModel(id);
-    }
-    // Keep cars visible and collidable even when the browser cannot read a GLB.
-    return appearance(buildCar(car, colorHex, opts),car,opts?.livery,opts);
+    result.userData.carId=id;
+    result.userData.driverSide=window.GTDrivers?.driverSide(id)||-1;
+    return result;
   }
 
   window.NFSCarModels = {

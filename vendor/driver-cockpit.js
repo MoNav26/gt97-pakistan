@@ -1,4 +1,4 @@
-/* Actual live player model's right-hand driver seat. No substitute cockpit,
+/* Actual live player model's measured driver side. No substitute cockpit,
  * wheel, body or 2-D hood. Only hide the avatar head and the local glazing
  * that would obscure a camera physically located behind the windshield. */
 (function(root){
@@ -54,9 +54,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveLook()
 function setup(carRoot){
  const T=root.THREE,d=carRoot.userData,a=d.driver,parent=a?.parent||d.sprungBody||carRoot;
  const h=d.hgt||1.42,w=d.width||1.65,l=d.len||4.1,
-       f=a?.fit?{...a.fit,z:a.fit.viewZ??a.fit.z,scale:a.fit.viewScale??a.fit.scale}:{x:-w*.20,z:0,roof:h,wheelY:h*.61,scale:1};
+       f=a?.fit?{...a.fit,z:a.fit.viewZ??a.fit.z,scale:a.fit.viewScale??a.fit.scale}:{x:(d.driverSide||root.GTDrivers?.driverSide(d.carId)||-1)*clamp(w*.20,.29,.37),z:0,roof:h,wheelY:h*.61,scale:1};
  const scale=f.scale||1;
- // Real right-hand seat reference, forward of the head, just above wheel.
+ // Real driver-side seat reference, forward of the head, just above wheel.
  // Leave clearance below roof and between eye and steering rim.
  const eye=new T.Vector3(f.x,Math.min(f.roof-.115,f.wheelY+.338*scale),f.z-.065*scale);
  const state={parent,eye,fit:f,mirrorAnchor:d.cabinMirrorAnchor,active:false,heads:new Map(),glass:new Map(),panes:new Map(),cuts:[],extra:null};
@@ -154,7 +154,7 @@ function cameraEye(carRoot){
  q.parent.updateWorldMatrix(true,true);
  return {eye:q.parent.localToWorld(q.eye.clone()),forward:new T.Vector3(0,0,1).applyQuaternion(q.parent.getWorldQuaternion(new T.Quaternion())),fit:q.fit,gaze:q.gaze??.124};
 }
-// Only augment missing visible details: the actual car and actual RHD wheel
+// Only augment missing visible details: the actual car and its driver-side wheel
 // are always rendered. Specific poor/baked/incomplete cabins get a modest
 // instrument binnacle and, for those with exposed engine/body mesh, fascia.
 const needPod=new Set(['merc70','w123','mehran','swift','margalla','starlet','alto2000','bolan','pajero','civic95','civic96','accord03','cultus2000','baleno99','corolla02','civic01']);

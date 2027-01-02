@@ -3,6 +3,23 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {context}=require('./race-harness.cjs')({mapped:true});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../vendor/drivers.js'),'utf8'),context);
 const D=context.GTDrivers,game=context.NFS_GAME,car=game.cars[10];
+// Source wheel/gauge evidence wins over model-name market conventions.
+// +X is car-left with its nose pointing +Z. Synthetic shell-only cars
+// use documented Pakistan RHD default; all 24 IDs must remain explicit.
+const left=['bolan','civic96','corolla','sunny','pajero','merc70','w123','audi100','cuore2000','baleno99','civic01'];
+assert.equal(Object.keys(D.driverSides).length,24);
+for(const c of game.cars){
+ const side=left.includes(c.id)?1:-1;
+ assert.ok(Object.hasOwn(D.driverSides,c.id),c.id+' missing explicit side');
+ assert.equal(D.driverSide(c.id),side,c.id);
+ const fit=D.cabinFit(c,{}, {headTop:1.75,hip:{y:.86},actual:1.75});
+ assert.equal(Math.sign(fit.x),side,c.id+' seat/steering side');
+ assert.equal(fit.seatAnchor.x,fit.x);
+ assert.equal(fit.shiftHand,side>0?'R':'L',c.id+' inboard shifting hand');
+ assert.equal(fit.handedness,side>0?'LHD':'RHD');
+}
+assert.equal(game.cars.filter(c=>D.driverSide(c.id)>0).length,11);
+
 assert.equal(D.normalize({skin:'#abc',faceWidth:800,body:'bogus'}).faceWidth,100);
 assert.equal(D.normalize({skin:'#abc',body:'bogus'}).body,'masculine');
 assert.equal(D.normalize({skin:'#ffccaa'}).skin,'#ffccaa');
