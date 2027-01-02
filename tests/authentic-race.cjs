@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const pilot=require('./player-steering-pilot.cjs');
 const {context,step,runUntilRacing,getElement,local}=require('./race-harness.cjs')({mapped:true});
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 for(const file of ['authentic-dem','authentic-paths'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/terrain-pipeline/'+file+'.js'),'utf8'),context);
@@ -9,6 +10,7 @@ save.settings.laps=1;
 function launch(mode,city,car='civic96') {
   Object.assign(keys,{up:false,down:false,left:false,right:false,nitro:false,handbrake:false});
   game.startRace(mode,game.cars.findIndex(c=>c.id===car),game.stages.findIndex(s=>s.id===city));
+  context.NFSPlatform.getAxes=()=>null;
   now=runUntilRacing(now+50);
   return game.race;
 }
@@ -25,20 +27,8 @@ function drive(race) {
   keys.up=true;
   let maxX=0;
   for(let i=0;i<36000 && race.state==='racing';i++) {
-    const {track}=race;
-    const at=Math.floor(p.z/200), step=p.speed/3.6/track.metresPerSegment;
-    let ahead=0, bend=0;
-    for(let j=0;j<=step*.73;j++){
-      const turn=track.segments[(at+j)%track.N].curve;
-      if (j<=step*.19) bend+=turn;
-      ahead=Math.max(ahead,Math.abs(turn));
-    }
-    const advisory=p.eff.topSpeed*(1.06-.065*Math.max(0,ahead-.65))*(1-.065*race.fx.rain);
-    keys.down=p.speed>advisory+4;
-    keys.up=!keys.down;
-    const offset=p.x+p.steer*.135-.012*bend;
-    keys.right=offset<-.045;
-    keys.left=offset>.045;
+    keys.up=keys.down=keys.left=keys.right=false;
+    pilot(race,context);
     tick();
     maxX=Math.max(maxX,Math.abs(p.x));
   }
@@ -57,8 +47,8 @@ for(const layout of ['arcade','authentic']){
  const key=r.track.recordKey;assert.ok(save.best[key].lap);assert.equal(save.ghosts[key].pts.at(-1)[1],r.track.length);
  assert.equal(save.runHistory.at(-1).route,key);
 }
-assert.ok(save.best['murree-osm1']);assert.ok(save.best['murree-authentic1']);
-save.settings.routeLayout='authentic';const r=launch('time','murree');assert.ok(r.ghost);assert.equal(r.track.recordKey,'murree-authentic1');
+assert.ok(save.best['murree-osm1-steer1']);assert.ok(save.best['murree-authentic1-steer1']);
+save.settings.routeLayout='authentic';const r=launch('time','murree');assert.ok(r.ghost);assert.equal(r.track.recordKey,'murree-authentic1-steer1');
 save.settings.difficulty='rookie';drive(launch('quick','murree'));
 console.log('Completed authentic and arcade timed laps and authentic full AI race; separate records and ghosts passed.');
 
@@ -66,7 +56,7 @@ for(const city of ['karachi','lahore','islamabad','peshawar','quetta','gwadar','
   for(const layout of ['arcade','authentic']){
     save.settings.routeLayout=layout;
     const r=launch('time',city);drive(r);
-    const key=city+(layout==='arcade'?(['gwadar','saltrange','swat','hunza'].includes(city)?'-arcade1':'-osm1'):city==='lahore'?'-authentic2':'-authentic1');
+    const key=city+(layout==='arcade'?(['gwadar','saltrange','swat','hunza'].includes(city)?'-arcade1-steer1':'-osm1-steer1'):city==='lahore'?'-authentic2-steer1':'-authentic1-steer1');
     assert.equal(r.track.recordKey,key);
     assert.ok(save.best[key].lap);
     assert.equal(save.ghosts[key].pts.at(-1)[1],r.track.length);
@@ -78,7 +68,7 @@ for(const city of ['karachi','lahore','islamabad','peshawar','quetta','gwadar','
 console.log('All ten arcade and authentic timed laps, authentic AI races and separate saves passed.');
 
 for(const city of ['gwadar','saltrange','swat','hunza']){
- save.settings.routeLayout='authentic'; const r=launch('time',city);assert.ok(r.ghost);assert.equal(r.track.recordKey,city+'-authentic1');
- game.startRace('multiplayer',game.cars.findIndex(c=>c.id==='civic96'),game.stages.findIndex(s=>s.id===city),{layout:'authentic'});assert.equal(game.race.track.recordKey,city+'-arcade1');
+ save.settings.routeLayout='authentic'; const r=launch('time',city);assert.ok(r.ghost);assert.equal(r.track.recordKey,city+'-authentic1-steer1');
+ game.startRace('multiplayer',game.cars.findIndex(c=>c.id==='civic96'),game.stages.findIndex(s=>s.id===city),{layout:'authentic'});assert.equal(game.race.track.recordKey,city+'-arcade1-steer1');
 }
 console.log('All expansion ghost reloads and multiplayer Arcade isolation passed.');

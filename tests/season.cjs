@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+const pilot=require('./player-steering-pilot.cjs');
 const {context,step,runUntilRacing,getElement,local}=require('./race-harness.cjs')({mapped:true});
 const game=context.NFS_GAME, {keys,save}=game;
 let now=0;
@@ -7,6 +8,7 @@ save.settings.laps=1;
 function launch(mode,city,car='civic96') {
   Object.assign(keys,{up:false,down:false,left:false,right:false,nitro:false,handbrake:false});
   game.startRace(mode,game.cars.findIndex(c=>c.id===car),game.stages.findIndex(s=>s.id===city));
+  context.NFSPlatform.getAxes=()=>null;
   now=runUntilRacing(now+50);
   return game.race;
 }
@@ -23,20 +25,8 @@ function drive(race) {
   keys.up=true;
   let maxX=0;
   for(let i=0;i<36000 && race.state==='racing';i++) {
-    const {track}=race;
-    const at=Math.floor(p.z/200), step=p.speed/3.6/track.metresPerSegment;
-    let ahead=0, bend=0;
-    for(let j=0;j<=step*.73;j++){
-      const turn=track.segments[(at+j)%track.N].curve;
-      if (j<=step*.19) bend+=turn;
-      ahead=Math.max(ahead,Math.abs(turn));
-    }
-    const advisory=p.eff.topSpeed*(1.06-.065*Math.max(0,ahead-.65))*(1-.065*race.fx.rain);
-    keys.down=p.speed>advisory+4;
-    keys.up=!keys.down;
-    const offset=p.x+p.steer*.135-.012*bend;
-    keys.right=offset<-.045;
-    keys.left=offset>.045;
+    keys.up=keys.down=keys.left=keys.right=false;
+    pilot(race,context);
     tick();
     maxX=Math.max(maxX,Math.abs(p.x));
   }

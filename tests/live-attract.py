@@ -31,7 +31,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Quiet) as sv:
   p.locator("[data-stage='2']").click();p.locator("#routeLayout").select_option("authentic")
   p.locator("#stageGo").click();p.locator("#raceLoading").wait_for(state="hidden")
   p.wait_for_timeout(500)
-  assert p.evaluate("NFS_GAME.race.track.recordKey")=="islamabad-authentic1"
+  assert p.evaluate("NFS_GAME.race.track.recordKey")=="islamabad-authentic1-steer1"
   assert p.evaluate("document.querySelectorAll('#threeRaceCanvas').length") == 1 and p.evaluate("getComputedStyle(document.querySelector('#threeRaceCanvas')).display")=="block"
   p.screenshot(path=str(pout/"race-after-live.jpg"),quality=90)
   print("desktop",a,"race",p.evaluate("NFSThreeRace.getPerf()"),"errors",errs,flush=True);assert not errs
