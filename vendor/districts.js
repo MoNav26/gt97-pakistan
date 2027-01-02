@@ -2735,6 +2735,7 @@
     const N = race.track.N;
     const low = tier === 'low';
     const alpine=race.stage.id==='hunza';
+    const dryCoast=race.stage.id==='gwadar'&&race.track.route?.layout==='authentic';
     const coast = id === 'karachi';
     const hill = id === 'murree';
     const dry = id === 'quetta';
@@ -3004,8 +3005,8 @@
         const offset = n + (side > 0 ? 3 : 0);
         // Keep palms on the promenade. Inland, mix them with broader,
         // staggered shade trees clear of the signs and racing surface.
-        const avenue=coast && !water && zone!=='clifton' && zone!=='dodarya';
-        const spacing = avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
+        const avenue=coast && !dryCoast && !water && zone!=='clifton' && zone!=='dodarya';
+        const spacing = dryCoast ? 31 : avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
         const treeSlot = !gallery && !reserved && n % 14 !== 0 && n % 48 !== 18 &&
           (bench&&rural ? (offset%11===2&&seed%7!==1 || offset%17===5&&seed%5<=1) : offset%spacing===2);
         const gust=(race.fx?.gust||0)*.35+wet*.43;
@@ -3093,7 +3094,7 @@
             rockShelf(at(26),y-.27,z,8+seed%3,h,11,alpine ? 0xaab6c8 : dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
             if (!low && !far) rockShelf(at(18),y-.09,z,4,h*.35,6,alpine?0xb8bbc3:dry?0xe4b799:0xaaa997,seed);
           }
-          if (!dry) {
+          if (!dry&&!dryCoast) {
             for(let j=0;j<(far||low?1:2);j++) {
               const x=at(14.8+((seed+j*3)%6)), h=5+(seed+j*7)%6, along=j*5-2;
               const floor=y-.08-along*Math.tan(grade);

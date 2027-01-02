@@ -438,6 +438,7 @@
     const {N,heading,east,north}=route;
     const used=new Set(),woods=new Map(),bases=new Map();
     const pine=id==='murree',dry=id==='quetta';
+    const dryCoast=mod.id==='gwadar'&&!!route.surveySettled,riverValley=mod.id==='swat'&&!!route.surveySettled;
     const parks=new Set(['shakarparian','margalla','faisalave','iqbal_park']);
     const wet=new Set(route.layout==='authentic'?[]:['clifton','dodarya','hanna-lake']);
     function cells(x,z,w,d,write){
@@ -483,7 +484,7 @@
         const limit=(side>0?route.left:route.right)[n];
         let seed=(Math.imul(n+N*side,0x45d9f3b)^0xa341316c)>>>0;
         const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-        const realForest=route.layout==='authentic'&&(pine||margalla);
+        const realForest=route.layout==='authentic'&&(pine||margalla)&&!riverValley;
         const bands=realForest?(low?[53,75,103,135,175,220]:[53,75,99,128,158,192,228,258,300,340]):margalla&&!low?[53,75,99,128,158,192,228,258]:[53,75,99,128];
         for(const band of bands){
           const u=side*(band+random()*9),v=(random()-.5)*11;
@@ -512,11 +513,11 @@
               }
             }
           }
-          if(random()>(wild?.93:.45)||cells(x,z,2,2,false))continue;
+          if(random()>(dryCoast?.12:riverValley?(wild?.53:.28):wild?.93:.45)||cells(x,z,2,2,false))continue;
           const chunk=Math.floor(n/40);
           if(!woods.has(chunk))woods.set(chunk,[]);
-          const count=band>128?4:wild?(low?3:6):2;
-          const h=pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
+          const count=dryCoast?1:riverValley?(wild?3:1):band>128?4:wild?(low?3:6):2;
+          const h=dryCoast?1.2+random()*2.1:riverValley?5+random()*6:pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
           for(let i=0;i<count;i++){
             const tx=i?x+random()*17-8:x,tz=i?z+random()*17-8:z;
             if(cells(tx,tz,1,1,false))continue;
