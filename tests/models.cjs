@@ -110,7 +110,14 @@ async function run() {
       root.traverse(part=>{
         if(!part.isMesh)return;
         for(const m of [part.material].flat()){
-          if(m.userData.gtGlass && m.transparent)glazing++;
+          if(m.userData.gtGlass){
+            assert.ok(m.transparent && m.opacity>0 && m.opacity<1 && !m.depthWrite,id+' cabin pane must stay genuinely transparent');
+            assert.ok(!m.userData.gtBodyPaint && !m.userData.gtRimPaint,id+' glass incorrectly classified as paint');
+            const n=part.geometry.attributes.normal, pos=part.geometry.attributes.position;
+            assert.ok(n && pos && n.count===pos.count,id+' cabin pane lost normal data');
+            for(let v=0;v<n.count;v++) assert.ok(Number.isFinite(n.getX(v)+n.getY(v)+n.getZ(v)),id+' nonfinite pane normal');
+            glazing++;
+          }
           const audiSolid=id==='audi100' && /^(chrome|mattemetal|rim|tire|mirror|black|interior|carpaint|Material__\d+)\.\d+$/.test(m.name);
           const corollaSolid=id==='corolla' && m.userData.gtSolidTrim;
           if(audiSolid||corollaSolid||m.userData.gtSolidTrim){
@@ -119,6 +126,7 @@ async function run() {
           }
         }
       });
+      assert.ok(glazing>0,id+' genuine cabin glazing absent in garage or race');
       if(id==='audi100'||id==='corolla') {
         assert.ok(solid>=2,id+' expected repaired solids');
         assert.ok(glazing>0,id+' genuine window transparency lost');
