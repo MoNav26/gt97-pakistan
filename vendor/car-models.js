@@ -2165,7 +2165,7 @@
     const loader = getGLTFLoader();
     if (!loader) return Promise.resolve(null);
     TRIED_LOADS.add(k);
-    const revision = k==='swift' || k==='margalla' ? '?v=75' : k==='alto2000' ? '?v=74' : '';
+    const revision = '?v=91.12'; // Fleet glazing changed; avoid reusing stale HTTP/service-worker model bytes.
     const target = url || ('./assets/models/' + encodeURIComponent(ORIGINAL_CAR_ASSETS[k]||k) + '.glb' + revision);
     const p = new Promise((resolve) => {
       try {
