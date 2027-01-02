@@ -52,6 +52,15 @@
   for(const [id,source] of Object.entries({gwadar:'karachi',saltrange:'quetta',swat:'murree',hunza:'quetta'}))
     STAGE_FILES[id]=STAGE_FILES[source].filter(([key])=>/^(tree_|bush_)/.test(key));
 
+  // New palette requests only its source silhouette families; assets already
+  // exist and are licensed. A city never inherits another city's landmarks.
+  const formAsset={palm:'tree_palm',conifer:'tree_pine',chir:'tree_pine',juniper:'tree_olive',thorn:'tree_olive',orchard:'tree_olive',column:'tree_neem',broad:'tree_neem'};
+  for(const [id,profile] of Object.entries(window.GTRegionalTrees?.city||{})){
+    const keys=new Set([...profile.street,...profile.wild].map(k=>formAsset[window.GTRegionalTrees.forms[k].form]));
+    // Zone override palettes in Hunza and Swat use the same set of families.
+    for(const key of keys)if(!STAGE_FILES[id].some(row=>row[0]===key))STAGE_FILES[id].push([key,key+'.glb']);
+  }
+  const treeKind=/^(?:tree|palm(?:cluster)?|neem|jacaranda|cypress|acacia|orchardtree|pine(?:cluster)?|tallcedar|foliagecluster|cedar|banyan|pipal|gulmohar)$/i;
   // Landmark ID -> { key, scale }
   const LANDMARK_MAP = {
     karachi:   { teentalwar: { key: 'karachi_teen_talwar', scale: 1.05 } },
@@ -344,12 +353,13 @@
     return obj;
   }
 
-  function getProp(stageId, kind, seed) {
+  function getProp(stageId, kind, seed, zone, rural=false) {
     const sid = String(stageId || '').toLowerCase();
     const k = String(kind || '').toLowerCase();
     const s = Math.abs(seed | 0);
     // 1. Check real textured alpha-cutout foliage GLBs first!
-    const fEntry = FOLIAGE_MAP[k];
+    const archetype=treeKind.test(k)&&window.GTRegionalTrees?.choose(sid,zone?.id||zone,s,rural,k);
+    const fEntry = archetype?{key:formAsset[archetype.form],scale:1,cluster:/cluster/.test(k)}:FOLIAGE_MAP[k];
     if (fEntry) {
       const primary = cloneKey(fEntry.key);
       if (!primary) return null;
@@ -361,23 +371,24 @@
         const base=fEntry.scale*jitter;
         // Stable per-tree aspect ratios, not just resized identical crowns.
         const width=.88+((s*19)%101)*.0022, depth=.90+((s*31)%97)*.0021;
-        primary.scale.set(base*width,base*(.91+((s*11)%89)*.0025),base*depth);
+        primary.scale.set(base*width*(archetype?.width||1),base*(.91+((s*11)%89)*.0025)*(archetype?.height||1),base*depth*(archetype?.width||1));
+        if(archetype)primary.userData.regionalSpecies=archetype.key;
         primary.userData._isFoliageGLB = true;
         return primary;
       }
       const grp = new window.THREE.Group();
-      primary.scale.setScalar(fEntry.scale * jitter);
+      primary.scale.set(fEntry.scale*jitter*(archetype?.width||1),fEntry.scale*jitter*(archetype?.height||1),fEntry.scale*jitter*(archetype?.width||1));
       grp.add(primary);
       const second = cloneKey(fEntry.key);
       if (second) {
         const i2 = second.children[0] || second;
         i2.rotation.y = yaw + 2.15;
         second.position.set(1.65 * (s % 2 ? 1 : -1), 0, -1.85);
-        second.scale.setScalar(fEntry.scale * jitter * 0.78);
+        second.scale.copy(primary.scale).multiplyScalar(.78);
         grp.add(second);
       }
       grp.userData._nfsEnvGLB = true;
-      grp.userData._isFoliageGLB = true;
+      grp.userData._isFoliageGLB = true; if(archetype)grp.userData.regionalSpecies=archetype.key;
       return grp;
     }
     return null;

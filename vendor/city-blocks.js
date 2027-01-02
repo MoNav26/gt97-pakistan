@@ -438,7 +438,7 @@
     const {N,heading,east,north}=route;
     const used=new Set(),woods=new Map(),bases=new Map();
     const pine=id==='murree',dry=id==='quetta';
-    const dryCoast=mod.id==='gwadar'&&!!route.surveySettled,riverValley=mod.id==='swat'&&!!route.surveySettled;
+    const dryCoast=mod.id==='gwadar',riverValley=mod.id==='swat';
     const parks=new Set(['shakarparian','margalla','faisalave','iqbal_park']);
     const wet=new Set(route.layout==='authentic'?[]:['clifton','dodarya','hanna-lake']);
     function cells(x,z,w,d,write){
@@ -475,7 +475,8 @@
       if(!zone)continue;
       const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
       const wild=route.surveySettled?!route.surveySettled[n]:(mod.id==='gwadar' && zone!=='harbour')||parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
-      const orchard=zone==='urak-valley';
+      const exposedHunza=mod.id==='hunza'&&(!/jinnah-road|urak-valley|hanna-lake/.test(zone)||route.surveySettled&&wild&&Math.abs(route.pitch[n])>.065);
+      const orchard=zone==='urak-valley'||mod.id==='hunza'&&zone==='jinnah-road'||mod.id==='swat'&&zone==='orchard';
       const margalla=id==='islamabad'&&(zone==='margalla'||zone==='shakarparian');
       for(const side of [-1,1]){
         if(side>0&&wet.has(zone))continue;
@@ -513,10 +514,10 @@
               }
             }
           }
-          if(random()>(dryCoast?.12:riverValley?(wild?.53:.28):wild?.93:.45)||cells(x,z,2,2,false))continue;
+          if(random()>(dryCoast?.12:exposedHunza?.21:riverValley?(wild?.53:.28):wild?.93:.45)||cells(x,z,2,2,false))continue;
           const chunk=Math.floor(n/40);
           if(!woods.has(chunk))woods.set(chunk,[]);
-          const count=dryCoast?1:riverValley?(wild?3:1):band>128?4:wild?(low?3:6):2;
+          const count=dryCoast||exposedHunza?1:riverValley?(wild?3:1):band>128?4:wild?(low?3:6):2;
           const h=dryCoast?1.2+random()*2.1:riverValley?5+random()*6:pine?13+random()*12:dry&&!orchard?1.4+random()*2.6:6+random()*8;
           for(let i=0;i<count;i++){
             const tx=i?x+random()*17-8:x,tz=i?z+random()*17-8:z;
@@ -524,7 +525,9 @@
             const g=surface(tx,tz);
             if(!g||g.water)continue;
             const size=h*(.66+.5*random());
-            woods.get(chunk).push([tx,g.y-.45,tz,size,random()*Math.PI,random()]);
+            const angle=random()*Math.PI,tint=random();
+            const r=root.GTRegionalTrees?.choose(mod.id,exposedHunza?'exposed':zone,Math.floor(tint*65535),wild);
+            woods.get(chunk).push([tx,g.y-.45,tz,size*(r?.height||1),angle,tint,r?.form,r?.width,r?.tint]);
           }
         }
       }
@@ -534,34 +537,39 @@
 
   // Two silhouettes share a cutout atlas. Draw branches and sunlit leaf
   // clusters once, then use crossed planes only beyond the detailed trees.
-  function groveMaterial(T,id,hunzaBlend=null){
-    const cv=document.createElement('canvas');cv.width=512;cv.height=256;
-    const ctx=cv.getContext('2d'),dry=id==='quetta';
-    let seed=811;
-    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    for(const cx of [128,384]){
-      const pine=id==='murree'||(id==='islamabad'&&cx===128);
-      const leaves=pine?['#243831','#304b3d','#46634e','#647a63']:
-        dry?['#4e4d2a','#626836','#858449','#aea565']:['#293e29','#40583a','#5c7246','#7c8b60'];
-      ctx.fillStyle='#514332';ctx.fillRect(cx-3,46,6,210);
-      // Irregular branch whorls with drooping tips, broken crowns
-      // and smaller leaves at the outside of the silhouette.
-      const count=pine?44:33;
+  function groveMaterial(T,id,hunzaBlend=null,photo=null){
+    const cv=document.createElement('canvas');cv.width=1024;cv.height=512;
+    const ctx=cv.getContext('2d');
+    let seed=811;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    // Eight original silhouettes share one bounded distant-canopy atlas.
+    // Shape differences survive fog and low detail; no raw photos are embedded.
+    for(const [i,form] of ['broad','conifer','chir','thorn','juniper','orchard','column','palm'].entries()){
+      const cx=128+i%4*256, top=Math.floor(i/4)*256;
+      const conifer=form==='conifer'||form==='chir',column=form==='column',thorn=form==='thorn',palm=form==='palm',juniper=form==='juniper';
+      const colors=conifer?['#243831','#304b3d','#46634e','#647a63']:thorn||juniper?['#4e4d2a','#626836','#858449','#aea565']:['#293e29','#40583a','#5c7246','#7c8b60'];
+      ctx.fillStyle='#514332';ctx.fillRect(cx-(palm?5:3),top+42,palm?10:6,214);
+      const count=palm?16:conifer?44:column?35:thorn?24:33;
       for(let j=0;j<count;j++){
         const t=j/count,side=j%2?1:-1;
-        const y=(pine?193-181*t:141-112*t)+rand()*12;
-        const width=pine?104*(1-t)**.77+5:90*Math.sqrt(1-(t-.48)**2*3.45);
-        const x=cx+width*side*(.36+.64*rand()),end=y+(pine?8+rand()*24:rand()*25-15);
-        ctx.strokeStyle='#403421';ctx.lineWidth=1.7;
-        ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(x,end);ctx.stroke();
-        for(let k=0;k<68;k++){
-          const f=rand(),r=(pine?2:4)+rand()*(pine?4:6);
-          const px=cx+(x-cx)*f+rand()*12-6;
-          const py=y+(end-y)*f+(rand()-.5)*(pine?11:31);
-          ctx.fillStyle=leaves[Math.min(3,Math.floor(t*.76+rand()*1.8+(k>47?1:0)))];
-          ctx.beginPath();ctx.ellipse(px,py,r*1.45,pine?r*.56:r,side*(pine?.57:.31),0,Math.PI*2);ctx.fill();
+        const y=top+(palm?46:form==='chir'?113-88*t:conifer?193-181*t:column?195-171*t:thorn?126-75*t:juniper?168-151*t:form==='orchard'?140-113*t:141-112*t)+rand()*10;
+        const w=palm?105:form==='chir'?72*(.6+.4*Math.sin(Math.PI*t)):conifer?104*(1-t)**.77+5:column?46*Math.sin(Math.PI*(.12+.77*t))+8:thorn?105*Math.sqrt(1-(t-.48)**2*3.45):juniper?70*Math.sin(Math.PI*(.13+.78*t))+12:90*Math.sqrt(1-(t-.48)**2*3.45);
+        const x=cx+w*side*(.36+.64*rand()),end=y+(palm?12+rand()*44:conifer?8+rand()*24:thorn?rand()*17-4:rand()*25-15);
+        ctx.strokeStyle='#403421';ctx.lineWidth=palm?2.8:1.7;ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(x,end);ctx.stroke();
+        for(let k=0;k<(thorn?44:palm?38:68);k++){
+          const f=rand(),r=(conifer?2:thorn?2.2:palm?2.0:4)+rand()*(conifer?4:thorn?4:5);
+          const px=cx+(x-cx)*f+rand()*12-6,py=y+(end-y)*f+(rand()-.5)*(conifer?11:palm?9:thorn?21:31);
+          ctx.fillStyle=colors[Math.min(3,Math.floor(t*.76+rand()*1.8+(k>47?1:0)))];ctx.beginPath();ctx.ellipse(px,py,r*(palm?2.6:1.45),conifer||palm?r*.53:r,side*(conifer?.57:.31),0,Math.PI*2);ctx.fill();
         }
       }
+    }
+    // Preserve the existing CC0 photo source for the matching archetype;
+    // other silhouettes in this atlas remain original procedural foliage.
+    const image=photo?.map?.image;
+    if(image?.width&&image?.height){
+      const j=id==='murree'?1:id==='quetta'||id==='peshawar'?3:0;
+      const x=j%4*256,y=Math.floor(j/4)*256,a=photo.userData.anchors?.[0]||[.5,.959],size=236;
+      ctx.save();ctx.beginPath();ctx.rect(x,y,256,256);ctx.clip();ctx.clearRect(x,y,256,256);
+      ctx.drawImage(image,0,0,image.width/4,image.height/2,x+128-a[0]*size,y+253-a[1]*size,size,size);ctx.restore();
     }
     const tex=new T.CanvasTexture(cv);
     if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.sRGBEncoding;
@@ -586,23 +594,16 @@
 
   function groveGeometry(T,trees,pine,id,photo=false){
     const p=[],uv=[],colors=[],indices=[];
-    for(const [x,y,z,h,angle,tint] of trees){
-      const conifer=pine||(id==='islamabad'&&tint<=.5);
-      const w=photo?h*.5/(photo.userData.ratio||root.GTBenchmark.ratio):h*(conifer?.24+tint*.14:.44+tint*.17),u=tint>.5?.5:0,light=.75+tint*.39;
+    for(const [x,y,z,h,angle,tint,form,width=1,hue] of trees){
+      const f=form||(pine?'conifer':'broad'),i0=['broad','conifer','chir','thorn','juniper','orchard','column','palm'].indexOf(f);
+      const conifer=f==='conifer'||f==='chir',w=h*(conifer?.24+tint*.14:f==='column'?.25:f==='palm'?.44:.44+tint*.12)*width;
+      const u=(Math.max(0,i0)%4)*.25,v=i0<4?.5:0,light=.75+tint*.39;
+      const color=new T.Color(hue||0xffffff);
       for(let i=0;i<2;i++){
         const a=angle+i*Math.PI*.5,dx=w*Math.cos(a),dz=w*Math.sin(a),j=p.length/3;
-        if(photo){
-          const tile=(Math.floor(tint*8)+i*2)%8,ux=tile%4*.25,uy=tile<4?.5:0;
-          const ht=h/(photo.userData.ratio||root.GTBenchmark.ratio),a=photo.userData.anchors?.[tile]||[.5,.959],floor=y-(1-a[1])*ht;
-          const shift=1-2*a[0];
-          p.push(x+dx*(shift-1),floor,z+dz*(shift-1),x+dx*(shift+1),floor,z+dz*(shift+1),
-            x+dx*(shift+1),floor+ht,z+dz*(shift+1),x+dx*(shift-1),floor+ht,z+dz*(shift-1));
-          uv.push(ux,uy,ux+.25,uy,ux+.25,uy+.5,ux,uy+.5);
-        }else{
-          p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
-          uv.push(u,0,u+.5,0,u+.5,1,u,1);
-        }
-        for(const v of [.52,.52,light,light])colors.push(v,v,v);
+        p.push(x-dx,y,z-dz,x+dx,y,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
+        uv.push(u,v,u+.25,v,u+.25,v+.5,u,v+.5);
+        for(const l of [.52,.52,light,light])colors.push(l*(.75+color.r*.25),l*(.75+color.g*.25),l*(.75+color.b*.25));
         indices.push(j,j+1,j+2,j,j+2,j+3);
       }
     }
@@ -807,7 +808,7 @@
     const {woods,bases}=surface ? neighbourhoods(route,mod,id,rows,matched?extra:null,surface,low)
       : {woods:new Map(),bases:new Map()};
     const hunzaBlend=track.stage.id==='hunza'?(route.layout==='authentic'?(low?'125.0,245.0':'165.0,320.0'):(low?'80.0,165.0':'125.0,230.0')):null;
-    const leaves=woods.size?groveMaterial(T,id,hunzaBlend):null;
+    const leaves=woods.size?groveMaterial(T,id,hunzaBlend,root.GTBenchmark?.active(id,0)&&root.GTBenchmark.groveMaterial(T,id)):null;
     // Index cheaply once. Allocate geometry only for the moving window.
     const byChunk=new Map(), grounded=new Map();
     for(const chunk of woods.keys())byChunk.set(chunk,[]);
@@ -926,8 +927,7 @@
       const {p,uv,col,roofP,roofC,detailP,detailC}=batch;
       const trees=woods.get(chunk);
       if(trees?.length){
-        const photo=root.GTBenchmark?.active(id,chunk*40+20)&&root.GTBenchmark.groveMaterial(T,id);
-        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id,photo),photo||leaves);
+        const grove=new T.Mesh(groveGeometry(T,trees,id==='murree',id),leaves);
         grove.name='Hillside canopy';
         grove.visible=false;
         scene.add(grove);

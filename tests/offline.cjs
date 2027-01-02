@@ -11,6 +11,7 @@ const scope='https://example.invalid/race/';
 const retired=/karachi-skyline|karachi-infill|karachi_clifton_apt|karachi_saddar_arcade|lahore_mall_brick|islamabad_blue_area|murree_cottage|peshawar_jharoka|quetta_compound/;
 assert.doesNotMatch(html,retired);
 global.window=global;
+require('../vendor/regional-trees.js');
 require('../vendor/env-models.js');
 for(const id of cities){
   require('../vendor/tracks/'+id+'.js');
@@ -20,6 +21,10 @@ for(const id of cities){
     assert.ok(fs.existsSync(path.join(root,'assets/models/env',file)));
   }
 }
+for(const [id,list] of Object.entries(NFSEnvModels.STAGE_FILES)){
+  assert.ok(list.length,id);for(const [,file] of list)assert.ok(fs.existsSync(path.join(root,'assets/models/env',file)),id+' '+file);
+}
+assert.equal(Object.keys(NFSEnvModels.STAGE_FILES).length,10);
 async function install(engine){
   let shell,task;
   const events={};

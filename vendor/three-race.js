@@ -1018,14 +1018,16 @@
     return true;
   }
 
-  function buildModProp(mod, kind, seed, zone, side, stage, station, N) {
+  function buildModProp(mod, kind, seed, zone, side, stage, station, N, route) {
     const THREE = window.THREE;
     if(stage&&Number.isFinite(station)&&N>0&&/^(sign|billboard|overheadbanner|neonsign)$/i.test(kind)){
       const mapped=window.GTGeoSignage?.get(stage.id,stage.layout,station,N);
       if(mapped)return buildMappedSign(kind,mapped);
     }
+    const rural=route?.surveySettled?!route.surveySettled[station]:/forest|mountain|valley|margalla|shakarparian|spur|summit|bluff|makran|cut|ramp|bolan|koh-e-murdar/.test(zone?.id||'');
+    const treeZone=stage?.id==='hunza'&&route?.surveySettled&&rural&&Math.abs(route.pitch[station])>.065?{id:'exposed'}:zone;
     if (window.NFSEnvModels?.getProp) {
-      const glb = window.NFSEnvModels.getProp(stage && stage.id, kind, seed);
+      const glb = window.NFSEnvModels.getProp(stage && stage.id, kind, seed, treeZone, rural);
       if (glb) {
         if (!glb.userData._isFoliageGLB) {
           const inner = glb.children[0] || glb;
@@ -1035,6 +1037,13 @@
         glb.userData._nfsEnvGLB = true;
         return glb;
       }
+    }
+    // The same local silhouette palette survives unavailable GLBs/WebGL1.
+    if(window.GTRegionalTrees&&/^(?:tree|palm(?:cluster)?|neem|jacaranda|cypress|acacia|orchardtree|pine(?:cluster)?|tallcedar|foliagecluster|cedar|banyan|pipal|gulmohar)$/i.test(kind)&&window.NFSThreeShaders?.makeFoliageTree){
+      const r=window.GTRegionalTrees.choose(stage?.id,treeZone?.id,seed,rural,kind);
+      const form=r.form==='palm'?'palm':r.form==='conifer'||r.form==='chir'?'pine':'neem';
+      const m=window.NFSThreeShaders.makeFoliageTree(THREE,form,seed);
+      m.scale.set(r.width,r.height,r.width);m.userData.kind=kind;m.userData.regionalSpecies=r.key;m.userData._isFoliageGLB=true;return m;
     }
     try {
       const m = mod.buildProp(THREE, kind, { THREE, seed, zone, side, stage });
@@ -3949,7 +3958,7 @@
               // The district batch owns this plot. Keep overhead banners and
               // wires, but never drop another ground prop through a kiosk.
               if (lots?.sites[ws*2+(side>0?1:0)] && !/bunting|overheadbanner|wire/i.test(kind)) return null;
-              const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj, ws, track.N);
+              const obj = buildModProp(S.stageMod, kind, roadsideSeed(ws,side) >>> 16, z, side, S.stageObj, ws, track.N, track.route);
               optimizeProp(obj);
               obj.userData.assignedWs = ws;
               obj.userData.side = side;

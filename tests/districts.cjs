@@ -10,7 +10,7 @@ const ctx=new Proxy({createLinearGradient:grad,createRadialGradient:grad}, {
   get:(object,key)=>object[key]??(()=>{})
 });
 global.document={createElement:()=>({getContext:()=>ctx})};
-for(const s of ['route-data','street-data','route-geometry','three-shaders','districts'])
+for(const s of ['route-data','street-data','route-geometry','three-shaders','regional-trees','districts'])
   require('../vendor/'+s+'.js');
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x88bbee,.004);

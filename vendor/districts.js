@@ -2500,7 +2500,47 @@
 
   // All pieces reuse district instance buffers. Only the two local sign faces
   // have new textures. The low tier and distant plots use silhouettes.
-  function streetPlot(put,kind,side,y,seed,grade,low,far,sway,lights,id) {
+  // One bounded, instanced silhouette builder for every district tree slot.
+  // Archetype changes shape, not the existing terrain/road clearance placement.
+  function regionalTree(put,id,zone,x,y,z,h,seed,low,far,sway,rural,bt=null,kind='') {
+    const r=window.GTRegionalTrees?.choose(id,zone,seed,rural,kind)||{form:id==='murree'?'conifer':id==='karachi'?'palm':'broad',height:1,width:1,tint:0xb4c39c};
+    const form=r.form, height=h*r.height, width=r.width, thin=far||low;
+    if(r.asset&&bt&&bt(x,y,z,height,seed,width,r.asset))return;
+    if(form==='palm'){
+      const lean=.035+.063*Math.sin(seed), top=y+height, dx=height*Math.sin(lean);
+      put('palmStem',x,y,z,.96,height,.96,0xfff1db,0,lean);
+      for(let j=0;j<(thin?10:17);j++){
+        const layer=j%3,a=j*2.399+seed,k=(layer===2?.66:.92)*(.92+.12*Math.cos(seed+j));
+        put('leaf',x-dx,top,z,k,k,k,r.tint,a,(layer===2?.55:layer===1?.08:-.25)+sway,.16*Math.cos(a));
+      }
+      return;
+    }
+    const conifer=form==='conifer'||form==='chir', column=form==='column',thorn=form==='thorn',orchard=form==='orchard',juniper=form==='juniper';
+    const trunkH=column||conifer?height*.95:height*(thorn?.52:orchard?.62:.69);
+    const trunkW=column?.14:thorn?.20:orchard?.24:.205;
+    put(conifer?'stem':'trunk',x,y+trunkH*.5,z,trunkW,trunkH,trunkW,0x80654d,seed);
+    const layers=thin?(conifer?3:column?4:4):(conifer?6:column?7:7);
+    if(!thin&&!conifer&&!column)for(let j=0;j<2;j++){
+      const a=seed+j*2.4,len=height*(thorn?.45:.29),tilt=thorn?.88:.65,d=.5*len*Math.sin(tilt);
+      put('trunk',x+Math.cos(a)*d,y+height*(thorn?.32:.47)+len*.5*Math.cos(tilt),z-Math.sin(a)*d,.08,len,.08,0x80654d,a,-tilt);
+    }
+    for(let j=0;j<layers;j++){
+      const t=j/Math.max(1,layers-1),a=seed+j*2.399, jitter=.92+.17*Math.sin(a*3.27);
+      if(conifer){
+        const chir=form==='chir';
+        const w=height*width*(chir?(.13+.12*Math.sin(Math.PI*t)):(.32-.25*t))*jitter;
+        put('pine',x,y+height*(chir?.63+.34*t:.31+.67*t),z,w,w*(chir?.79:1.16),w,r.tint,a,sway*(.3+t*.6),.12*Math.sin(a));
+      }else{
+        const spread=column?.07:thorn?.27:orchard?.19:juniper?.14:.18;
+        const radius=height*width*spread*(.65+.35*Math.sin(Math.PI*t));
+        const w=height*width*(column?.49:thorn?.61:juniper?.68:.73)*jitter;
+        const cy=y+height*(column?.30+.62*t:thorn?.63+.15*t:orchard?.67+.25*t:juniper?.42+.46*t:.69+.25*t);
+        put('spray',x+Math.sin(a)*radius,cy,z+Math.cos(a)*radius,w,w*(column?1.60:thorn?.62:juniper?1.0:.86),1,r.tint,a,sway+.11*Math.sin(a),column?.08:.32*Math.cos(a));
+      }
+    }
+  }
+
+  function streetPlot(put,kind,side,y,seed,grade,low,far,sway,lights,id,actualId=id,zone='') {
     const x=d=>d*side, close=!far&&!low;
     const box=(d,h,z,w,a,b,col,roll=0)=>put('box',x(d),y+h,z,w,a,b,col,0,roll);
     const dry=id==='quetta', coast=id==='karachi', hill=id==='murree';
@@ -2513,16 +2553,7 @@
       for(let j=0;j<(close?3:2);j++) put('spray',x(d),base+h*.39,z,
         h*1.64,h,1,tint,seed+j*1.96,sway,j===0?.27:-.19);
     };
-    const tree=(d,h)=>{
-      put(pine?'stem':'trunk',x(d),y+h*.28,0,.24,h*.66,.24,0x856348,seed);
-      const layers=close?5:3;
-      for(let j=0;j<layers;j++) {
-        const a=j/(layers-1), w=h*(pine?.46-a*.33:.68);
-        put(pine?'pine':'spray',x(d+.42*Math.sin(j*2.4)),y+h*(pine?.38+a*.62:.72+.13*a),
-          .58*Math.cos(j*2.4),w,pine?w*1.35:h*.64,pine?w:1,
-          pine?0x9db49f:j===2&&id==='islamabad'?0xdec5ec:green,seed+j*2.4,sway,pine?.06:.36*Math.cos(j));
-      }
-    };
+    const tree=(d,h)=>regionalTree(put,actualId,zone,x(d),y,0,h,seed,low,far,sway,kind==='orchard'||kind==='fern',null,kind);
     if(kind==='scrub'||kind==='fern'||kind==='orchard') {
       if(kind==='orchard')tree(19,4.4+seed%3);
       if(far)return;
@@ -2600,7 +2631,7 @@
   // The crossing mesh ends at 47.6 m. Return its shoulders into the
   // verge and give the closed street an actual destination instead of
   // leaving an asphalt slab projecting over the terrain skirt.
-  function branchEnd(put,id,side,y,seed,grade,rural,low,far,edge){
+  function branchEnd(put,id,side,y,seed,grade,rural,low,far,edge,actualId=id,zone=''){
     const dry=id==='quetta',hill=id==='murree',park=id==='islamabad';
     const sand=dry?0xb3916a:park?0x99977c:0xb4977e;
     const frame=hill?0x644739:park?0x335443:0x35484a;
@@ -2626,12 +2657,7 @@
       box(46.1,a*width*.52,2.83,.86,.77,.18,0xd8cbae);
       box(45.9,a*.084,1.19,.09,.08,2.34,0x212824);
       const z=8.7*a,h=(hill?8:dry?4.7:6)+seed%3;
-      put(hill?'stem':'trunk',side*42,floor(z)+h*.33,z,.24,h*.78,.24,0x69543e,seed);
-      for(let j=0;j<4;j++) {
-        const w=h*(hill?.51-j*.10:.73);
-        put(hill?'pine':'spray',side*42,floor(z)+h*(hill?.4+j*.19:.8),z,
-          w,hill?w*1.3:h*.69,hill?w:1,dry?0xc9bc88:hill?0x9faeaa:0xb8cd90,seed+j*2.39,.12);
-      }
+      regionalTree(put,actualId,zone,side*42,floor(z),z,h,seed+a*11,low,far,.12,rural);
     }
     // A shaded bus stop on the opposite corner from the shop row.
     if(far || edge<48)return;
@@ -2682,10 +2708,7 @@
       put('lattice',gate-1.27,floor+1.5,z-.13,3,1.94,1,0xa78b60,Math.PI);
       for(const k of [-1,1]) {
         const tx=x+k*3.25,h=k>0?5.72:4.27;
-        put('trunk',tx,floor+h*.5,z+2,.21,h,.21,0x79523b);
-        for(let i=0;i<(far||low?3:6);i++)
-          put('spray',tx+1.13*Math.sin(i*2.4),floor+h+.78*Math.cos(i*2.33),
-            z+2.4+1.11*Math.cos(i*2.4),4.51,4.4,1,i%2?0x99b577:0xd2e1a7,seed+i*2.39,.19,.31);
+        regionalTree(put,id,'market',tx,floor,z+2,h,seed+k*25,low,far,.19,false);
       }
       return;
     }
@@ -2744,7 +2767,7 @@
     const alpine=race.stage.id==='hunza';
     const surveyedShoulder=alpine&&race.track.route?.layout==='authentic';
     const surveyGround=surveyedShoulder?window.GTTerrain?.surface?.(scene,race.track.route):null;
-    const dryCoast=race.stage.id==='gwadar'&&race.track.route?.layout==='authentic';
+    const dryCoast=race.stage.id==='gwadar';
     const coast = id === 'karachi';
     const hill = id === 'murree';
     const dry = id === 'quetta';
@@ -2757,7 +2780,7 @@
     const wet = Math.min(1, race.fx?.rain || 0);
     const lights = Math.min(1,night * 1.7 + wet * .42);
     const time=race.time || 0;
-    const hasTreeModels=!!window.NFSEnvModels?.hasFoliage?.(id);
+    const hasTreeModels=!!window.NFSEnvModels?.hasFoliage?.(race.stage.id);
     const daylight=1-night*.75;
     const basin=coast?'sea':'lake';
     const river=pools[basin]?.material;
@@ -2837,6 +2860,7 @@
       sinTurn = Math.sin(yaws[i+1] - yaws[i]);
       cosTurn = Math.cos(yaws[i+1] - yaws[i]);
       const grade = -Math.atan2(rise, Math.hypot(vx, vz));
+      const treeZone=alpine&&route?.surveySettled&&rural&&Math.abs(grade)>.065?'exposed':zone;
 
       if (!junction && lights > .04 && n && n%14 === 0 && !(low && n%28) && !smashed?.has('LAMP_'+n)) {
         const side = n%28 ? 1 : -1;
@@ -2964,7 +2988,7 @@
             water ? 0x14384e : rural ? (bench&&!dry?(seed%4?0x8d9e83:0x9eaa8d):dry?0xffcfac:0xcbe0b6) : 0xcebfaf);
         }
         if (junction && (segments[n].junction & (side>0?1:2)) && !reserved && !water)
-          branchEnd(put,id,side,y,seed,grade,rural,low,far,edge);
+          branchEnd(put,id,side,y,seed,grade,rural,low,far,edge,race.stage.id,treeZone);
         if (junction && (segments[n].junction & (side>0?1:2)) && !reserved && !water && !rural &&
             clearance>40 && radius>90 && Math.abs(grade)<.031 && Math.abs(sinTurn)<.008)
           cornerShops(put,id,side,y,seed,grade,night,low,far);
@@ -2973,7 +2997,7 @@
         const plot=n*2+(side>0?1:0);
         const site=lots.sites[plot];
         if (site && edge>23 && radius>26 && k<(low?32:70))
-          streetPlot(put,site,side,y,seed,grade,low,far,.022*Math.sin(time*1.4+seed),lights,id);
+          streetPlot(put,site,side,y,seed,grade,low,far,.022*Math.sin(time*1.4+seed),lights,id,race.stage.id,treeZone);
 
         // Coastal promenade railing or rural guardrail
         if (water || rural) {
@@ -3039,7 +3063,7 @@
         // Keep palms on the promenade. Inland, mix them with broader,
         // staggered shade trees clear of the signs and racing surface.
         const avenue=coast && !dryCoast && !water && zone!=='clifton' && zone!=='dodarya';
-        const spacing = dryCoast ? 31 : avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
+        const spacing = dryCoast ? 31 : alpine&&rural&&!/hanna-lake|jinnah-road|urak-valley/.test(treeZone) ? 23 : avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
         let nearBoard=!boardPlan&&n%48===18;
         if(side===-1&&boardPlan)for(let a=-boardPadding;a<=boardPadding&&!nearBoard;a++)nearBoard=boardPlan.has((n+N+a)%N);
         const treeSlot = !gallery && !reserved && n % 14 !== 0 && !nearBoard &&
@@ -3062,60 +3086,7 @@
             put('tuft',x+.115*j,y+.176-pos*Math.tan(grade),z+pos,scale,.54+.24*Math.sin(seed+j),scale,
               dry?0xbc995d:hill?0x819150:0x92ae51,seed*3+j,sway);
           }
-          const kind=coast&&!spreading?'palm':hill?'pine':dry?'dry':id==='peshawar'&&seed%4===1?'dry':'broad';
-          const dx=bench?1.35*((seed%13)/12-.5):0,along=(seed%11-5)*.14;
-          const speciesH=h*(kind==='palm'?1.23:kind==='pine'?1.48:kind==='dry'?.84:.94+.12*Math.sin(seed));
-          const replaced=bench&&bt(x+side*dx,y+.13,along,speciesH,seed,.88+(seed%13)*.027,kind);
-          if(replaced){} else if (coast && !spreading) {
-            const lean=.024+.089*Math.sin(seed), stemH=h*1.23;
-            const tip=x-side*stemH*Math.sin(lean), top=y+stemH*Math.cos(lean);
-            put('palmStem',x,y,z,.96,stemH,.96,0xfff1db,0,side*lean);
-            const palms=[0x557839,0x869e42,0x43693a,0x748e40];
-            // Older fronds curl down. Fresh leaves and short spears point up.
-            for(let a=0;a<(far||low?12:19);a++) {
-              const layer=a%3, tilt=layer===2?.54:layer===1?.12:-.19;
-              const scale=(layer===2?.71:.97)*(.95+.10*Math.cos(seed+a));
-              const wave=sway*(1.19-.25*layer)+.011*Math.sin(time*2.6+a);
-              put('leaf',tip,top,z,scale,scale,scale,palms[(a+seed)%4],
-                a*2.4+seed,tilt+.18*Math.sin(seed+a*5)+wave,.17*Math.cos(a+seed));
-            }
-            if (!low&&!far) for(let a=0;a<4;a++){
-              const angle=seed+a*1.58, s=.31+.09*Math.cos(seed+a);
-              put('leaf',tip,top-.13,z,s,s*1.34,s,0x9e813f,angle,-1.03+sway);
-              put('cyl',tip+.29*Math.cos(angle),top-.22,z+.29*Math.sin(angle),.18,.41,.18,
-                a%2?0xb1853d:0x88602b,angle,-.31);
-            }
-          } else if (hill) {
-            const tall=1.44+.37*(seed%7)/6, tiers=low||far?7:10;
-            put('stem',x,y+h*tall*.5,z,.218,h*tall,.218,0x80654d);
-            for(let a=0;a<tiers;a++) {
-              const t=a/(tiers-1), w=(.31-.248*t)*h*(.98+.19*Math.cos(seed*7+a*2.9));
-              const tier=tall*(.32+t*.67+.03*Math.sin(seed+a*4));
-              put('pine',x,y+h*tier,z,w,w*(.96+.41*t**3+.13*Math.sin(seed+a)),w,
-                t<.3?0x83988b:t>.75?0xc2cab2:0xafb5a6,seed+a*2.31,
-                sway*(a+1)*.21+.123*Math.cos(seed+a*2.18),.126*Math.sin(seed+a));
-            }
-          } else {
-            // Visible forks and uneven crowns break up the avenue silhouette.
-            const spread=(spreading?1.1:dry?.86:id==='islamabad'?1.15:id==='lahore'?1.09:1)*(.91+(seed%11)*.022);
-            put('trunk',x,y+h*.31,z,.205,h*.62,.205,0x816247,seed);
-            if(!low&&!far) for(let a=0;a<4;a++) {
-              const angle=seed+a*2.38, tilt=.62+.071*a, len=h*.33*spread, d=.5*len*Math.sin(tilt);
-              put('trunk', x+Math.cos(angle)*d, y+h*(.414+.034*a)+len*.5*Math.cos(tilt), z-Math.sin(angle)*d,
-                .096,len,.096,0x82674e,angle,-tilt);
-            }
-            for(let a=0;a<(far||low?6:12);a++) {
-              const angle=a*2.4+seed, r=a<3 ? .35 : h*spread*(.245+.095*Math.cos(a*7.71+seed));
-              const size=h*spread*(a<3 ? .70 : .59)*(1+.16*Math.sin(a*2.62));
-              const hue=dry ? (a%3 ? 0xf2d68a:0xe1c985) : spreading && a>2 && a%4===0 ? 0xf0ba66 : a<3?0xf9f9ee:a%3?0xe1e1d7:0xbdc5ad;
-              // Sodium light grazes lower roadside leaves at dusk.
-              if(spreading && lights>.3 && !far && a===0) {
-                put('spill',x,y+.17,z,4.1,1,5.8,0xf9be71,0,0,grade);
-              }
-              put('spray',x+Math.sin(angle)*r,y+h*((a<3 ? .80 : .70)+.084*Math.sin(a+seed)),z+Math.cos(angle)*r,
-                size,size*(a<3?1:.87),1,hue,angle,(a%3-1)*.33+sway,a<3 ? .75+.40*Math.sin(seed+a) : .95+.31*Math.sin(a*2.1+seed));
-            }
-          }
+          regionalTree(put,race.stage.id,treeZone,x,y+.13,z,h,seed,low,far,sway,rural,bench?bt:null);
         }
 
         // Irregular shelves in the gap between the pavement and mountain mesh.
@@ -3133,16 +3104,8 @@
             for(let j=0;j<(far||low?1:2);j++) {
               const x=at(14.8+((seed+j*3)%6)), h=5+(seed+j*7)%6, along=j*5-2;
               const floor=y-.08-along*Math.tan(grade);
-              if(bench&&bt(x,floor,along,h*(hill?1.35:1),seed+j*27,.86+(seed%9)*.04,hill?'pine':'broad'))continue;
-              put(hill?'stem':'trunk',x,floor+h*.49,along,.21,h*1.05,.21,0x6a523f);
               if(!far)put('shade',x,floor+.026,along,4.84,1,4.57,0xffffff,0,0,grade);
-              const tiers=far||low ? 4 : hill ? 7 : 5;
-              for(let tier=0;tier<tiers;tier++) {
-                const a=tier*(4/(tiers-1));
-                const w=(.42-a*.083)*h;
-                if(hill)put('pine',x,y+h*(.39+a*.16),along,w,w*1.18,w,0x8bae9b,seed+a*1.7,sway);
-                else put('spray',x,y+h*.81,along,h*.8,h*.85,1,0xb4d095,seed+a*2.4,sway,a%2 ? .37 : -.18);
-              }
+              regionalTree(put,race.stage.id,treeZone,x,floor,along,h,seed+j*27,low,far,sway,true,bench?bt:null);
             }
           }
         }
@@ -3162,10 +3125,7 @@
           for(const a of [-1,1]){
             const d=23.8+(seed%4)*.62,pos=a*4.9,floor=y-pos*Math.tan(grade);
             const h=4.6+(seed+(a+1)*5)%6;
-            if(bench&&bt(at(d),floor,pos,h*(dry?.85:1),seed+a*37+5,.93,dry?'dry':hill?'pine':'broad'))continue;
-            put('trunk',at(d),floor+h*.31,pos,.24,h*.75,.24,0x67543d,seed);
-            for(let j=0;j<3;j++)put('spray',at(d+.62*Math.cos(j*2.3)),floor+h*.81,pos+.63*Math.sin(j*2.3),
-              h*.8,h*.72,1,dry?0xc9b585:0xb5c984,seed+j*2.36,sway,.28);
+            regionalTree(put,race.stage.id,treeZone,at(d),floor,pos,h,seed+a*37+5,low,far,sway,false,bench?bt:null);
           }
         }
         if(rural&&!water&&!reserved&&!lodgeSite&&!compoundSite&&edge>41&&radius>61&&offset%8===3){
@@ -3190,21 +3150,7 @@
             put('spray',x,ground+.58,along+.7,1.7,1.2,1,0xaa9c69,seed,.12);
           } else {
             const h=hill?7+seed%5:4.6+seed%5*.72;
-            const realTree=bench&&bt(x,ground,along,h,seed+187,.98,hill?'pine':dry?'dry':'broad');
-            if(!realTree)put(hill?'stem':'trunk',x,ground+h*.45,along,.19,h*.91,.19,0x705740,seed);
-            if(realTree){}else if(hill){
-              for(let j=0;j<4;j++){
-                const w=h*(.39-j*.071);
-                put('pine',x,ground+h*(.37+j*.18),along,w,w*1.26,w,0x93a99a,seed+j*2.39,.023*Math.sin(time+seed+j));
-              }
-            }else{
-              const hue=id==='islamabad'&&seed%8===0?0xd1b5d4:id==='peshawar'?0xc0c989:0xbed28d;
-              for(let j=0;j<3;j++){
-                const a=seed+j*2.39,w=h*(j?.62:.78);
-                put('spray',x+Math.cos(a)*h*.15,ground+h*(.77+j*.055),along+Math.sin(a)*h*.15,
-                  w,w*.92,1,hue,a,.16*Math.sin(a));
-              }
-            }
+            regionalTree(put,race.stage.id,treeZone,x,ground,along,h,seed+187,low,far,sway,true,bench?bt:null);
           }
         }
 

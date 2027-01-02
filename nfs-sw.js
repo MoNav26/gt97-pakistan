@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v91.3`;
+const CACHE_NAME = `${CACHE_PREFIX}v91.4-tree`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -58,7 +58,7 @@ const SHELL = [
   './assets/skies/evening_road_01_puresky_1k.hdr',
   './vendor/three-race.js',
   './vendor/geo-signage.js', './vendor/districts.js',
-  './vendor/margalla-benchmark.js',
+  './vendor/regional-trees.js', './vendor/margalla-benchmark.js',
   './assets/benchmark/regional-tree-meta.js',
   ...['margalla-tree','dry-broadleaf','murree-pine','karachi-palm'].flatMap(id=>['albedo','normal'].map(kind=>'./assets/benchmark/'+id+'-'+kind+'-low.webp')),
   ...['margalla-canopy.webp','murree-canopy.webp','margalla-facade.jpg','regional-facades.jpg'].map(id=>'./assets/benchmark/'+id),
