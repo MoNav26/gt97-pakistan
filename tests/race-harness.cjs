@@ -202,7 +202,7 @@ if (mapped) {
   context.Math=Object.create(Math);
   context.Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   vm.runInContext(html.slice(html.indexOf('window.NFS_CARS = ['),html.indexOf('window.NFS_TIPS = [')),context);
-  for(const file of ['route-data','street-data','route-geometry'])
+  for(const file of ['route-data','street-data','route-geometry','tracks/expansion'])
     vm.runInContext(fs.readFileSync(path.join(root,'vendor',file+'.js'),'utf8'),context);
 }
 vm.runInContext(engine, context, { filename: 'index.html:engine' });

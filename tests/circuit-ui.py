@@ -25,9 +25,9 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Quiet) as sv:
    p.locator("#stageScreen.show").wait_for()
    if name=="desktop":
     # Verify availability follows actual loaded route data, never a dummy variation.
-    for n in range(6):
+    for n in range(10):
      p.locator(f"[data-stage='{n}']").click()
-     available=p.evaluate("""n=>{let city=['karachi','lahore','islamabad','peshawar','quetta','murree'][n];return !!window.GTAuthenticDEM?.[city]&&!!window.GTAuthenticPaths?.[city]}""",n)
+     available=p.evaluate("""n=>{let city=NFS_GAME.stages[n].id;return !!window.GTAuthenticDEM?.[city]&&!!window.GTAuthenticPaths?.[city]}""",n)
      assert p.locator("#routeLayout option[value=authentic]").is_enabled()==available
      if available:
       p.locator("#routeLayout").select_option("authentic")
@@ -40,7 +40,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Quiet) as sv:
    result=p.evaluate("""()=>{const q=(id)=>document.querySelector(id);const r=(el)=>{let b=el.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]};const s=q('#stageScreen'),l=q('#stageList'),m=q('#mapCanvas'),d=q('.stage-detail'),c=q('#routeLayout'),g=q('#stageGo');return {viewport:[innerWidth,innerHeight],stage:r(s),stageScroll:Math.max(0,s.scrollHeight-s.clientHeight),detailScroll:Math.max(0,d.scrollHeight-d.clientHeight),cards:[...l.children].map(r),layout:r(c),map:r(m),race:r(g),cols:getComputedStyle(l).gridTemplateColumns,route:c.value,length:q('#stageLength').textContent,authenticAvailable:!c.options[1].disabled,errors:[]}}""")
    result["name"]=name;result["errors"]=errors[:]; print(json.dumps(result),flush=True)
    assert result["route"]=="authentic" and result["length"]=="4.9 km" and not errors
-   assert len(result["cards"])==6
+   assert len(result["cards"])==10
    assert all(x>=-1 and y>=-1 and x+cw<=w+1 and y+ch<=h+1 for x,y,cw,ch in result["cards"])
    assert result["race"][1]+result["race"][3]<=h+1
    assert result["layout"][1]+result["layout"][3]<=h+1

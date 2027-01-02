@@ -14,7 +14,7 @@ function grid(race){
 for(const [i,s] of game.stages.entries()){
   game.startRace('quick',car,i);
   const race=game.race;
-  assert.equal(race.track.traffic.length,({karachi:32,lahore:34,islamabad:27,peshawar:31,quetta:24,murree:24})[s.id]);
+  assert.equal(race.track.traffic.length,({karachi:32,lahore:34,islamabad:27,peshawar:31,quetta:24,murree:24,gwadar:26,saltrange:26,swat:26,hunza:26})[s.id]);
   assert.equal(race.player.nitro,0);
   grid(race);
 }
@@ -200,6 +200,7 @@ console.log('Rival tailgating, close passes, collisions and repeat payout checks
 
 global.window=global;
 for(const script of ['route-data','street-data','route-geometry','rear-view'])require('../vendor/'+script+'.js');
+require('./track-catalogue.cjs');
 const gradient={addColorStop(){}};
 const ctx=new Proxy({createLinearGradient:()=>gradient},{get:(obj,key)=>obj[key]??(()=>{})});
 const canvas={getContext:()=>ctx};

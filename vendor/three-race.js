@@ -700,7 +700,7 @@
     c.fillStyle='#e8e5cc';c.font='bold 36px Arial, sans-serif';
     c.fillText(String(secondary).toUpperCase(),384,183,708);
     const tex=new T.CanvasTexture(cv);
-    if('colorSpace' in tex)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.SRGBEncoding;
+    if('colorSpace' in tex)tex.colorSpace=T.SRGBColorSpace;else tex.encoding=T.sRGBEncoding;
     tex.anisotropy=8;S.billboardCache.set(key,tex);return tex;
   }
   function buildMappedSign(kind,location){
@@ -769,7 +769,7 @@
     const bannerTop = gs.bannerBg || gs.bgTop || gs.secondaryColor || gs.bgHex || '#10141c';
     const bannerBot = gs.bgBot || gs.bannerBg || gs.secondaryColor || gs.primary || '#10141c';
     const titleText = gs.title || gs.topText || gs.textTop || 'START  ·  FINISH';
-    const mapped=window.GTGeoSignage?.get(stage.id,stage.layout,0,1);
+    const mapped=!stage.region&&window.GTGeoSignage?.get(stage.id,stage.layout,0,1);
     const subText = mapped ? mapped.primary+' · '+mapped.city : gs.subtitle || gs.bottomText || gs.textBottom || (typeof gs.subText === 'string' && !gs.subText.startsWith('#') ? gs.subText : '');
     const textCol = gs.text || gs.textColor || gs.bannerText || '#f5ecd4';
     const subCol = gs.subColor || (typeof gs.subText === 'string' && gs.subText.startsWith('#') ? gs.subText : accentCol);
@@ -2153,6 +2153,8 @@
     if (S.stageKey === key && S.stageLayout===layout) return;
     let pack;
     S.stageKey = key;S.stageLayout=layout;
+    // Clear the new terrain at the corners of wide viewports.
+    S.skyMesh.scale.setScalar(stage.region?1.65:1);
     S.envModelVer = (window.NFSEnvModels && window.NFSEnvModels.getVersion) ? (window.NFSEnvModels.getVersion(key) || 0) : 0;
     if (window.NFSEnvModels && window.NFSEnvModels.preload) {
       // Refresh once after the stage pack resolves, including return visits to cached cities.
@@ -2249,7 +2251,7 @@
     if (S.rainFarLines) S.rainFarLines.visible = isRain;
 
     // Configure city biome colors for berm soil, grass tufts, dust motes, fireflies, mist & grates
-    const biome = CITY_BIOME[stage.city] || CITY_BIOME.Lahore;
+    const biome = CITY_BIOME[stage.city] || CITY_BIOME[stage.biome] || CITY_BIOME.Lahore;
     S.activeBiome = biome;
     if (S.bermMat) {
       if (S.bermMat.map && S.bermMat.map._nfsOwned) S.bermMat.map.dispose();
@@ -4557,7 +4559,7 @@
       const tc = S.todColors;
       // Sky shader uniforms (Rayleigh/Mie dome) or fallback cylinder tint
       const altitude = track.route?.elevation[baseIdx] || 0;
-      const geo = window.GTGeospatial?.sample(S.scene, track.stage.id, phase, S.skyYaw, altitude);
+      const geo = window.GTGeospatial?.sample(S.scene, track.stage.region||track.stage.id, phase, S.skyYaw, altitude);
       const sunAngle = Math.min(Math.PI,phase/.74*Math.PI);
       const bearing = S.skyYaw - (track.route?.heading[0] || 0);
       const morningX = -Math.cos(sunAngle)*180;
@@ -4740,8 +4742,8 @@
     // Floating golden dust motes (Peshawar, Quetta, Karachi sunset / dynamic fx.dust)
     if (S.dustPoints && S.activeBiome) {
       const dustLvl = Math.max(fx && fx.dust ? fx.dust : 0, (S.activeBiome.dust ? (1 - (S.todState.nightFactor || 0)) * 0.75 : 0));
-      const coastal=race.stage.id==='karachi';
-      const arid=race.stage.id==='quetta'||race.stage.id==='peshawar';
+      const coastal=(race.stage.region||race.stage.id)==='karachi';
+      const arid=(race.stage.region||race.stage.id)==='quetta'||race.stage.id==='peshawar';
       S.dustPoints.visible = (coastal || arid || dustLvl > 0.10) && !rainOn;
       if (S.dustPoints.visible) {
         const motes=S.dustPoints.material;

@@ -1,4 +1,4 @@
-// CPU-only actual instanced roadside meshes, all 12 routes and both quality
+// CPU-only actual instanced roadside meshes, all 16 routes and both quality
 // tiers, no frustum culling. Sample overlapping 24-station windows through
 // the complete lap, most notably every Quetta station 933..945.
 'use strict';
@@ -12,8 +12,8 @@ for(const id in GTRoutesData){require('../vendor/tracks/'+id+'.js');require('../
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)])),behind=10,project=()=>({x:0,y:0,z:0,yaw:0,pitch:0});
 const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),proxy=new THREE.Mesh(undefined,mat),ray=new THREE.Raycaster(),matrix=new THREE.Matrix4(),box=new THREE.Box3(),cen=new THREE.Vector3(),sz=new THREE.Vector3();
 proxy.matrixAutoUpdate=false;
-for(const id in GTRoutesData)for(const layout of ['arcade','authentic'])for(const tier of ['high','low']){
-  const stage={id,city:id,layout},route=GTRouteGeometry.get(stage),segments=Array.from(route.junction,(junction,i)=>({junction,junctionGap:route.gap[i],clearanceLeft:route.left[i],clearanceRight:route.right[i],curve:5.4*Math.tanh(route.turn[i]*17)}));
+for(const stage of require('./track-catalogue.cjs'))for(const tier of ['high','low']){
+  const {id,layout}=stage,route=GTRouteGeometry.get(stage),segments=Array.from(route.junction,(junction,i)=>({junction,junctionGap:route.gap[i],clearanceLeft:route.left[i],clearanceRight:route.right[i],curve:5.4*Math.tanh(route.turn[i]*17)}));
   const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x88bbee,.004);scene.add(new THREE.DirectionalLight());
   const track={route,stage,segments,N:route.N,traffic:[]},race={stage,track,player:{x:0,z:0,speed:2,car:{}},rivals:[],fx:{rain:id==='murree'?1:0}};
   const bins=new Map(),cell=24;

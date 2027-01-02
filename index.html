@@ -9,7 +9,7 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
-<meta name="application-version" content="89.0">
+<meta name="application-version" content="90.0">
 <meta itemprop="description" content="Independent browser street racing across six Pakistani cities, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
@@ -6344,7 +6344,7 @@ html.colorblind-hud .hud-assist.warn { border-color: #f0e442 !important; backgro
 .garage-detail { overflow-y:auto; scrollbar-width:thin; }
 .stage-detail > *, .garage-detail > * { flex-shrink:0; }
 @media (max-width:900px), (pointer:coarse) {
-  /* Six cities fit in the page flow. The longer car list keeps its own scroll. */
+  /* Ten circuits fit in the page flow. The longer car list keeps its own scroll. */
   .stage-list {
     display:grid;
     grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));
@@ -6976,7 +6976,7 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #stageScreen .stage-listpane{grid-area:1/1/2/3!important;min-width:0;min-height:0;padding:6px!important}
 #stageScreen .stage-listpane .pane-head{display:none!important}
 #stageScreen .stage-listpane .pane-hint{display:none!important}
-#stageScreen #stageList{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(60px,auto);gap:5px!important;overflow:visible!important;flex:0 0 auto;padding:0}
+#stageScreen #stageList{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(60px,auto);gap:5px!important;overflow:visible!important;flex:0 0 auto;padding:0}
 #stageScreen .stage-card{isolation:isolate;justify-content:center;min-width:0;min-height:0!important;overflow:hidden;flex:none;padding:6px 7px!important;gap:2px!important;border-radius:3px;background:linear-gradient(90deg,#08111ef7 8%,#08111ec9 45%,#0a13275c),var(--city-img) center/cover no-repeat!important}
 #stageScreen .stage-card:hover{transform:none;border-color:#ffc45c}
 #stageScreen .stage-card.on{background:linear-gradient(90deg,#101727f5,#242039bd 55%,#25183467),var(--city-img) center/cover no-repeat!important;box-shadow:inset 3px 0 #ffb544,0 0 10px #ff9a2e32}
@@ -7013,20 +7013,21 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
 #stageScreen .stage-detail .detail-actions{min-height:45px;flex:none;gap:7px}
 #stageScreen .stage-detail .detail-actions .btn{min-height:44px}
 @media(max-width:900px),(max-height:640px),(pointer:coarse){
+ #stageScreen #champProgress{display:none!important}
  #stageScreen .stage-shell{width:100%!important;height:auto!important;min-height:0!important;flex:none!important;padding:8px!important}
  #stageScreen .stage-grid{grid-template-rows:max-content max-content!important;flex:none!important;height:auto!important;align-items:start!important}
  #stageScreen .stage-listpane{grid-area:1/1/2/3!important}
  #stageScreen .roadbook{grid-area:2/1!important}
  #stageScreen .stage-detail{grid-area:2/2!important;overflow:visible!important;padding:7px!important;gap:6px!important}
  #stageScreen .map-wrap{height:clamp(160px,36vh,320px)!important;min-height:0!important;flex:none!important}
- #stageScreen #stageList{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(50px,auto)}
+ #stageScreen #stageList{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(50px,auto)}
  #stageScreen .stage-card .sc-city{font-size:clamp(13px,2.1vw,18px)!important}
  #stageScreen .stage-card .sc-condition,#stageScreen .stage-card .sc-name{display:none!important}
 }
 @media(max-width:600px){
  #stageScreen .stage-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:max-content max-content max-content!important;gap:6px!important}
  #stageScreen .stage-listpane{grid-area:1/1!important;padding:4px!important}
- #stageScreen #stageList{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:4px!important}
+ #stageScreen #stageList{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:4px!important}
  #stageScreen .stage-card{padding:4px 6px!important}
  #stageScreen .stage-card .sc-city{font-size:clamp(13px,4vw,18px)!important}
  #stageScreen .roadbook{grid-area:2/1!important}
@@ -7041,16 +7042,36 @@ body.touch-device #tAccel {grid-area:1/3/3/4;}
  #stageScreen .stage-stat b{font-size:15px}
  #stageScreen .stage-info summary{min-height:36px}
 }
-@media(max-width:600px) and (max-height:720px){
+@media(max-width:600px) and (max-height:900px){
  #stageScreen .stage-grid{gap:4px!important}
+ #stageScreen #stageList{grid-auto-rows:clamp(39px,5.8dvh,48px);gap:3px!important}
+ #stageScreen .stage-card{flex-direction:row!important;align-items:center!important;justify-content:space-between!important}
+ #stageScreen .stage-card .sc-city{font-size:clamp(12px,3.7vw,17px)!important}
+ #stageScreen .stage-card .sc-meta{font-size:9px!important;white-space:nowrap!important}
+ #stageScreen .stage-card .stage-stars{display:block}
+ #stageScreen .stage-stat{flex-direction:row;justify-content:space-between;align-items:center}
+ #stageScreen .stage-stat b{font-size:13px}
+ #stageScreen .stage-stat span{font-size:8px;letter-spacing:0}
+ #stageScreen #routeLayout{min-height:40px;padding-block:4px}
+ #stageScreen #routeLayoutBox{gap:2px}
  #stageScreen .stage-detail{position:relative;gap:4px!important;padding:6px!important}
  #stageScreen .detail-head{position:absolute;inset:6px 8px auto auto;padding:0!important;z-index:1}
  #stageScreen .detail-head .eyebrow{display:none!important}
  #stageScreen #routeLayoutBox label{min-height:16px;padding-right:68px}
- #stageScreen .map-wrap{height:clamp(84px,19dvh,137px)!important}
+ #stageScreen .map-wrap{height:clamp(82px,calc(100dvh - 570px),190px)!important}
  #stageScreen .stage-info summary{padding:4px 1px;min-height:27px}
  #stageScreen .stage-stat{padding:4px 5px}
  #stageScreen #stageGoal{padding:3px 0}
+}
+@media(max-width:600px) and (max-height:720px){
+ #stageScreen .stage-shell{padding:4px 7px!important;gap:3px}
+ #stageScreen .stage-card{padding:3px 5px!important}
+ #stageScreen .stage-stat{padding:2px 3px}
+ #stageScreen #routeLayoutBox label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #stageScreen #routeLayout{width:calc(100% - 64px)!important;font-size:12px}
+ #stageScreen .detail-head{top:14px}
+ #stageScreen #stageGoal{padding:2px 0;font-size:11px}
+ #stageScreen .medal-rack{margin-bottom:2px}
 }
 @media(min-width:601px) and (max-height:520px){
  #stageScreen .stage-shell{height:auto!important;min-height:0!important;gap:5px;padding:5px 8px!important}
@@ -7306,7 +7327,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
           <p class="logo-tag">Grand Trunk · Street Racing</p>
         </div>
 
-        <p class="splash-strap">Six cities. Twenty-four rides. One long, loud night.</p>
+        <p class="splash-strap">Ten circuits. Twenty-four rides. One long, loud night.</p>
 
         <div class="splash-cta">
           <button id="splashStart" class="btn btn-hero" type="button">
@@ -7319,7 +7340,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
         <div class="truck-strip" aria-hidden="true"></div>
 
         <footer class="splash-foot">
-          <span class="legal">Independent fan-built street racer · Six Pakistani cities.</span>
+          <span class="legal">Independent fan-built street racer · Ten Pakistani circuits.</span>
           <span class="build">Offline-ready · 24 real cars</span>
         </footer>
       </div>
@@ -7361,7 +7382,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
                 <span class="nav-num">02</span>
                 <span class="nav-plate">
                   <span class="nav-label">Championship</span>
-                  <span class="nav-sub">Six cities · one crown</span>
+                  <span class="nav-sub">Ten circuits · one crown</span>
                 </span>
                 <span class="nav-arrow" aria-hidden="true">▸</span>
               </button>
@@ -7497,8 +7518,8 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               </div>
             </div>
 
-            <div class="menu-circuit-strip" aria-label="Six Pakistani circuits">
-              <div class="circuit-label"><span>THE GRAND TRUNK TOUR</span><span>01 — 06</span></div>
+            <div class="menu-circuit-strip" aria-label="Featured Pakistani circuits">
+              <div class="circuit-label"><span>TOUR HIGHLIGHTS</span><span>01 — 06 / 10</span></div>
               <div class="menu-circuit-grid"><div class="menu-circuit attract-karachi"><span>01</span><b>Karachi</b></div><div class="menu-circuit attract-lahore"><span>02</span><b>Lahore</b></div><div class="menu-circuit attract-islamabad"><span>03</span><b>Islamabad</b></div><div class="menu-circuit attract-peshawar"><span>04</span><b>Peshawar</b></div><div class="menu-circuit attract-quetta"><span>05</span><b>Quetta</b></div><div class="menu-circuit attract-murree"><span>06</span><b>Murree</b></div></div>
             </div>
             <blockquote class="spot-tip">
@@ -7738,12 +7759,6 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
             <h2 class="screen-title">Select Stage</h2>
           </div>
           <div id="champProgress" class="champ-progress" aria-label="Championship progress">
-            <span class="champ-track done">Karachi</span>
-            <span class="champ-track next">Lahore</span>
-            <span class="champ-track">Islamabad</span>
-            <span class="champ-track">Peshawar</span>
-            <span class="champ-track">Quetta</span>
-            <span class="champ-track">Murree</span>
           </div>
           <div class="screen-bar-right">
             <span class="screen-crumb">Championship · Round 01</span>
@@ -7753,8 +7768,8 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
         <div class="stage-grid">
           <aside class="stage-listpane panel">
             <div class="pane-head">
-              <span class="eyebrow">Six cities</span>
-              <span class="pane-count">06 stages</span>
+              <span class="eyebrow">Ten circuits</span>
+              <span class="pane-count">10 stages</span>
             </div>
             <div id="stageList" class="stage-list" role="listbox" aria-label="Choose a city">
               <button class="stage-card on" type="button">
@@ -8164,7 +8179,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <h3>Sound &amp; Content</h3>
               <ul>
                 <li>Audio — synthesised engines and radio</li>
-                <li>Content — twenty-four cars, six cities</li>
+                <li>Content — twenty-four cars, ten circuits</li>
               </ul>
             </section>
             <section>
@@ -8496,7 +8511,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
       <header class="champ-head">
         <span class="eyebrow">Season standings</span>
         <h2>Championship</h2>
-        <p class="champ-sub">Six cities · six rounds · one crown</p>
+        <p class="champ-sub">Ten circuits · ten rounds · one crown</p>
       </header>
 
       <div class="champ-body">
@@ -8541,7 +8556,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
         <aside class="champ-side panel">
           <span class="eyebrow">Your points</span>
           <strong id="champPoints">28</strong>
-          <span class="pts-note">Round 02 of 06 · Lahore next, under the neon</span>
+          <span class="pts-note">Round 02 of 10 · Lahore next, under the neon</span>
           <div class="champ-meter" aria-hidden="true"><i style="width:33%"></i></div>
           <button id="champContinue" class="btn btn-primary" type="button">Continue</button>
         </aside>
@@ -11305,9 +11320,14 @@ window.NFS_TIPS = [
   let deck, deckGain, deckAnalyser, deckSpectrum, deckBeatBase=.36, deckPaused=false, held=false, station, history=[], cursor=0;
   const queues={menu:['horizon','suite'],karachi:['salt'],islamabad:['dusk','meridian'],
     murree:['ridge'],peshawar:['market','rubab']};
+  function randomRaceCut(){
+    const pool=Object.keys(OST).filter(k=>k!==radio?.id && k!=='recap' && k!=='menu');
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
   function tune(id){
     if(station!==id){
-      station=id; cursor=0; history=[id,...(queues[id]||[])];
+      station=id; cursor=0;
+      history=window.NFS_STAGES?.find(s=>s.id===id)?.radio==='shuffle'?[randomRaceCut()]:[id,...(queues[id]||[])];
     }
     startRadio(history[cursor],.35);
   }
@@ -11321,8 +11341,7 @@ window.NFS_TIPS = [
     if(action==='prev' && cursor===0){deck.currentTime=0;return;}
     cursor+=action==='prev'?-1:1;
     if(cursor===history.length){
-      const pool=Object.keys(OST).filter(k=>k!==radio.id && k!=='recap' && k!=='menu');
-      history.push(pool[Math.floor(Math.random()*pool.length)]);
+      history.push(randomRaceCut());
     }
     startRadio(history[cursor],.24);
   }
@@ -14098,33 +14117,34 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
 <script src="./vendor/margalla-benchmark.js?v=84.0"></script>
-<script src="./vendor/geo-signage.js?v=86.0"></script>
-<script src="./vendor/districts.js?v=86.0"></script>
+<script src="./vendor/geo-signage.js?v=90.0"></script>
+<script src="./vendor/districts.js?v=90.0"></script>
 <script src="./vendor/people-models.js?v=86.0"></script>
 <script src="./vendor/realistic-people.js?v=86.0"></script>
 <script src="./vendor/drivers.js?v=89.0"></script>
 <script src="./vendor/driver-cockpit.js?v=86.7"></script>
 <script src="./vendor/driver-creator.js?v=86.0"></script>
 <script src="./vendor/street-life.js?v=86.0"></script>
-<script src="./vendor/env-models.js?v=82.2"></script>
+<script src="./vendor/env-models.js?v=90.0"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
 <script src="./assets/terrain-pipeline/authentic-dem.js?v=85.0"></script>
 <script src="./assets/terrain-pipeline/authentic-paths.js?v=85.0"></script>
-<script src="./vendor/route-geometry.js?v=85.0"></script>
+<script src="./vendor/route-geometry.js?v=90.0"></script>
+<script src="./vendor/tracks/expansion.js?v=90.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=85.0"></script>
+<script src="./vendor/terrain.js?v=90.0"></script>
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
-<script src="./vendor/city-blocks.js?v=87.0"></script>
+<script src="./vendor/city-blocks.js?v=90.0"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
 <script src="./vendor/road-lane-data.js?v=89.0"></script>
-<script src="./vendor/road-markings.js?v=89.0"></script>
-<script src="./vendor/three-race.js?v=86.3"></script>
+<script src="./vendor/road-markings.js?v=90.0"></script>
+<script src="./vendor/three-race.js?v=90.0"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -14706,7 +14726,7 @@ window.NFS_CAR_PHOTOS = {};
     if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
     const next={...stage,...authenticCircuitDisplay[stage.id],layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
   }
-  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':window.GTRouteGeometry?.get(stage)?'-osm1':'');}
+  function routeRecordKey(stage){return stage.id+(stage.region?'-arcade1':stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):window.GTRouteGeometry?.get(stage)?'-osm1':'');}
   function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
   function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
@@ -14913,7 +14933,7 @@ window.NFS_CAR_PHOTOS = {};
       };
       const types={sand:['SAND PATCH',.24,11,.84],spray:['COASTAL SPRAY',.26,13,.74],leaves:['WET LEAVES',.22,9,.72],gravel:['LOOSE GRAVEL',.24,12,.76],dust:['DUSTY PATCH',.27,14,.79],works:['ROADWORKS',.17,2.8,1],loading:['LOADING BAY',.17,2.5,1],market:['MARKET ENCROACHMENT',.17,2.5,1],rock:['ROCKFALL',.19,2.1,1]};
       const ctxRng=Art.mulberry(raceSeed ^ 0x731cab9d), m=track.metresPerSegment;
-      for(const [frac,kind] of layouts[stage.id]||[]){
+      for(const [frac,kind] of stage.hazards||layouts[stage.id]||[]){
         const [label,r,metres,grip]=types[kind], hard=grip===1;
         const desired=Math.floor((frac+(ctxRng()-.5)*.015)*track.N);
         let idx=-1;
@@ -15417,7 +15437,7 @@ window.NFS_CAR_PHOTOS = {};
     const map = {
       karachi: 'Radio Pakistan · 101 FM', lahore: 'City FM 89 · Lahore',
       islamabad: 'FM 107 · Islamabad', peshawar: 'Radio Khyber · 98 FM',
-      quetta: 'Radio Balochistan · 92 FM', murree: 'Galiat FM · 101.6'
+      quetta: 'Radio Balochistan · 92 FM', murree: 'Galiat FM · 101.6', shuffle: 'GT97 · Shuffle'
     };
     return map[stage.radio] || map[stage.id] || 'Radio Pakistan · 101 FM';
   }
@@ -15616,7 +15636,7 @@ window.NFS_CAR_PHOTOS = {};
       }
     } catch (e) {}
     if (!zone && race) {
-      const list = FALLBACK_ZONES[race.stage.id];
+      const list = window.NFSTracks?.[race.stage.id]?.zones || FALLBACK_ZONES[race.stage.id];
       if (list && list.length) {
         const frac = (race.player.z % race.track.length) / race.track.length;
         zone = list.find(z => frac >= z.startFrac && frac < z.endFrac) || list[list.length - 1];
@@ -17214,7 +17234,7 @@ window.NFS_CAR_PHOTOS = {};
       }
     }
     const track=$('recordTrack').value,layout=$('recordLayout').value,mode=$('recordMode').value,laps=$('recordLaps').value,sort=$('recordSort').value;
-    const layoutOf=r=>r.route?.endsWith('-authentic1')?'authentic':'arcade';
+    const layoutOf=r=>/-authentic\d+$/.test(r.route)?'authentic':'arcade';
     let rows=all.filter(r=>(!track||r.track===track)&&(!layout||layoutOf(r)===layout)&&(!mode||r.mode===mode)&&(!laps||r.laps===+laps));
     if(sort==='lap')rows=rows.filter(r=>r.bestLap!==null).sort((a,b)=>a.bestLap-b.bestLap||b.when-a.when);
     else if(sort==='total')rows=rows.filter(r=>r.status==='Finished').sort((a,b)=>a.total-b.total||b.when-a.when);
@@ -17425,6 +17445,14 @@ window.NFS_CAR_PHOTOS = {};
   function updateChampProgress() {
     const el = $('champProgress');
     if (!el) return;
+    if(gameMode==='champ' && !el.children.length){
+      for(const stage of STAGES){
+        const marker=document.createElement('span');
+        marker.className='champ-track';
+        marker.textContent=stage.city;
+        el.appendChild(marker);
+      }
+    }
     el.style.display = (gameMode === 'champ') ? 'flex' : 'none';
     const round = save.champ.active ? save.champ.round : 0;
     [...el.children].forEach((ch, i) => {
@@ -17857,7 +17885,7 @@ window.NFS_CAR_PHOTOS = {};
     const selector=$('routeLayout'),supported=supportsAuthentic(rawStage)&&gameMode!=='multiplayer';
     if(selector.options?.[1])selector.options[1].disabled=!supported;
     selector.value=s.layout==='authentic'?'authentic':'arcade';
-    $('routeLayoutNote').textContent=supported?'Separate records, ghosts and medals for each layout.':gameMode==='multiplayer'?'Multiplayer currently uses Arcade circuits.':'Authentic terrain is being prepared for this circuit.';
+    $('routeLayoutNote').textContent=supported?'Separate records, ghosts and medals for each layout.':gameMode==='multiplayer'?'Multiplayer currently uses Arcade circuits.':rawStage.region?'Original Arcade circuit · fictional route and elevations.':'Authentic terrain is being prepared for this circuit.';
     if(s.id==='islamabad'&&s.layout==='authentic'){
       const note=$('routeLayoutNote');note.append(' · Geographic data © OpenStreetMap contributors, OpenCities, Overture and Open Buildings. ');
       const a=document.createElement('a');a.href='./credits.html#section-6';a.target='_blank';a.rel='noopener';a.textContent='Map credits';a.style.color='#f6c675';note.append(a);
@@ -17879,7 +17907,7 @@ window.NFS_CAR_PHOTOS = {};
     $('stageFeatures').innerHTML = (s.features || []).map(f => `<li>${f}</li>`).join('');
     const crumb = document.querySelector('#stageScreen .screen-crumb');
     if (crumb) crumb.textContent = gameMode === 'champ'
-      ? `Championship · Round ${String(save.champ.round + 1).padStart(2, '0')}`
+      ? `Championship · Round ${String(save.champ.round + 1).padStart(2, '0')} / ${STAGES.length}`
       : gameMode === 'time' ? 'Time trial · race your ghost'
       : gameMode === 'checkpoint' ? 'Checkpoint blitz · beat the clock'
       : gameMode === 'knockout' ? 'Knockout · last car out each lap'
@@ -18522,7 +18550,7 @@ window.NFS_CAR_PHOTOS = {};
     const head = document.querySelector('#champScreen .champ-head h2');
     const sub = document.querySelector('#champScreen .champ-sub');
     if (head) head.textContent = finished ? (save.champ.winner === 'You' ? 'Champion' : (save.champ.winner || 'Season Over')) : 'Championship';
-    if (sub) sub.textContent = finished ? (save.champ.winner === 'You' ? 'Six cities. One crown. Yours.' : `${save.champ.winner || 'Someone else'} takes the crown.`) : `Six cities · Round ${round + 1} of ${STAGES.length} · one crown`;
+    if (sub) sub.textContent = finished ? (save.champ.winner === 'You' ? 'Ten circuits. One crown. Yours.' : `${save.champ.winner || 'Someone else'} takes the crown.`) : `Ten circuits · Round ${round + 1} of ${STAGES.length} · one crown`;
     const pts = save.champ.points || {};
     const rows = Object.entries(pts).sort((a, b) => b[1] - a[1]);
     const myPts = pts.You || 0;
@@ -18728,7 +18756,7 @@ window.NFS_CAR_PHOTOS = {};
     const spot = document.querySelector('#mainMenu .spot-index');
     if (spot) spot.innerHTML = `${String(selectedCarIdx + 1).padStart(2, '0')} <i>/</i> ${CARS.length}`;
     const strap = document.querySelector('#splash .splash-strap');
-    if (strap) strap.textContent = `Six cities. ${CARS.length} rides. One long, loud night.`;
+    if (strap) strap.textContent = `Ten circuits. ${CARS.length} rides. One long, loud night.`;
     const heroIndex = document.querySelector('#mainMenu .spot-index');
     if (heroIndex) heroIndex.setAttribute('aria-label', `Car ${selectedCarIdx + 1} of ${CARS.length}`);
     ensureMenuCarCanvas();

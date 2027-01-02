@@ -10,16 +10,15 @@ const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Fl
 const road=new Float32Array((count+1)*6);
 let frames=0,vertices=0,maxVertices=0,elapsed=0,tagged=0,unknown=0;
 const sizes=new Set();
-for(const id of Object.keys(GTRoutesData)){
- require('../vendor/tracks/'+id+'.js');
- for(const layout of ['arcade','authentic']){
-  const stage={id,layout},r=GTRouteGeometry.get(stage),N=r.N,track={stage,route:r,N};
+for(const stage of require('./track-catalogue.cjs')){
+  const {id,layout}=stage,r=GTRouteGeometry.get(stage),N=r.N,track={stage,route:r,N};
   const profileCounts={};
   for(let ws=0;ws<N;ws++){
     const p=M.profile(id,layout,ws,N),l=M.lines(p,false);
     assert.ok(p===M.profile(id,layout,ws,N),'profile is not reused');
     assert.ok([1,2,3,4].includes(p.lanes));if(!p.oneway)assert.ok(p.lanes%2===0);
-    if(layout==='arcade')assert.ok(p.lanes===2||p.lanes===4);
+    if(id==='saltrange')assert.ok(p.lanes===3&&p.oneway);
+    else if(layout==='arcade')assert.ok(p.lanes===2||p.lanes===4);
     if(p.lanes===3)assert.ok(p.oneway,'three lane must be a one-way carriageway');
     assert.equal(l.filter(x=>x.kind==='edge').length,2);
     if(!p.oneway)assert.ok(l.some(x=>x.kind==='centre'&&Math.abs(x.x)<.13));
@@ -80,7 +79,6 @@ for(const id of Object.keys(GTRoutesData)){
   console.log(id,layout,JSON.stringify(profileCounts));
   const mat=mesh.material,geo=mesh.geometry;let retired=0;mat.addEventListener('dispose',()=>retired++);geo.addEventListener('dispose',()=>retired++);
   M.dispose(scene);assert.equal(scene.children.length,0);assert.equal(retired,2);
- }
 }
 function label(id,layout,base){return id+'/'+layout+'/'+base}
 assert.ok(sizes.has(2)&&sizes.has(3)&&sizes.has(4));

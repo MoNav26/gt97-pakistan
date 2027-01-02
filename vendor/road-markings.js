@@ -13,7 +13,8 @@
     islamabad:[[0,4,0],[.22,2,0],[.64,4,0],[.84,2,0]],
     peshawar:[[0,2,0],[.64,4,0]],
     quetta:[[0,2,0],[.4,4,0],[.62,2,0]],
-    murree:[[0,2,0]]
+    murree:[[0,2,0]],
+    saltrange:[[0,3,1]],gwadar:[[0,2,0],[.45,4,0],[.72,2,0]]
   });
   const pools=new WeakMap(), lineCache=new Map(), profileCache=Object.create(null);
   const wrap=(i,n)=>((i%n)+n)%n;
@@ -40,7 +41,7 @@
       }
       profileCache[key]=compiled;
     }
-    return compiled[wrap(station,N)];
+    return compiled[wrap(station+(root.GTRouteGeometry?.gridOffset(id,layout)||0),N)];
   }
   // Realistic widths, worn white lane/centre paint and yellow edges
   // consistent with Pakistan NHA road drawings. Two-way traffic has a
@@ -66,7 +67,9 @@
     geo.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));
     geo.setAttribute('color',new T.BufferAttribute(c,3).setUsage(T.DynamicDrawUsage));
     geo.setDrawRange(0,0);
-    const mat=new T.MeshStandardMaterial({name:'GT lane paint',vertexColors:true,roughness:.79,metalness:0,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    // The dynamic paint ribbon has no normal stream. r149 otherwise lights
+    // it with a zero normal (black paint). Use its actual triangle faces.
+    const mat=new T.MeshStandardMaterial({name:'GT lane paint',flatShading:T.REVISION==='149',vertexColors:true,roughness:.79,metalness:0,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
     const mesh=new T.Mesh(geo,mat);mesh.name='GT road lane paint';mesh.frustumCulled=false;mesh.receiveShadow=true;
     scene.add(mesh);
     return {geo,p,c,mesh,maxSegments,white:new T.Color(0xc4c2b5),yellow:new T.Color(0xb7a16a)};

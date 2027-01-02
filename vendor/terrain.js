@@ -127,7 +127,17 @@
   // several kilometres away fit inside the existing 1000 m camera far plane.
   // Scale the vertical component by exactly the same factor to retain the
   // apparent elevation angle. The skirt hides near cells behind road terrain.
-  function makeHorizon(T,id,low,detail,authentic=false,precise=false,route=null,centre=null) {
+  // Folded ridges at several scales. The outer glaciated range and the
+  // lower spurs on the opposite bank overlap as the camera climbs.
+  function karakoram(x,z,r,a){
+    const fold=scale=>1-Math.abs(2*noise((x+.48*z)/scale,(z-.37*x)/scale)-1);
+    const granite=.46*fold(780)+.31*fold(390)+.16*fold(177)+.07*fold(87);
+    const crest=1-Math.abs(Math.sin(a*5+.76*Math.sin(a*3)+.0006*r));
+    const front=smooth(1050,2010,r)*(1-smooth(2100,2840,r));
+    const back=smooth(1760,3400,r);
+    return -260+front*(405+510*granite)+back*(680+740*crest+1000*granite);
+  }
+  function makeHorizon(T,id,low,detail,authentic=false,precise=false,route=null,centre=null,course=null) {
     const dem=precise?root.GTAuthenticDEM[id]:atlas[id], values=atob(dem.data);
     const stride=precise?(low?2:1):(low && dem.half>32 ? 2 : 1);
     const half=precise?0:dem.half/stride;
@@ -158,6 +168,14 @@
         pos[v]=distance((i-half)*stride);
         pos[v+1]=dem.low+dem.step*sample-dem.altitude;
         pos[v+2]=distance((j-half)*stride);
+        if(course){
+          // Use the regional mesh spacing, with an original horizon instead of
+          // transplanting the parent city's DEM. Keep the inner road cut clear.
+          const x=pos[v],z=pos[v+2],r=Math.hypot(x,z),a=Math.atan2(x,z);
+          const ridges=.54+.25*Math.sin(7*a+r/620)+.16*Math.cos(13*a)+.22*noise(x/520,z/520);
+          const peak=course==='swat'?810:course==='saltrange'?510:x>0?0:210;
+          pos[v+1]=course==='hunza'?karakoram(x,z,r,a):-280+smooth(1400,3500,r)*(275+peak*ridges);
+        }
       }
     }
     const mountains=id==='islamabad'||id==='murree'||id==='quetta'||id==='peshawar';
@@ -172,6 +190,11 @@
       color(rgb,v,clamp((arid ? .24 : .04)+.46*spur+.3*patch+.2*altitude),
         (.54+.74*spur)*(.86+.28*hash(i,j)));
     }
+    if(course==='hunza')for(let v=0;v<pos.length;v+=3){
+      const snow=smooth(1050,1420,pos[v+1]+230*(noise(pos[v]/194,pos[v+2]/173)-.5));
+      rgb[v]*=.68;rgb[v+1]*=.93;rgb[v+2]=Math.min(255,rgb[v+2]*1.38);
+      for(let c=0;c<3;c++)rgb[v+c]+=Math.round((210+c*15-rgb[v+c])*snow);
+    }
     gridIndices(index,0,0,width,width-1,height-1);
     const geo=makeGeometry(T,pos,rgb,index);
     geo.setAttribute('edgeFade',new T.BufferAttribute(edgeFade,1));
@@ -180,7 +203,7 @@
       sun:{value:new T.Vector3(.5,.6,.4).normalize()},authentic:{value:precise?2:authentic?1:0},
       haze:{value:new T.Color(0x9eabb8)},
       weather:{value:0},night:{value:0},
-      exaggeration:{value:authentic?1:settings[id][3]},
+      exaggeration:{value:authentic||course?1:settings[id][3]},
       radius:{value:precise?Math.max(dem.width,dem.height)*dem.step:dem.radius}, detail:{value:detail},
       // Mip-average linear red of the local aerial or rock surface.
       rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
@@ -233,7 +256,9 @@
           // single constant clip depth lets large far polygons overwrite
           // nearby ridges and hide the outer road terrain.
           if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
-          else gl_Position.z=gl_Position.w*(.999991+.000007*remote);
+          // Arcade expansion horizons must sit behind the 310 m road
+          // window but in front of the opaque sky dome at 560 m.
+          else gl_Position.z=gl_Position.w*(${course?'.99943+.00009*remote':'.999991+.000007*remote'});
         }
       `,
       fragmentShader:`
@@ -339,7 +364,7 @@
     return clamp(spline(row(j-1),row(j),row(j+1),row(j+2),b),Math.min(...corners),Math.max(...corners));
   }
   function makeFoothills(T,track,low,centre,detail) {
-    const {route,stage:{id}}=track, {N,elevation,heading,east,north}=route;
+    const id=track.stage.region||track.stage.id, {route}=track, {N,elevation,heading,east,north}=route;
     const authentic=route.layout==='authentic'&&root.GTAuthenticDEM?.[id];
     const cell=authentic?(low?16:11):(low?17:11), span=authentic?(low?500:680):(low?220:300);
     const range=Math.ceil(span/cell), radius=range+3;
@@ -365,13 +390,13 @@
         }
       }
     }
-    const zoneTable=root.NFSTracks?.[id]?.zones || [];
+    const zoneTable=root.NFSTracks?.[track.stage.id]?.zones || [];
     // Map painted route zones to the nearest cut before building the grid.
     // Keep urban plots, lake banks and the carriageway clear. Grade down the
     // transition so neighbouring DEM cells never form a wall at a zone edge.
     const shore=new Uint8Array(N), natural=new Float32Array(N);
     const wooded=id==='islamabad'||id==='murree';
-    const desert=id==='quetta';
+    const desert=id==='quetta', hunza=track.stage.id==='hunza';
     for(let i=0;i<N;i++) {
       const z=zoneTable.find(z=>i/N>=z.startFrac && i/N<z.endFrac);
       if(!z) continue;
@@ -404,7 +429,10 @@
       // Route sampling uses lateral = dz*sin(heading) - deast*cos(heading).
       // In this grid x = -east. Keep the water on the same bank around bends.
       const wet=shore[k] && (x+east[k])*Math.cos(heading[k])+(z-north[k])*Math.sin(heading[k])>0;
-      const start=wet?123:42;
+      // Leave a shelf for the road and the river. Only the settled
+      // valley and its orchards widen appreciably.
+      const valley=hunza?smooth(.58,.63,k/N)*(1-smooth(.85,.94,k/N)):0;
+      const start=hunza?(wet?66:35+42*valley):wet?123:42;
       const ridge=1-Math.abs(2*noise(x/92,z/115)-1);
       const grit=noise(x/21,z/29);
       const broad=noise(x/162,z/126);
@@ -422,7 +450,11 @@
                  (1-smooth(.03,.26,Math.abs(branch-.48)))*.23;
         h+=natural[k]*amplitude*(.52+ridge*.61+grit*.23-1.29*channels);
       }
-      const lift=smooth(start,start+(wet ? 86 : 86-natural[k]*19),d);
+      if(hunza){
+        const slope=.56+.46*ridge+.30*broad+.18*grit-.36*channels;
+        h=Math.max(0,d-start)*slope*(1-.26*valley);
+      }
+      const lift=smooth(start,start+(hunza?26:wet?86:86-natural[k]*19),d);
       let y=elevation[k]-2.2+lift*h;
       if(authentic){
         const dem=sampleAuthentic(route,id,x,z);
@@ -443,7 +475,7 @@
       } else if(d<start)y=Math.min(y,ceiling[a]-3);
       // The route defines the local substrate only. Sink the edge of the
       // patch beneath the far field where distant map relief takes over.
-      if(!authentic)y-=smooth(span*.62,span*.86,d)*(Math.max(0,h)+22);
+      if(!authentic)y-=smooth(span*(hunza?.71:.62),span*.86,d)*(Math.max(0,h)+22);
       pos[v+1]=y-centre.y;
       const shade=channels*natural[k];
       color(rgb,v,clamp(.09+grit*.34+.43*ridge+.18*broad-shade*.37),
@@ -481,6 +513,7 @@
     if(detail.isDataTexture) mat.color.multiplyScalar(1.55);
     else if(authentic&&wooded) mat.color.setRGB(2.4,4.2,2.6);
     else if(wooded) mat.color.setRGB(3.6,6.65,id==='murree'?8.4:10.8);
+    else if(hunza) mat.color.setRGB(2.35,4.25,8.1);
     else if(desert) mat.color.setRGB(4.22,5.0,6.1);
     else mat.color.multiplyScalar(3.65);
     const mesh=new T.Mesh(geo,mat);
@@ -571,7 +604,7 @@
     pools.delete(scene);
   }
   function update(scene,track,path,base,behind,tier,nightFactor) {
-    const route=track?.route, id=track?.stage?.id, low=tier==='low';
+    const route=track?.route, id=track?.stage?.region||track?.stage?.id, low=tier==='low';
     let pool=pools.get(scene);
     if(pool && (pool.route!==route || pool.low!==low)) {
       dispose(scene);
@@ -587,7 +620,7 @@
       const detail=photo?.clone() || terrainGrain(T,id);
       if(photo) detail.repeat.set(2.8,2.8);
       const foothills=makeFoothills(T,track,low,centre,detail);
-      const horizon=makeHorizon(T,id,low,detail,authentic);
+      const horizon=makeHorizon(T,id,low,detail,authentic,false,null,null,track.stage.region && track.stage.id);
       // A separate geographically aligned mid/far terrain fills the gap
       // between the moving cut mesh and the very broad distance atlas.
       const precise=authentic?makeHorizon(T,id,low,detail,true,true,route,centre):null;

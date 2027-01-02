@@ -473,7 +473,7 @@
       const zone=mod.zones.find(a=>n/N>=a.startFrac&&n/N<a.endFrac)?.id;
       if(!zone)continue;
       const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
-      const wild=parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
+      const wild=(mod.id==='gwadar' && zone!=='harbour')||parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
       const orchard=zone==='urak-valley';
       const margalla=id==='islamabad'&&(zone==='margalla'||zone==='shakarparian');
       for(const side of [-1,1]){
@@ -768,18 +768,19 @@
   }
 
   function build(scene,track,T,surface,low) {
-    const route=track.route, id=track.stage.id, chunks=new Map();
+    const route=track.route, id=track.stage.region||track.stage.id, chunks=new Map();
     const mat=facade(T,id);
     const photoFacade=root.GTBenchmark?.active(id,0)&&root.GTBenchmark.facade(T,id);
     const artVersion=root.GTBenchmark?.version?.(id)||0;
-    const mod=root.NFSTracks[id];
-    const roofs=root.GTBlockModels?.[id];
+    const mod=root.NFSTracks[track.stage.id];
+    const roofs=root.GTBlockModels?.[track.stage.id];
     const roofMat=new T.MeshStandardMaterial({map:roofSurface(T),vertexColors:true,roughness:.88,side:T.DoubleSide});
     const finishes=[0xaaa295,id==='murree'?0x874c39:0x6b777d,0xdfd0b7,0x38454a,0x908679].map(hex=>new T.Color(hex));
     // Append only, preserving positional references into the Blosm roof export.
-    const extra=root.GTInfill?.[id];
+    const extra=root.GTInfill?.[track.stage.id];
     const matched=extra && extra.N===route.N && extra.start===route.start;
-    const originalRows=route.buildings.concat(matched?extra.buildings:[]);
+    const sourceRows=route.buildings.concat(matched?extra.buildings:[]);
+    const originalRows=route.shift?sourceRows.map(([n,...row])=>[(n+route.N-route.shift)%route.N,...row]):sourceRows;
     // v87 enables the verified low-rise near/middle-distance layers only
     // on the authentic Islamabad route. Comparison flags are local QA aids:
     // city-infill=off restores the predecessor, city-infill=near omits far tiles.

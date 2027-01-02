@@ -8,72 +8,92 @@ global.window=global.self=global;
 require('../vendor/gt-engine.js');
 for(const s of ['route-data','street-data','route-geometry','terrain'])require('../vendor/'+s+'.js');
 for(const s of ['authentic-dem','authentic-paths'])require('../assets/terrain-pipeline/'+s+'.js');
-// Measured live v88 centreline/height/heading fingerprints, quantized 0.1 mm.
-// This is a clearance-only repair: preserve original shapes, speed scale,
-// elevation and steering. Regenerate deliberately if a future route is redesigned.
+// v90 straight grids, quantized to 0.1 mm. Update only after verifying an
+// intentional design change against the previous dimensions and road reserves.
+const catalogue=require('./track-catalogue.cjs');
 const fingerprints={
   "karachi:arcade": {
     "N": 2960,
     "step": 2.4,
-    "sha": "2da548b421f0c33f833f06a877754a922437479b329d2f18aa3f876ab7bb5183"
+    "sha": "5ccfa814ceed578a3b69c8f23d0b0c9178d6dc660a31b215ca167278731f868f"
   },
   "karachi:authentic": {
     "N": 2960,
     "step": 1.831131,
-    "sha": "32b2c84b4654432c23d9a12055dc8dc275bcd58521048f487989a7c69fc86727"
+    "sha": "691110ad8fb3ee577cf2ba68768a3cc9c21f76d2fcb84285ee55df776127507d"
   },
   "lahore:arcade": {
     "N": 3560,
     "step": 2.4,
-    "sha": "204250cbd3c262f8aa51cabecd693272f0c7bfc3f3b0846801128651c36f0a8c"
+    "sha": "19bdcfe3f96dce1d0d87b57584a2cd8a2263d608938ae3f601e6d88557b53947"
   },
   "lahore:authentic": {
     "N": 3560,
     "step": 1.715278,
-    "sha": "209919578bc5d149140a268522abb1be69265abff9e5954559ee8b2804b25af2"
+    "sha": "fae5618971f0c108b2e785d025f7f805632b0bbd3631d35fda3ba0859d3cdf24"
   },
   "islamabad:arcade": {
     "N": 4104,
     "step": 2.4,
-    "sha": "013ca4abae50a9e768d1ba063c640631718c997e1063f65280ace931a6acc1f9"
+    "sha": "cce9024c5df46d927719889a1a9a90d7964dfd223e6c9e933719bcfd9ee55b8e"
   },
   "islamabad:authentic": {
     "N": 4104,
     "step": 1.688434,
-    "sha": "2cc1a47313b4f186cc8199bd9934841119fef6840e48b00d51008ba3f15eb230"
+    "sha": "d5605efc48c69ab3ecf75c1b27d9ca32c277860cd46e6eb67f76d94cb70b7df9"
   },
   "peshawar:arcade": {
     "N": 3240,
     "step": 2.4,
-    "sha": "ee8653fab83403ea9871a30235973b523c13ad46b8f6f664215dce172273b80e"
+    "sha": "27bb234b3e040f049e33ae82078ec3560ba75f2007b6e7d8d66d2b3fb34a0f61"
   },
   "peshawar:authentic": {
     "N": 3240,
     "step": 2.00741,
-    "sha": "5ba7f3eab0eaac3e3007eb396cbe7b8e65bbea1defcdf021b2e6f9be620b8b36"
+    "sha": "e00317786b38b69b07591b3bc407e0e8402ba6aaec425c97d806fddef49b26f7"
   },
   "quetta:arcade": {
     "N": 3536,
     "step": 2.4,
-    "sha": "61924bcdae5e6c25b32345ec2567ea76d8e58a8a27ad0ecae94a525cca89f7e9"
+    "sha": "79ce210bdc273b0d623b063061a6e413d201b63a76ed1350e5b2a685a7159dab"
   },
   "quetta:authentic": {
     "N": 3536,
     "step": 1.910504,
-    "sha": "495d17937819e7666e77993d6f415f01a3832b3e056a09ac85d8ea0b6b881235"
+    "sha": "dc71bb9c14f98d75ab5caea4fe1fa847cdcce8f9b1915f59379a9ee3fb99e319"
   },
   "murree:arcade": {
     "N": 2520,
     "step": 2.4,
-    "sha": "4ff8ea5f6b85372cf0b19a71d021536eaf3a12bc24bc88c84458a35494434e13"
+    "sha": "66c27146fc01228b1519c0bedc7f43ff9cb54749c767c765777635958a0a7639"
   },
   "murree:authentic": {
     "N": 2520,
     "step": 1.942238,
-    "sha": "c190cf63fb94526f9b18c8a0cea755c47de8ccbbed03cae93f8e52dbcb004213"
+    "sha": "91f2428d47081666322315755da5256dee05a2fa2d982ead2e8069bfbe68a623"
+  },
+  "gwadar:arcade": {
+    "N": 2736,
+    "step": 2.4,
+    "sha": "87fe2e27207b9fc8bb8e04b6fc3e68f47db11d8c7101333aadb5a505c8638222"
+  },
+  "saltrange:arcade": {
+    "N": 3840,
+    "step": 2.4,
+    "sha": "aee8aa39d6bf8e92b941d1cb79cdc51fcd332769c77a84efe6af98418a446094"
+  },
+  "swat:arcade": {
+    "N": 2736,
+    "step": 2.4,
+    "sha": "cf9d4dab631001a2d1adbfa79da97b42bbad1461e568b078752cd5eb41c8d61c"
+  },
+  "hunza:arcade": {
+    "N": 3752,
+    "step": 2.4,
+    "sha": "7ca0f341269439dda10185903cec4e7570bf1f317e2ad466bc9132a191073449"
   }
 };
-const ids=Object.keys(GTRoutesData),path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(171)]));
+const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(171)]));
 const scene=new THREE.Scene(),offsets=[-7.6,-5.7,-3.8,-1.9,0,1.9,3.8,5.7,7.6];
 let tested=0,comparisons=0;
 function fingerprint(r){
@@ -85,10 +105,8 @@ function fingerprint(r){
  }
  return h.digest('hex');
 }
-for(const id of ids){
- require('../vendor/tracks/'+id+'.js');
- for(const layout of ['arcade','authentic']){
-  const stage={id,layout},r=GTRouteGeometry.get(stage),{N,east,north,elevation,heading,left,right}=r;
+for(const stage of catalogue){
+  const {id,layout}=stage,r=GTRouteGeometry.get(stage),{N,east,north,elevation,heading,left,right}=r;
   const label=id+'/'+layout,expected=fingerprints[id+':'+layout];
   assert.equal(N,expected.N,label+' station count');
   assert.ok(Math.abs(r.step-expected.step)<5.1e-7,label+' route length scale');
@@ -132,7 +150,6 @@ for(const id of ids){
    console.log(label,tier,'road surface clearance >=',(-closest).toFixed(3),'m');
    GTTerrain.dispose(scene);
   }
- }
 }
-assert.equal(ids.length,6);
-console.log('Verified all 12 unchanged route shapes,',comparisons,'independent full-scan clearance values and',tested,'lane terrain/water samples.');
+assert.equal(catalogue.length,16);
+console.log('Verified all 16 route shapes,',comparisons,'independent full-scan clearance values and',tested,'lane terrain/water samples.');

@@ -48,6 +48,10 @@
     ]
   };
 
+  // Share foliage files only. City-specific monuments stay in their home circuits.
+  for(const [id,source] of Object.entries({gwadar:'karachi',saltrange:'quetta',swat:'murree',hunza:'quetta'}))
+    STAGE_FILES[id]=STAGE_FILES[source].filter(([key])=>/^(tree_|bush_)/.test(key));
+
   // Landmark ID -> { key, scale }
   const LANDMARK_MAP = {
     karachi:   { teentalwar: { key: 'karachi_teen_talwar', scale: 1.05 } },

@@ -938,6 +938,7 @@
   const cover = {karachi:'sand',lahore:'grass',islamabad:'meadow',peshawar:'gravel',quetta:'gravel',murree:'forest'};
   let pack;
   async function loadSurfaces(id) {
+    id=window.NFSTracks?.[id]?.region||id;
     if (pack?.id===id) return pack.ready;
     const previous=pack;
     const next={id,maps:{}};
@@ -964,6 +965,7 @@
     return next.ready;
   }
   function surfaceMap(id,kind) {
+    id=window.NFSTracks?.[id]?.region||id;
     if (pack?.id!==id) return null;
     const maps=pack.maps;
     if (kind==='cover') return maps[cover[id]];
@@ -2437,8 +2439,9 @@
   const markets=new Set(['anarkali','walled_city','qissa_khwani','khyber_bazaar','chowk_yadgar','supermarket','jinnah-road','mall-road','boatbasin']);
   const parks=new Set(['margalla','shakarparian','iqbal_park','faisalave']);
   function layout(track,id) {
-    const {N,segments}=track, mod=window.NFSTracks[id];
-    const pack=window.GTInfill?.[id];
+    const {N,segments}=track, key=track.stage?.id||id, mod=window.NFSTracks[key];
+    id=mod.region||id;
+    const pack=window.GTInfill?.[key];
     const period=pack?.N===N && pack.start===track.route?.start ? pack.period : null;
     const prev=plans.get(track);
     if(prev && prev.period===period)return prev;
@@ -2446,7 +2449,7 @@
     for(let n=12;n<N-10;n+=6) {
       const zone=mod.zones.find(a=>n/N>=a.startFrac && n/N<a.endFrac)?.id;
       if(!zone || ((zone==='bolan-pass'||zone==='kashmir-point') && n%160<26))continue;
-      const rural=(id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
+      const rural=(key==='gwadar' && zone!=='harbour') || (id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
       for(const side of [-1,1]){
         const idx=n*2+(side>0?1:0), bit=side>0?1:2;
         if(track.route?.layout!=='authentic' && side>0 && ['hanna-lake','clifton','dodarya'].includes(zone))continue;
@@ -2714,7 +2717,7 @@
     scenes.get(scene).setView(frustum,tier!=='low');
     for (const m of Object.values(pools)) m.count = 0;
 
-    const id = race.stage.id;
+    const id = race.stage.region||race.stage.id;
     const lots=layout(race.track,id);
     localBoards(id);
     B.city=id;
@@ -2731,11 +2734,12 @@
     const { xs, ys, zs, yaws } = path;
     const N = race.track.N;
     const low = tier === 'low';
+    const alpine=race.stage.id==='hunza';
     const coast = id === 'karachi';
     const hill = id === 'murree';
     const dry = id === 'quetta';
     const box = (x, y, z, w, h, d, c, yaw, roll, pitch) => put('box', x, y, z, w, h, d, c, yaw, roll, pitch);
-    const mod = window.NFSTracks[id];
+    const mod = window.NFSTracks[race.stage.id];
     // At Murree's existing rain density, by 86 segments (~206 metres)
     // the fog transmits less than 0.4% of the original surface contrast.
     // Keep nearby detail and the terrain silhouette untouched.
@@ -2807,7 +2811,7 @@
       const rockShelf=(x,y,z,w,h,d,col,yaw=0,roll=0,pitch=0)=>{
         if(window.GTRouteGeometry?.footprintClear(route,n,x,z,w+h*.08,d+h*Math.abs(Math.sin(pitch)),yaw)!==false)put('shelf',x,y,z,w,h,d,col,yaw,roll,pitch);
       };
-      const rural = (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
+      const rural = (race.stage.id==='gwadar' && zone!=='harbour') || (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
         zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
       const sea = race.track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zone);
       const vista = mod.landmarkPlacements?.find(l => Math.abs(l.frac * N - n) < 15);
@@ -2915,7 +2919,7 @@
         // Keep the beach and verge off the next carriageway at switchbacks.
         // A strip that crosses the inside radius would fold back on itself.
         const radius = side*sinTurn > 0 ? stepZ/(side*sinTurn) : Infinity;
-        const edge = Math.min(clearance, radius*.94, water ? (coast ? 105 : 90) : 49);
+        const edge = Math.min(clearance, radius*.94, water ? (coast ? 105 : alpine ? 65 : 90) : 49);
         if (edge > 12 && water && coast) {
           const beach = Math.min(32, edge);
           strip('verge', side*(12+beach)*.5, -.96, beach-12, 2, 0xffe4bd);
@@ -2988,7 +2992,7 @@
 
         // Overhead/side highway district signs
         if (n % 48 === 18 && side === -1) {
-          const mapped=window.GTGeoSignage?.get(id,route?.layout,n,N);
+          const mapped=window.GTGeoSignage?.get(race.stage.id,route?.layout,n,N);
           const label=mapped?'map|'+id+'|'+mapped.primary+'|'+mapped.secondary:id+Math.floor(f*3);
           if(mapped&&!pools[label])face(label,mapped.primary.toUpperCase(),mapped.secondary.toUpperCase(),'#07543e');
           box(at(9), y + 2.3, z, 0.15, 4.6, 0.15, 0x40484b);
@@ -3086,8 +3090,8 @@
         if (rural && !water && !lodgeSite && !compoundSite && clearance>38 && radius>44 && offset%6===0) {
           if ((hill || dry) && race.track.route?.layout!=='authentic') {
             const h = (dry ? 3.1 : 2.4) + (seed%10)*.54;
-            rockShelf(at(26),y-.27,z,8+seed%3,h,11,dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
-            if (!low && !far) rockShelf(at(18),y-.09,z,4,h*.35,6,dry?0xe4b799:0xaaa997,seed);
+            rockShelf(at(26),y-.27,z,8+seed%3,h,11,alpine ? 0xaab6c8 : dry ? 0xffd8b3:0xc5caba,(seed%9-4)*.08);
+            if (!low && !far) rockShelf(at(18),y-.09,z,4,h*.35,6,alpine?0xb8bbc3:dry?0xe4b799:0xaaa997,seed);
           }
           if (!dry) {
             for(let j=0;j<(far||low?1:2);j++) {
@@ -3321,7 +3325,7 @@
     const state=scenes.get(scene);
     if(!state)return;
     const {pools,put}=state, shade=pools.shade, start=shade.count;
-    const N=race.track.N, coast=race.stage.id==='karachi', lake=race.stage.id==='quetta';
+    const N=race.track.N, region=race.stage.region||race.stage.id, coast=region==='karachi', lake=region==='quetta';
     const zones=window.NFSTracks[race.stage.id].zones;
     for(const obj of props) {
       const tag=obj.userData, kind=tag.kind;

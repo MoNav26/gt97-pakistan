@@ -66,7 +66,7 @@ for(const city of ['karachi','lahore','islamabad','peshawar','quetta']){
   for(const layout of ['arcade','authentic']){
     save.settings.routeLayout=layout;
     const r=launch('time',city);drive(r);
-    const key=city+(layout==='arcade'?'-osm1':'-authentic1');
+    const key=city+(layout==='arcade'?'-osm1':city==='lahore'?'-authentic2':'-authentic1');
     assert.equal(r.track.recordKey,key);
     assert.ok(save.best[key].lap);
     assert.equal(save.ghosts[key].pts.at(-1)[1],r.track.length);

@@ -7,7 +7,7 @@
  * service-worker rejection.
  */
 const CACHE_PREFIX = 'nfs2pk-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v89.0`;
+const CACHE_NAME = `${CACHE_PREFIX}v90.0`;
 const GAME_ROOT = new URL(self.registration.scope);
 
 const shellPath = path => new URL(path, GAME_ROOT).toString();
@@ -21,7 +21,7 @@ const SHELL = [
   './manifest.webmanifest',
   './assets/app-icon.svg',
   './assets/attract/presentation.css',
-  ...['karachi','lahore','islamabad','peshawar','quetta','murree'].map(id=>'./assets/attract/'+id+'.webp'),
+  ...['karachi','lahore','islamabad','peshawar','quetta','murree','gwadar','saltrange','swat','hunza'].map(id=>'./assets/attract/'+id+'.webp'),
   './vendor/peerjs.min.js',
   './vendor/multiplayer.js',
   './vendor/race-loading.js',
@@ -38,6 +38,7 @@ const SHELL = [
   './vendor/route-data.js',
   './vendor/street-data.js',
   './vendor/route-geometry.js',
+  './vendor/tracks/expansion.js',
   './assets/terrain-pipeline/authentic-dem.js',
   './assets/terrain-pipeline/authentic-paths.js',
   './assets/terrain-pipeline/blocks.js',

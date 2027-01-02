@@ -14,6 +14,43 @@
       return v/sum;
     });
   }
+  function close(bearing) {
+    const N=bearing.length;
+    // Close the circuit by distributing residual displacement across tangents.
+    // Solve a two-dimensional least-squares system to retain constant segment length.
+    for (let pass=0; pass<5; pass++) {
+      let x=0,z=0,xx=0,xz=0,zz=0;
+      for (const h of bearing) {
+        const s=Math.sin(h), c=Math.cos(h);
+        x+=s; z+=c; xx+=c*c; xz-=c*s; zz+=s*s;
+      }
+      if (Math.hypot(x,z)<1e-7) break;
+      const det=xx*zz-xz*xz;
+      const a=(zz*x-xz*z)/det, b=(xx*z-xz*x)/det;
+      for (let i=0; i<N; i++) bearing[i] += b*Math.sin(bearing[i])-a*Math.cos(bearing[i]);
+    }
+  }
+  // Protect the last approach, staggered field and launch. Ease the change
+  // into both shoulders. A common bearing survives the closure solve exactly.
+  function straighten(bearing) {
+    const N=bearing.length, at=i=>(i+N)%N;
+    let x=0,z=0;
+    for(let i=-34;i<=64;i++){
+      const h=bearing[at(i)],t=Math.min(1,(i+34)/16,(64-i)/16);
+      const weight=t*t*(3-2*t);
+      x+=weight*Math.sin(h);z+=weight*Math.cos(h);
+    }
+    const target=Math.atan2(x,z);
+    for(let i=-34;i<=64;i++){
+      const t=Math.min(1,(i+34)/16,(64-i)/16);
+      const j=at(i);
+      bearing[j]+=angle(target-bearing[j])*t*t*(3-2*t);
+    }
+    close(bearing);
+  }
+  function gridOffset(id,layout){
+    return layout==='authentic' && id==='lahore'?72:0;
+  }
   function get(stage) {
     const id = stage.id;
     const fit=root.GTAuthenticPaths?.[id];
@@ -52,19 +89,7 @@
     }
     const bias = Math.atan2(correctionX,correctionZ);
     for (let i=0; i<N; i++) bearing[i] += bias;
-    // Close the circuit by distributing residual displacement across tangents.
-    // Solve a two-dimensional least-squares system to retain constant segment length.
-    for (let pass=0; pass<5; pass++) {
-      let x=0,z=0,xx=0,xz=0,zz=0;
-      for (const h of bearing) {
-        const s=Math.sin(h), c=Math.cos(h);
-        x+=s; z+=c; xx+=c*c; xz-=c*s; zz+=s*s;
-      }
-      if (Math.hypot(x,z)<1e-7) break;
-      const det=xx*zz-xz*xz;
-      const a=(zz*x-xz*z)/det, b=(xx*z-xz*x)/det;
-      for (let i=0; i<N; i++) bearing[i] += b*Math.sin(bearing[i])-a*Math.cos(bearing[i]);
-    }
+    close(bearing);
     // OSRM often returns to its first waypoint on the opposite carriageway.
     // Put the grid on a nearby straight, with room for the full field.
     let start=arcade?.start??0, score=Infinity;
@@ -81,20 +106,21 @@
       for (let i=0; i<N; i++) a[i]=copy[(i+start)%N];
     }
     let routeStep=step,originE=0,originN=0;
+    // Lahore's fitted seam crosses a hairpin. Advance only that grid and
+    // rebase station-indexed assets, leaving the geographic datum intact.
+    const shift=gridOffset(id,authentic?"authentic":"arcade");
     if(authentic){
-      // The offline solver fits the GPS centreline while enforcing local
-      // curvature and separation. Redundant backtracking turns are rounded
-      // rather than displacing entire neighbourhoods.
-      originE=fit.east[0];originN=fit.north[0];
+      originE=fit.east[shift];originN=fit.north[shift];
       let perimeter=0;
       for(let i=0;i<N;i++){
-        east[i]=fit.east[i]-originE;north[i]=fit.north[i]-originN;
-        heights[i]=fit.elevation[i];
-        const j=(i+1)%N,dx=fit.east[j]-fit.east[i],dz=fit.north[j]-fit.north[i];
+        const k=(i+shift)%N,j=(k+1)%N;
+        heights[i]=fit.elevation[k];
+        const dx=fit.east[j]-fit.east[k],dz=fit.north[j]-fit.north[k];
         bearing[i]=Math.atan2(dx,dz);perimeter+=Math.hypot(dx,dz);
       }
       routeStep=perimeter/N;
     }
+    straighten(bearing);
     const heading = bearing.map((h,i) => h-angle(h-bearing[(i+N-1)%N])*.5);
     const turn = heading.map((h,i) => angle(heading[(i+1)%N]-h));
     const elevation = smooth(heights, authentic ? 12 : id==='murree' ? 43 : 24);
@@ -116,8 +142,13 @@
     const map = [];
     let x=0,z=0;
     for (let i=0; i<N; i++) {
-      if(!authentic){east[i]=x; north[i]=z;x+=step*Math.sin(bearing[i]); z+=step*Math.cos(bearing[i]);}
+      east[i]=x; north[i]=z; x+=routeStep*Math.sin(bearing[i]); z+=routeStep*Math.cos(bearing[i]);
       if(i%8===0)map.push([east[i],-north[i]]);
+    }
+    // Preserve the survey anchor beyond the eased grid, especially on the
+    // Murree slopes where the lateral change at station zero is several metres.
+    if(authentic && id==='murree'){
+      originE=fit.east[64]-east[64];originN=fit.north[64]-north[64];
     }
     map.push([0,0]);
     // Clearance to the next visible leg, measured along each roadside normal.
@@ -157,7 +188,9 @@
     const banks=(authentic?[]:(root.NFSTracks?.[id]?.zones||[])).filter(z=>
       ['clifton','dodarya','hanna-lake'].includes(z.id));
     let last=-100;
-    if (streets?.N===N) for (const [n,mask] of streets.crossings) {
+    const crossings=streets?.N===N?streets.crossings:[];
+    const ordered=shift?crossings.map(([n,m])=>[(n+N-shift)%N,m]).sort((a,b)=>a[0]-b[0]):crossings;
+    for (const [n,mask] of ordered) {
       if (n<25 || n>N-25 || n-last<47) continue;
       for (const delta of [0,1,-1,2,-2,3,-3,4,-4]) {
         const i=n+delta;
@@ -172,7 +205,7 @@
         break;
       }
     }
-    const route = {N,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN};
+    const route = {N,shift,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN};
     routeBins.set(route,bins);
     cache.set(key,route);
     return route;
@@ -218,5 +251,5 @@
         }
     if(cache.size<20000)cache.set(key,clear);return clear;
   }
-  root.GTRouteGeometry={get,sample,footprintClear};
+  root.GTRouteGeometry={get,sample,footprintClear,gridOffset};
 })(window);

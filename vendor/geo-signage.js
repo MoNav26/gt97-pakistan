@@ -7,9 +7,16 @@
   function get(city,layout,station,N){
     const src=data[city], label=cityLabels[city]||String(city||'Pakistan');
     const generic={road:'',near:'',primary:label+' streets',secondary:label+' circuit',city:label,displayId:city+'-0'};
-    if(!src)return generic;
+    if(!src){
+      const track=root.NFSTracks?.[city];
+      if(!track?.region)return generic;
+      const f=((station%N+N)%N)/N;
+      const sector=track.zones.find(z=>f>=z.startFrac&&f<z.endFrac);
+      return sector?{...generic,city:track.city,primary:sector.name,secondary:track.city,displayId:city+'-'+sector.id}:generic;
+    }
     const mode=layout==='authentic'?'authentic':'arcade', count=src.count;
-    const n=((station%N+N)%N)/N*count, rows=src.modes[mode];
+    const shift=root.GTRouteGeometry?.gridOffset?.(city,layout)||0;
+    const n=(((station%N+N)%N)/N*count+shift)%count, rows=src.modes[mode];
     let lo=0,hi=rows.length-1;
     while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(rows[mid][0]<=n)lo=mid;else hi=mid-1;}
     const [at,road,near]=rows[lo], hasNear=near&&near.toLowerCase()!==label.toLowerCase();
@@ -20,7 +27,7 @@
     return {road,near,primary,secondary,city:label,displayId:city+'-'+mode+'-'+Math.floor(n/count*sectors)};
   }
   function zone(stage,station,N,original){
-    if(!stage||!original)return original;
+    if(!stage||!original||stage.region)return original;
     const s=get(stage.id,stage.layout,station,N);
     // Original id retained for weather/audio and authored stage mechanics.
     return {...original,name:s.primary,subtitle:s.road?(s.near&&s.near!==s.city?'Near '+s.near+' · '+s.city:s.city+' · mapped road'):s.secondary,displayId:s.displayId};
