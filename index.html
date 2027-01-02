@@ -11423,7 +11423,7 @@ window.NFS_TIPS = [
     if (radio && !radio.stopped && radio.id === key) return;
     stopRadioInternal(fade || 0.6);
     try {
-      if(!synthOnly && /^https?:$/.test(global.location?.protocol) && ctx.createMediaElementSource) {
+      if(!synthOnly && global.navigator?.onLine!==false && /^https?:$/.test(global.location?.protocol) && ctx.createMediaElementSource) {
         try { playCut(key); return; } catch(e) { stopRadioInternal(0); }
       }
       radio = new Radio(pickTrack(key));
