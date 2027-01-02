@@ -912,16 +912,13 @@
     const side=sideKey==='left' ? -1 : 1;
     const h=roadsideSeed(ws,side);
     const choice=list[h%list.length];
-    if (!/^(sign|billboard|overheadbanner)$/i.test(choice)) return choice;
-    // Keep one dominant advertising face per stretch, leaving sight lines open.
-    const step=PERF.propStep||6;
-    for(let d=step;d<=24;d+=step) {
-      const prior=list[roadsideSeed(ws-d,side)%list.length];
-      if (/^(sign|billboard|overheadbanner)$/i.test(prior)) {
-        const other=list.filter(k=>!/^(sign|billboard|overheadbanner)$/i.test(k));
-        return other.length ? other[(h>>>8)%other.length] : choice;
-      }
-    }
+    const isBoard=k=>/^(sign|billboard|overheadbanner|neonsign)$/i.test(k);
+    if (!isBoard(choice)) return choice;
+    // Districts owns the single stretch-entrance/exit placement policy.
+    // Decorative route-board props used to duplicate a location every few
+    // metres and on both sides, competing with curve warnings. Keep the
+    // original non-board art selection; safety chevrons are independent.
+    if(window.GTGeoSignage?.placeRoadBoard)return null;
     return choice;
   }
 
@@ -3940,7 +3937,7 @@
             const leftSpan = isSpanningProp(leftKind);
             const rightSpan = isSpanningProp(rightKind);
             const slot = (kind, side) => {
-              if (retiredBuilding.test(kind)) return null;
+              if (!kind || retiredBuilding.test(kind)) return null;
               // Giant decorative cliff meshes predate the real DEM. Their
               // separated dodecahedron/rock cap can float above a road cut.
               if(track.route?.layout==='authentic'&&/cliffoutcrop/i.test(kind))return null;

@@ -531,6 +531,19 @@
     else if(hunza) mat.color.setRGB(2.35,4.25,8.1);
     else if(desert) mat.color.setRGB(4.22,5.0,6.1);
     else mat.color.multiplyScalar(3.65);
+    // A fogged opaque edge on the cropped fine DEM can otherwise hide the
+    // surveyed mountain behind it. Blend the two actual elevation layers with
+    // a stable screen-door coverage transition; retain opaque depth near road.
+    if(authentic&&root.GTAuthenticDEM?.[course]?.wide){
+      mat.onBeforeCompile=shader=>{
+        shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <project_vertex>','#include <project_vertex>\ngtCutOffset=((modelMatrix*vec4(transformed,1.0)).xz-cameraPosition.xz);');
+        shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+          float gtCoverage=1.0-smoothstep(${low?'200.0,400.0':'260.0,480.0'},length(gtCutOffset));
+          float gtThreshold=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
+          if(gtCoverage<=gtThreshold)discard;`);
+      };
+      mat.customProgramCacheKey=()=>low?'gt-survey-cut-low':'gt-survey-cut-high';
+    }
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
     mesh.frustumCulled=false;
@@ -639,7 +652,11 @@
       const horizon=makeHorizon(T,id,low,detail,authentic,false,route,centre,course);
       // A separate geographically aligned mid/far terrain fills the gap
       // between the moving cut mesh and the very broad distance atlas.
-      const precise=authentic?makeHorizon(T,id,low,detail,true,true,route,centre,course):null;
+      // The new expansion has a continuous real wide-range surveyed DEM. Its
+      // uncompressed near cut already supplies fine detail. Do not layer the
+      // old separately compressed transparent patch over it: that creates
+      // a discontinuous floating underside on steep Hunza valleys.
+      const precise=authentic&&!root.GTAuthenticDEM?.[track.stage.id]?.wide?makeHorizon(T,id,low,detail,true,true,route,centre,course):null;
       const group=new T.Group();
       group.name='Terrain · '+id;
       group.add(foothills.mesh,horizon);

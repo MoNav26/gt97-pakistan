@@ -2760,6 +2760,8 @@
     const basin=coast?'sea':'lake';
     const river=pools[basin]?.material;
     const route=race.track.route;
+    const boardPlan=window.GTGeoSignage?.roadBoards?.(race.stage.id,route?.layout,N,route?.step);
+    const boardPadding=Math.ceil(14/(route?.step||2.4));
     const yaw=(route?.heading[base] || 0)+yaws[behind], c=Math.cos(yaw), s=Math.sin(yaw);
     scenes.get(scene).setSurfaces(id,route,base,c,s,xs[behind],zs[behind],ys[behind]);
     if (river && route && (coast || dry)) {
@@ -2999,7 +3001,7 @@
         if (n % 6 === 0 && k > 0) put('light', at(7.44), y + 0.036, z, 0.11, 0.04, 0.19, 0xffc958);
 
         // Overhead/side highway district signs
-        if (n % 48 === 18 && side === -1) {
+        if (side === -1 && (boardPlan?boardPlan.has(n):n%48===18)) {
           const mapped=window.GTGeoSignage?.get(race.stage.id,route?.layout,n,N);
           const label=mapped?'map|'+id+'|'+mapped.primary+'|'+mapped.secondary:id+Math.floor(f*3);
           if(mapped&&!pools[label])face(label,mapped.primary.toUpperCase(),mapped.secondary.toUpperCase(),'#07543e');
@@ -3014,7 +3016,9 @@
         // staggered shade trees clear of the signs and racing surface.
         const avenue=coast && !dryCoast && !water && zone!=='clifton' && zone!=='dodarya';
         const spacing = dryCoast ? 31 : avenue ? 7 : !hasTreeModels ? 8 : coast ? 10 : hill ? 9 : 11;
-        const treeSlot = !gallery && !reserved && n % 14 !== 0 && n % 48 !== 18 &&
+        let nearBoard=!boardPlan&&n%48===18;
+        if(side===-1&&boardPlan)for(let a=-boardPadding;a<=boardPadding&&!nearBoard;a++)nearBoard=boardPlan.has((n+N+a)%N);
+        const treeSlot = !gallery && !reserved && n % 14 !== 0 && !nearBoard &&
           (bench&&rural ? (offset%11===2&&seed%7!==1 || offset%17===5&&seed%5<=1) : offset%spacing===2);
         const gust=(race.fx?.gust||0)*.35+wet*.43;
         const sway = (.021+gust*.025)*Math.sin(time*1.63+n*.19)+.014*Math.sin(time*2.62+seed*.37);
