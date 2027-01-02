@@ -78,15 +78,19 @@
     const state={uniforms,data,tex,last:-1};
     materials.set(mat,state);
     const baseShader=mat.onBeforeCompile;
+    const baseNorm=(T.ShaderChunk?.normal_fragment_begin||'').includes('nonPerturbedNormal')
+      ?'nonPerturbedNormal':'geometryNormal';
     mat.onBeforeCompile=shader=>{
       baseShader.call(mat,shader);
       Object.assign(shader.uniforms,uniforms);
       shader.vertexShader='varying vec2 gtRoad;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n gtRoad=uv;');
-      shader.fragmentShader='varying vec2 gtRoad; uniform sampler2D gtFilm,gtRealAsphalt; uniform float gtFirst,gtRain,gtPhotoReady;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',film)
+      shader.fragmentShader='varying vec2 gtRoad; uniform sampler2D gtFilm,gtRealAsphalt; uniform float gtFirst,gtRain,gtPhotoReady;\n'+shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>',film)
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP\n if(gtPuddle>0.01) normal=normalize(mix(normal,${baseNorm},gtPuddle*0.88));\n#endif`)
         // The opaque scene target's spare alpha is a per-pixel water mask.
-        .replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=1.-.86*gtWater;');
+        .replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=1.-.88*gtWater;');
     };
-    mat.customProgramCacheKey=()=> 'gt-road-film-2';
+    mat.customProgramCacheKey=()=> 'gt-road-film-3';
     mat.needsUpdate=true;
   }
   const film=`
@@ -109,16 +113,20 @@
     diffuseColor.rgb*=1.+grit*mix(.62,.19,gtPhotoReady)+repairs*mix(.125,.075,gtPhotoReady);
     diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.69,.60),shoulder*.75);
     float gtWater=0.;
+    float gtPuddle=0.;
     if(gtRain>.01){
       vec2 sampleUV=vec2(gtRoad.x,(gtRoad.y*8.-gtFirst)/256.);
       vec2 film=texture2D(gtFilm,sampleUV).rg;
       float rut=film.r;
-      float ripple=grit*.85+repairs*.10;
-      float pool=smoothstep(.19,.75,film.g+ripple);
-      float water=clamp(gtRain*(.69+pool*.67)*(1.-.90*rut),0.,1.);
-      gtWater=water;
-      roughnessFactor=mix(max(.5,roughnessFactor),.095,water);
-      diffuseColor.rgb*=1.-water*.49+rut*.16;
+      float ripple=grit*.75+repairs*.12;
+      float basin=sin(roadM.y*.13+roadM.x*.31)*.20+cos(roadM.y*.29-roadM.x*.47)*.13;
+      float damp=clamp(gtRain*(1.-.52*rut),0.,1.);
+      float puddle=smoothstep(.34,.78,film.g+ripple+basin)*smoothstep(.08,.42,gtRain)*(1.-.92*rut);
+      gtPuddle=puddle;
+      gtWater=clamp(puddle*.92+damp*.06,0.,1.);
+      float dampRough=mix(max(.62,roughnessFactor),.58,damp);
+      roughnessFactor=mix(dampRough,.078,puddle);
+      diffuseColor.rgb*=1.-damp*.32-puddle*.18+rut*.14;
     }
   `;
   function update(T,mat,race,continuous,base){

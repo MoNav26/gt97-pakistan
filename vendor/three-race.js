@@ -4758,8 +4758,16 @@
         const groundBounce=({karachi:0x6b6859,lahore:0x78664f,islamabad:0x57644d,peshawar:0x766250,quetta:0x8b7253,murree:0x53604e})[race.stage.id]||0x666b62;
         tc.tmp2.setHex(0x223240);
         S.hemi.groundColor.copy(tc.tmp2).lerp(tc.tmp1.setHex(groundBounce),.36*(1-nightFac)*(1-.42*wetSky));
+      } else {
+        const wetSky = Math.min(1, Math.max(0, race.fx?.rain || 0));
+        if (wetSky > 0.15) {
+          const rK = Math.min(1, (wetSky - 0.15) / 0.75);
+          S.sun.intensity *= 1 - 0.18 * rK;
+          S.hemi.intensity *= 1 + 0.12 * rK;
+        }
       }
-      window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac);
+      const rainForTerrain = (race.fx && typeof race.fx.rain === 'number') ? race.fx.rain : (race.stage && race.stage.weather === 'rain' ? 0.85 : 0);
+      window.GTTerrain?.update(S.scene,track,BUF,baseIdx,LOOK_BEHIND,PERF.tier,nightFac,rainForTerrain);
       window.GTCityBlocks?.update(S.scene, track, BUF, baseIdx, LOOK_BEHIND, PERF.tier==='low');
       // Ground slight night darkening
       const gBright = 1 - nightFac * 0.55;
@@ -4829,13 +4837,14 @@
     S.rainLines.visible = rainOn;
     if (S.rainFarLines) S.rainFarLines.visible = rainOn;
 
-    // Richer wet-road specular sheen when fx.rain > 0.25 (smooth mirror-like damp asphalt!)
+    // Bimodal wet-road response: keep damp tarmac matte & textured while
+    // road-film.js drops standing puddles to mirror-smooth roughness.
     if (S.roadMat) {
-      const wet = Math.max(0, Math.min(1, (rainAmt - 0.25) / 0.65));
-      S.roadMat.roughness = S.baseRoadRoughness + (0.50 - S.baseRoadRoughness) * wet;
+      const wet = Math.max(0, Math.min(1, (rainAmt - 0.15) / 0.70));
+      S.roadMat.roughness = S.baseRoadRoughness + (0.66 - S.baseRoadRoughness) * wet;
       S.roadMat.metalness = S.baseRoadMetalness * (1 - wet);
       if (S.roadMat.normalMap && S.roadMat.normalScale) {
-        S.roadMat.normalScale.setScalar(S.baseRoadNormalScale * (1 - wet * 0.55));
+        S.roadMat.normalScale.setScalar(S.baseRoadNormalScale * (1 - wet * 0.22));
       }
     }
 

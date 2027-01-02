@@ -30,6 +30,8 @@
     contactTex: null,
     floor: null,
     road: null, roadMode: false, roadTexture: null, keyBase: 1.36, wheelRoll: 0,
+    studioMode: 'garage',
+    monsoon: null,
     modelMetrics: null,
     extraDispose: []
   };
@@ -109,25 +111,355 @@
     road.rotation.x=-Math.PI/2;road.position.y=-.07;road.receiveShadow=true;
     STATE.roadTexture=map;STATE.road=road;STATE.scene.add(road);
   }
-  function configureRoad(opts) {
-    const road=opts.studio==='road', changing=road!==STATE.roadMode;
-    if(road&&!STATE.road)createAttractRoad(window.THREE);
-    if(STATE.road)STATE.road.visible=road;
-    if(STATE.floor)STATE.floor.visible=!road;
-    if(STATE.turntable)STATE.turntable.visible=!road;
-    if(changing){
-      STATE.roadMode=road;STATE.camDist=0;STATE.yaw=null;STATE.lastDrawKey='';
-      if(!road)for(const w of STATE.carGroup?.userData?.wheels||[])w.rotation.x=0;
+  function makeMonsoonRoadTextures(T) {
+    const W = 512, H = 512;
+    const diffCv = document.createElement('canvas'); diffCv.width = W; diffCv.height = H;
+    const d = diffCv.getContext('2d');
+    const puddleCv = document.createElement('canvas'); puddleCv.width = W; puddleCv.height = H;
+    const p = puddleCv.getContext('2d');
+
+    d.fillStyle = '#1b1e23'; d.fillRect(0, 0, W, H);
+    p.fillStyle = '#101010'; p.fillRect(0, 0, W, H);
+
+    let seed = 1300;
+    const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+    // Asphalt aggregate grain + subtle dark wear bands
+    for (let i = 0; i < 22000; i++) {
+      const g = 18 + Math.floor(rand() * 40);
+      d.fillStyle = 'rgba(' + g + ',' + (g + 2) + ',' + (g + 5) + ',0.32)';
+      d.fillRect(rand() * W, rand() * H, 1 + rand() * 2, 1 + rand() * 2);
     }
-    const light=road?Math.max(.12,Math.min(1,opts.daylight??1)):1;
-    STATE.renderer.toneMappingExposure=road ? .50+light*.52 : 1.02;
-    STATE.keyLight.intensity=STATE.keyBase*(road ? .25+.75*light : 1);
-    STATE.keyLight.color.set(road&&light<.45?0xc4d7ff:road&&light<.75?0xffba76:0xfff0d8);
-    if(STATE.roadTexture)STATE.roadTexture.offset.x=road?(opts.t||0)*2.15:0;
-    if(STATE.road)STATE.road.material.color.setScalar(.22+.78*light);
-    STATE.renderer.shadowMap.autoUpdate=!road;
-    if(changing)STATE.renderer.shadowMap.needsUpdate=true;
-    return road;
+    // Subtle weathered road lane paint near edges
+    d.fillStyle = 'rgba(182,178,165,0.42)';
+    d.fillRect(28, 0, 5, H); d.fillRect(W - 33, 0, 5, H);
+    d.fillStyle = 'rgba(170,162,138,0.28)';
+    for (let y = 0; y < H; y += 96) d.fillRect(W / 2 - 2, y, 4, 48);
+
+    // Organic high-contrast puddle basins (bright = mirror water, dark = damp matte bitumen)
+    const puddles = [
+      [W * 0.50, H * 0.52, 128, 175, 0.96],
+      [W * 0.34, H * 0.64, 92, 130, 0.88],
+      [W * 0.66, H * 0.44, 108, 145, 0.92],
+      [W * 0.48, H * 0.24, 118, 92, 0.80],
+      [W * 0.54, H * 0.80, 132, 98, 0.86],
+      [W * 0.24, H * 0.30, 74, 112, 0.72],
+      [W * 0.77, H * 0.70, 82, 116, 0.78]
+    ];
+    for (const [cx, cy, rx, ry, alpha] of puddles) {
+      p.save(); p.translate(cx, cy); p.scale(1, ry / rx);
+      const gr = p.createRadialGradient(0, 0, rx * 0.14, 0, 0, rx);
+      gr.addColorStop(0, 'rgba(255,255,255,' + alpha + ')');
+      gr.addColorStop(0.55, 'rgba(235,235,235,' + (alpha * 0.82) + ')');
+      gr.addColorStop(0.82, 'rgba(120,120,120,' + (alpha * 0.35) + ')');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      p.fillStyle = gr; p.beginPath(); p.arc(0, 0, rx, 0, Math.PI * 2); p.fill();
+      p.restore();
+      d.save(); d.translate(cx, cy); d.scale(1, ry / rx);
+      const gd = d.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+      gd.addColorStop(0, 'rgba(10,13,18,0.46)');
+      gd.addColorStop(0.75, 'rgba(10,13,18,0.22)');
+      gd.addColorStop(1, 'rgba(10,13,18,0)');
+      d.fillStyle = gd; d.beginPath(); d.arc(0, 0, rx, 0, Math.PI * 2); d.fill();
+      d.restore();
+    }
+    // Fine edge mottling so puddle borders break up organically
+    for (let i = 0; i < 90; i++) {
+      const x = rand() * W, y = rand() * H, r = 8 + rand() * 26;
+      const g = p.createRadialGradient(x, y, 0, x, y, r);
+      const dark = rand() > 0.45;
+      g.addColorStop(0, dark ? 'rgba(12,12,12,0.55)' : 'rgba(240,240,240,0.42)');
+      g.addColorStop(1, dark ? 'rgba(12,12,12,0)' : 'rgba(240,240,240,0)');
+      p.fillStyle = g; p.beginPath(); p.arc(x, y, r, 0, Math.PI * 2); p.fill();
+    }
+
+    const diff = new T.CanvasTexture(diffCv);
+    if ('colorSpace' in diff) diff.colorSpace = T.SRGBColorSpace;
+    else diff.encoding = T.sRGBEncoding;
+    diff.wrapS = diff.wrapT = T.RepeatWrapping;
+    diff.anisotropy = 4; diff._nfsOwned = true;
+    const puddle = new T.CanvasTexture(puddleCv);
+    puddle.wrapS = puddle.wrapT = T.RepeatWrapping;
+    puddle.anisotropy = 4; puddle._nfsOwned = true;
+    return { diff, puddle };
+  }
+
+  function makeHeadSpillTexture(T) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 256, 256);
+    for (const bx of [82, 174]) {
+      const g = c.createRadialGradient(bx, 224, 6, bx, 108, 138);
+      g.addColorStop(0, 'rgba(255,232,175,0.62)');
+      g.addColorStop(0.32, 'rgba(255,216,148,0.28)');
+      g.addColorStop(0.72, 'rgba(195,205,210,0.08)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(bx - 18, 250); c.lineTo(bx - 92, 0); c.lineTo(bx + 92, 0); c.lineTo(bx + 18, 250); c.closePath();
+      c.fill();
+    }
+    const t = new T.CanvasTexture(cv);
+    if ('colorSpace' in t) t.colorSpace = T.SRGBColorSpace;
+    else t.encoding = T.sRGBEncoding;
+    t._nfsOwned = true;
+    return t;
+  }
+
+  function ensureMonsoon(T) {
+    if (STATE.monsoon) return STATE.monsoon;
+    const group = new T.Group();
+    const { diff, puddle } = makeMonsoonRoadTextures(T);
+    const refRT = new T.WebGLRenderTarget(512, 256, {
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      format: T.RGBAFormat
+    });
+    const refCam = new T.PerspectiveCamera(32, 16 / 9, 0.1, 60);
+    const refVP = new T.Matrix4();
+
+    const roadMat = new T.ShaderMaterial({
+      uniforms: {
+        tDiff: { value: diff },
+        tPuddle: { value: puddle },
+        tReflect: { value: refRT.texture },
+        uReflectVP: { value: refVP },
+        uCamPos: { value: new T.Vector3() },
+        uTime: { value: 0 },
+        uWet: { value: 1 },
+        uFogColor: { value: new T.Color(0x16202c) },
+        uRefValid: { value: 0 }
+      },
+      vertexShader: [
+        'uniform mat4 uReflectVP;',
+        'varying vec2 vUv;',
+        'varying vec3 vWorldPos;',
+        'varying vec4 vRefClip;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorldPos = wp.xyz;',
+        '  vRefClip = uReflectVP * wp;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+        'precision highp float;',
+        '#else',
+        'precision mediump float;',
+        '#endif',
+        'uniform sampler2D tDiff, tPuddle, tReflect;',
+        'uniform vec3 uCamPos, uFogColor;',
+        'uniform float uTime, uWet, uRefValid;',
+        'varying vec2 vUv;',
+        'varying vec3 vWorldPos;',
+        'varying vec4 vRefClip;',
+        'void main() {',
+        '  vec2 uv = vWorldPos.xz * 0.11 + vec2(0.5);',
+        '  vec3 base = texture2D(tDiff, uv).rgb;',
+        '  float pMask = texture2D(tPuddle, vWorldPos.xz * 0.11 + vec2(0.5)).r;',
+        '  float puddle = smoothstep(0.26, 0.72, pMask) * uWet;',
+        '  float dist = length(vWorldPos.xz - uCamPos.xz);',
+        '  vec3 V = normalize(uCamPos - vWorldPos);',
+        '  float fresnel = mix(0.24, 0.94, pow(1.0 - max(V.y, 0.0), 3.0));',
+        '  vec3 col = base * mix(1.18, 0.46, puddle);',
+        '  if (uRefValid > 0.5 && puddle > 0.02) {',
+        '    vec2 rUv = (vRefClip.xy / max(0.0001, vRefClip.w)) * 0.5 + 0.5;',
+        '    float ripple = sin(vWorldPos.x * 9.0 + uTime * 3.1) * cos(vWorldPos.z * 11.0 - uTime * 2.4) * 0.0022 * uWet;',
+        '    rUv = clamp(rUv + vec2(ripple, ripple * 0.6), vec2(0.004), vec2(0.996));',
+        '    vec3 refl = texture2D(tReflect, rUv).rgb;',
+        '    float rEdge = 1.0 - smoothstep(0.36, 0.50, max(abs(rUv.x - 0.5), abs(rUv.y - 0.5)));',
+        '    col = mix(col, refl * 0.96, puddle * fresnel * rEdge * 0.90);',
+        '  }',
+        '  float dampSheen = pow(max(dot(reflect(-normalize(vec3(0.35, 0.8, 0.45)), vec3(0.0, 1.0, 0.0)), V), 0.0), mix(14.0, 52.0, puddle));',
+        '  col += vec3(0.30, 0.38, 0.48) * dampSheen * (0.22 + 0.44 * puddle) * uWet;',
+        '  float fog = smoothstep(5.5, 29.0, dist);',
+        '  col = mix(col, uFogColor, fog);',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    const roadMesh = new T.Mesh(new T.PlaneGeometry(60, 60), roadMat);
+    roadMesh.rotation.x = -Math.PI / 2;
+    roadMesh.position.y = -0.002;
+    group.add(roadMesh);
+
+    const spillTex = makeHeadSpillTexture(T);
+    const spillMat = new T.MeshBasicMaterial({
+      map: spillTex, transparent: true, opacity: 0.72,
+      blending: T.AdditiveBlending, depthWrite: false
+    });
+    const headSpill = new T.Mesh(new T.PlaneGeometry(4.4, 6.2), spillMat);
+    headSpill.rotation.x = -Math.PI / 2;
+    headSpill.position.y = 0.003;
+    group.add(headSpill);
+
+    // Dusk rain dome with moody tree-line horizon silhouette
+    const domeMat = new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vDir;\nvoid main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'varying vec3 vDir;',
+        'void main() {',
+        '  float h = clamp(vDir.y, -0.15, 1.0);',
+        '  vec3 low = vec3(0.085, 0.125, 0.172);',
+        '  vec3 mid = vec3(0.062, 0.098, 0.145);',
+        '  vec3 top = vec3(0.025, 0.042, 0.072);',
+        '  vec3 sky = mix(low, mid, smoothstep(0.0, 0.28, max(0.0, h)));',
+        '  sky = mix(sky, top, smoothstep(0.22, 0.85, max(0.0, h)));',
+        '  float az = atan(vDir.x, vDir.z);',
+        '  float ridge = 0.06 + 0.055 * sin(az * 5.0 + 0.7) + 0.032 * sin(az * 13.0) + 0.02 * cos(az * 27.0);',
+        '  float treeline = 1.0 - smoothstep(ridge - 0.015, ridge + 0.03, h);',
+        '  sky = mix(sky, vec3(0.022, 0.032, 0.044), treeline * 0.85);',
+        '  float mist = exp(-abs(h - 0.02) * 14.0) * 0.22;',
+        '  sky += vec3(0.18, 0.25, 0.34) * mist;',
+        '  gl_FragColor = vec4(sky, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    const dome = new T.Mesh(new T.SphereGeometry(42, 28, 16), domeMat);
+    group.add(dome);
+
+    // Subtle slanted dusk rain streaks
+    const rainCount = 140;
+    const rainPos = new Float32Array(rainCount * 6);
+    const rainSeed = new Float32Array(rainCount * 4);
+    let rs = 9713;
+    const rrand = () => ((rs = Math.imul(rs, 1664525) + 1013904223 >>> 0) / 4294967296);
+    for (let i = 0; i < rainCount; i++) {
+      rainSeed[i * 4] = (rrand() - 0.5) * 16;
+      rainSeed[i * 4 + 1] = rrand() * 7.5;
+      rainSeed[i * 4 + 2] = (rrand() - 0.5) * 16;
+      rainSeed[i * 4 + 3] = 0.7 + rrand() * 0.9;
+    }
+    const rainGeo = new T.BufferGeometry();
+    rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3));
+    const rainMat = new T.LineBasicMaterial({ color: 0xcbe0f8, transparent: true, opacity: 0.38, depthWrite: false });
+    const rainLines = new T.LineSegments(rainGeo, rainMat);
+    rainLines.frustumCulled = false;
+    group.add(rainLines);
+
+    group.visible = false;
+    STATE.scene.add(group);
+    STATE.monsoon = {
+      group, roadMesh, roadMat, diff, puddle, headSpill, spillTex, spillMat,
+      dome, domeMat, rainLines, rainGeo, rainMat, rainPos, rainSeed, rainCount,
+      refRT, refCam, refVP
+    };
+    return STATE.monsoon;
+  }
+
+  function advanceShowroomRain(m, t, still) {
+    if (!m) return;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    m.rainLines.visible = !still && !reduced;
+    if (!m.rainLines.visible) return;
+    const pos = m.rainPos, seed = m.rainSeed;
+    for (let i = 0; i < m.rainCount; i++) {
+      const bx = seed[i * 4], by = seed[i * 4 + 1], bz = seed[i * 4 + 2], sp = seed[i * 4 + 3];
+      const y = 7.5 - ((by + t * 9.5 * sp) % 7.5);
+      const x = bx - (7.5 - y) * 0.14;
+      const o = i * 6;
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = bz;
+      pos[o + 3] = x + 0.06; pos[o + 4] = y + 0.48; pos[o + 5] = bz;
+    }
+    m.rainGeo.attributes.position.needsUpdate = true;
+  }
+
+  function renderMonsoonReflection(m, renderer, scene, camera, carGroup, aim, yaw, mm, t, wet) {
+    const cam = camera, rCam = m.refCam;
+    rCam.fov = cam.fov;
+    rCam.aspect = cam.aspect;
+    rCam.near = cam.near;
+    rCam.far = cam.far;
+    rCam.position.set(cam.position.x, -cam.position.y, cam.position.z);
+    rCam.up.set(0, 1, 0);
+    rCam.lookAt(0, -aim, 0);
+    rCam.updateMatrixWorld(true);
+    rCam.updateProjectionMatrix();
+    m.refVP.multiplyMatrices(rCam.projectionMatrix, rCam.matrixWorldInverse);
+    m.roadMat.uniforms.uCamPos.value.copy(cam.position);
+    m.roadMat.uniforms.uTime.value = t;
+    m.roadMat.uniforms.uWet.value = wet;
+    m.roadMat.uniforms.uRefValid.value = 1;
+
+    if (m.headSpill) {
+      const halfL = (mm?.length || 4.1) * 0.5;
+      const f = halfL + 2.55;
+      m.headSpill.position.set(Math.sin(yaw) * f, 0.004, Math.cos(yaw) * f);
+      m.headSpill.rotation.z = yaw;
+      m.headSpill.visible = wet > 0.25;
+    }
+
+    const prevRT = renderer.getRenderTarget();
+    const prevAuto = renderer.shadowMap.autoUpdate;
+    const prevRoad = m.roadMesh.visible;
+    const prevSpill = m.headSpill.visible;
+    const prevRain = m.rainLines.visible;
+    const prevContact = STATE.contact ? STATE.contact.visible : false;
+    try {
+      renderer.shadowMap.autoUpdate = false;
+      m.roadMesh.visible = false;
+      m.headSpill.visible = false;
+      m.rainLines.visible = false;
+      if (STATE.contact) STATE.contact.visible = false;
+      renderer.setRenderTarget(m.refRT);
+      renderer.clear();
+      renderer.render(scene, rCam);
+    } finally {
+      m.roadMesh.visible = prevRoad;
+      m.headSpill.visible = prevSpill;
+      m.rainLines.visible = prevRain;
+      if (STATE.contact) STATE.contact.visible = prevContact;
+      renderer.shadowMap.autoUpdate = prevAuto;
+      renderer.setRenderTarget(prevRT);
+    }
+  }
+
+  function configureRoad(opts) {
+    const mode = opts.studio === 'monsoon' ? 'monsoon' : (opts.studio === 'road' ? 'road' : 'garage');
+    const road = mode === 'road';
+    const light = road ? Math.max(.12, Math.min(1, opts.daylight ?? 1)) : 1;
+    const wetAttract = road && light < 0.72;
+    const useMonsoon = mode === 'monsoon' || wetAttract;
+    const changing = mode !== STATE.studioMode || (road && useMonsoon !== !!STATE.monsoon?.group?.visible);
+
+    if (road && !useMonsoon && !STATE.road) createAttractRoad(window.THREE);
+    if (useMonsoon) ensureMonsoon(window.THREE);
+    if (STATE.road) STATE.road.visible = road && !useMonsoon;
+    if (STATE.monsoon) STATE.monsoon.group.visible = useMonsoon;
+    if (STATE.floor) STATE.floor.visible = mode === 'garage';
+    if (STATE.turntable) STATE.turntable.visible = mode === 'garage';
+
+    if (changing) {
+      STATE.studioMode = mode;
+      STATE.roadMode = road;
+      STATE.camDist = 0;
+      if (mode !== 'garage') STATE.yaw = null;
+      STATE.lastDrawKey = '';
+      if (!road) for (const w of STATE.carGroup?.userData?.wheels || []) w.rotation.x = 0;
+    }
+
+    if (mode === 'monsoon') {
+      STATE.renderer.toneMappingExposure = 0.94;
+      STATE.keyLight.intensity = STATE.keyBase * 0.72;
+      STATE.keyLight.color.set(0xd2e0f0);
+      STATE.scene.background = null;
+    } else if (road) {
+      STATE.renderer.toneMappingExposure = wetAttract ? 0.62 + light * 0.44 : 0.50 + light * 0.52;
+      STATE.keyLight.intensity = STATE.keyBase * (0.25 + 0.75 * light);
+      STATE.keyLight.color.set(light < 0.45 ? 0xc4d7ff : light < 0.75 ? 0xffba76 : 0xfff0d8);
+      if (STATE.roadTexture) STATE.roadTexture.offset.x = (opts.t || 0) * 2.15;
+      if (STATE.road) STATE.road.material.color.setScalar(0.22 + 0.78 * light);
+    } else {
+      STATE.renderer.toneMappingExposure = 1.02;
+      STATE.keyLight.intensity = STATE.keyBase;
+      STATE.keyLight.color.set(0xfff0d8);
+    }
+    STATE.renderer.shadowMap.autoUpdate = !road;
+    if (changing) STATE.renderer.shadowMap.needsUpdate = true;
+    return { road, mode, useMonsoon, wet: mode === 'monsoon' ? 1.0 : (wetAttract ? Math.max(0.35, 1.0 - light * 0.9) : 0) };
   }
 
   let _canThree = null;
@@ -590,7 +922,9 @@
   function render(hostEl, car, colorHex, opts) {
     if (!ensureInit(hostEl)) return false;
     opts = opts || {};
-    const road=configureRoad(opts);
+    const viewCfg = configureRoad(opts);
+    const road = viewCfg.road;
+    const useMonsoon = viewCfg.useMonsoon;
 
     const w = Math.max(1, hostEl.clientWidth || 640);
     const h = Math.max(1, hostEl.clientHeight || 360);
@@ -708,13 +1042,18 @@
     STATE.camera.lookAt(0, aim, 0);
     STATE.camera.updateProjectionMatrix();
 
-    const neonAnimated=cm?.updateAppearance?.(STATE.carGroup,opts.t||0,road?1-(opts.daylight||0):.70,!!opts.still);
+    const neonAnimated=cm?.updateAppearance?.(STATE.carGroup,opts.t||0,road?1-(opts.daylight||0):(useMonsoon?0.88:0.70),!!opts.still);
     const still = STATE.canvas.style.display === 'block' && STATE.lastDrawKey === key &&
       STATE.drawW === w && STATE.drawH === h && Math.abs(STATE.drawYaw-yaw)<.00015 &&
-      Math.abs(STATE.drawTilt-STATE.tilt)<.00015 && Math.abs(STATE.drawDistance-STATE.camDist)<.0005;
-    if (still && !neonAnimated && (!road || opts.still)) return true;
+      Math.abs(STATE.drawTilt-STATE.tilt)<.00015 && Math.abs(STATE.drawDistance-STATE.camDist)<.0005 &&
+      STATE.drawMode === viewCfg.mode;
+    if (still && !neonAnimated && (!road || opts.still) && (!useMonsoon || opts.still)) return true;
     STATE.drawW=w; STATE.drawH=h; STATE.drawYaw=yaw; STATE.drawTilt=STATE.tilt;
-    STATE.drawDistance=STATE.camDist; STATE.lastDrawKey=key;
+    STATE.drawDistance=STATE.camDist; STATE.lastDrawKey=key; STATE.drawMode=viewCfg.mode;
+    if (useMonsoon && STATE.monsoon) {
+      advanceShowroomRain(STATE.monsoon, opts.t || 0, !!opts.still);
+      renderMonsoonReflection(STATE.monsoon, STATE.renderer, STATE.scene, STATE.camera, STATE.carGroup, aim, yaw, mm, opts.t || 0, viewCfg.wet);
+    }
     STATE.canvas.style.display = 'block';
     STATE.renderer.render(STATE.scene, STATE.camera);
     return true;
@@ -732,7 +1071,18 @@
     if (STATE.turntable) { disposeGroup(STATE.turntable); STATE.turntable = null; }
     if (STATE.floor) { if (STATE.floor.geometry) STATE.floor.geometry.dispose(); if (STATE.floor.material) { if (STATE.floor.material.map) STATE.floor.material.map.dispose(); STATE.floor.material.dispose(); } STATE.floor = null; }
     if(STATE.road){STATE.road.geometry.dispose();STATE.road.material.dispose();STATE.roadTexture?.dispose();STATE.road=null;STATE.roadTexture=null;}
-    STATE.roadMode=false;
+    if (STATE.monsoon) {
+      const m = STATE.monsoon;
+      STATE.scene?.remove(m.group);
+      m.roadMesh?.geometry?.dispose(); m.roadMat?.dispose();
+      m.diff?.dispose(); m.puddle?.dispose();
+      m.headSpill?.geometry?.dispose(); m.spillMat?.dispose(); m.spillTex?.dispose();
+      m.dome?.geometry?.dispose(); m.domeMat?.dispose();
+      m.rainGeo?.dispose(); m.rainMat?.dispose();
+      m.refRT?.dispose();
+      STATE.monsoon = null;
+    }
+    STATE.roadMode=false; STATE.studioMode='garage'; STATE.drawMode='';
     if (STATE.renderer) {
       try { STATE.renderer.forceContextLoss(); } catch (e) {}
       try { STATE.renderer.dispose(); } catch (e) {}

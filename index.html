@@ -7649,6 +7649,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
               <span class="preview-halo" aria-hidden="true"></span>
               <div class="garage-view-toggle" role="group" aria-label="Garage viewer mode">
                 <button id="garageView3d" class="on" type="button" data-garage-view="3d" aria-pressed="true">3D car</button>
+                <button id="garageBackdropToggle" type="button" aria-pressed="false" title="Toggle neutral Studio or rain-soaked Monsoon Dusk showroom">Monsoon</button>
                 <button id="garageViewPhoto" type="button" data-garage-view="photo" aria-pressed="false" hidden>Reference</button>
               </div>
               <div class="garage-zoom-controls" role="group" aria-label="3D viewer zoom">
@@ -14129,9 +14130,9 @@ window.NFS_CAR_PHOTOS = {};
 </script>
 <script src="./vendor/light-transport.js?v=83.0"></script>
 <script src="./vendor/three-shaders.js?v=91.7.1"></script>
-<script src="./vendor/three-postfx.js?v=91.7.1"></script>
+<script src="./vendor/three-postfx.js?v=91.8"></script>
 <script src="./vendor/car-models.js?v=91.7.1"></script>
-<script src="./vendor/three-showroom.js?v=86.7"></script>
+<script src="./vendor/three-showroom.js?v=91.8"></script>
 <script src="./vendor/tracks/karachi.js?v=91.0"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
 <script src="./vendor/tracks/islamabad.js?v=83.0"></script>
@@ -14163,7 +14164,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/route-geometry.js?v=91.7.1"></script>
 <script src="./vendor/tracks/expansion.js?v=90.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=91.7.1"></script>
+<script src="./vendor/terrain.js?v=91.8"></script>
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
 <script src="./vendor/city-blocks.js?v=91.7.1"></script>
@@ -14171,10 +14172,10 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
-<script src="./vendor/road-film.js?v=83.0"></script>
+<script src="./vendor/road-film.js?v=91.8"></script>
 <script src="./vendor/road-lane-data.js?v=91.0"></script>
 <script src="./vendor/road-markings.js?v=90.0"></script>
-<script src="./vendor/three-race.js?v=91.7.2"></script>
+<script src="./vendor/three-race.js?v=91.8"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -17770,6 +17771,7 @@ window.NFS_CAR_PHOTOS = {};
   let previewLast = 0;
   let garageAngle = 2.48;
   let garageViewMode = '3d';
+  let garageStudioMode = 'garage';
   let garageZoom = 1, garageTilt = 0, garagePreset = 0;
   const garageAngles = [
     ['Orbit',2.48,0],['Front',0,-.04],['Side',Math.PI/2,-.07],
@@ -17836,6 +17838,13 @@ window.NFS_CAR_PHOTOS = {};
     }
     const zoomControls = document.querySelector('.garage-zoom-controls');
     if (zoomControls) zoomControls.hidden = garageViewMode !== '3d';
+    const backdropBtn = $('garageBackdropToggle');
+    if (backdropBtn) {
+      backdropBtn.hidden = garageViewMode !== '3d';
+      backdropBtn.classList.toggle('on', garageStudioMode === 'monsoon');
+      backdropBtn.setAttribute('aria-pressed', String(garageStudioMode === 'monsoon'));
+      backdropBtn.textContent = garageStudioMode === 'monsoon' ? 'Studio' : 'Monsoon';
+    }
     const note = document.querySelector('.showroom-note');
     if (note) {
       note.textContent = garageViewMode === 'photo'
@@ -17925,7 +17934,7 @@ window.NFS_CAR_PHOTOS = {};
     if (!garagePreset && now - garageSpinAt > 4200 && !save.settings.reducedMotion) garageAngle += .0024;
     const hostEl = cv.parentElement;
     if (window.NFSThreeShowroom && window.NFSThreeShowroom.render(hostEl, c, color, {
-      yaw: garageAngle, tilt: garageTilt, t: now / 1000, zoom: garageZoom, studio: 'garage', livery
+      yaw: garageAngle, tilt: garageTilt, t: now / 1000, zoom: garageZoom, studio: garageStudioMode, livery
     })) {
       return;
     }
@@ -18014,6 +18023,10 @@ window.NFS_CAR_PHOTOS = {};
     if (zoomOut) zoomOut.addEventListener('click', () => setGarageZoom(garageZoom * 0.89));
     if (zoomReset) zoomReset.addEventListener('click', () => resetGarageCamera());
     $('garageOrbit')?.addEventListener('click', () => resetGarageCamera((garagePreset+1)%garageAngles.length));
+    $('garageBackdropToggle')?.addEventListener('click', () => {
+      garageStudioMode = garageStudioMode === 'monsoon' ? 'garage' : 'monsoon';
+      updateGarageViewerControls();
+    });
   }
   function turnGarage(delta) {
     const c = CARS[selectedCarIdx];

@@ -267,8 +267,14 @@
       mineral=mix(mineral,vec3(.035,.149,.183)*(.91+.2*chip.g),shore);
       #endif
       vec3 albedo=mix(mineral,vec3(.85,.90,.97),ice);
+      #ifndef GT_SURVEY_LOW
+        // Sharpen steep alpine cliff grazing contrast so distant rock matches near cut-slopes.
+        float cliff=(1.-levelness)*(1.-ice);
+        float cliffCrest=clamp(1.+cliff*(crest*.42+seams*.36),0.68,1.38);
+        albedo*=mix(1.,cliffCrest*(1.-.12*weather),cliff);
+      #endif
       vec3 sky=vec3(.245,.31,.42)*(.68+.32*levelness);
-      vec3 direct=vec3(1.48,1.32,1.13)*sunlit;
+      vec3 direct=vec3(1.48,1.32,1.13)*sunlit*(1.-.22*weather);
       vec3 lit=albedo*(sky+direct)*clamp(1.+crest*.68+seams*(.87-.46*ice),.35,1.65);
       return lit*mix(vec3(1.),vec3(.14,.17,.24),night);
     }
@@ -731,6 +737,49 @@
     // Transition mapped-wide cuts without quantized screen-door coverage.
     // Same geometry and index crop, a solid depth-writing near core and
     // smooth, depth-tested outer pass over its real or regional backdrop.
+    const reliefU={
+      gtSunDir:{value:new T.Vector3(.5,.6,.4).normalize()},
+      gtRain:{value:0},
+      gtNight:{value:0},
+      gtPhotoRock:{value:detail.isDataTexture?.45:1.}
+    };
+    const installRockRelief=shader=>{
+      if(shader.uniforms) Object.assign(shader.uniforms,reliefU);
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nvarying vec3 gtWorldPos;\nvarying vec3 gtWorldNormal;')
+        .replace('#include <project_vertex>',`#include <project_vertex>
+          gtWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;
+          gtWorldNormal=normalize(mat3(modelMatrix)*objectNormal);`);
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nvarying vec3 gtWorldPos;\nvarying vec3 gtWorldNormal;\nuniform vec3 gtSunDir;\nuniform float gtRain;\nuniform float gtNight;\nuniform float gtPhotoRock;')
+        .replace('#include <map_fragment>',`#include <map_fragment>
+          vec3 gtBaseN=normalize(gtWorldNormal);
+          float gtSteep=smoothstep(0.16,0.62,1.0-abs(gtBaseN.y));
+          if(gtSteep>0.01){
+            vec2 rUv=vec2(gtWorldPos.x+0.41*gtWorldPos.z,gtWorldPos.y+0.16*gtWorldPos.z)/vec2(24.0,13.0);
+            vec3 rC0=texture2D(map,rUv).rgb;
+            vec3 rCf=texture2D(map,rUv*3.1).rgb;
+            float h0=dot(rC0,vec3(0.30,0.59,0.11))*0.65+dot(rCf,vec3(0.30,0.59,0.11))*0.35;
+            float hx=dot(texture2D(map,rUv+vec2(0.014,0.0)).rgb,vec3(0.30,0.59,0.11))*0.65+dot(texture2D(map,rUv*3.1+vec2(0.043,0.0)).rgb,vec3(0.30,0.59,0.11))*0.35;
+            float hy=dot(texture2D(map,rUv+vec2(0.0,0.014)).rgb,vec3(0.30,0.59,0.11))*0.65+dot(texture2D(map,rUv*3.1+vec2(0.0,0.043)).rgb,vec3(0.30,0.59,0.11))*0.35;
+            vec3 refUp=abs(gtBaseN.y)<0.92?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
+            vec3 gtT=normalize(cross(refUp,gtBaseN));
+            vec3 gtB=cross(gtBaseN,gtT);
+            float bumpAmt=gtSteep*gtPhotoRock*2.6;
+            vec3 nRock=normalize(gtBaseN+(gtT*(h0-hx)+gtB*(h0-hy))*bumpAmt);
+            float baseNdL=max(0.18,dot(gtBaseN,gtSunDir));
+            float rockNdL=max(0.04,dot(nRock,gtSunDir));
+            float reliefGain=clamp(rockNdL/baseNdL,0.58,1.46);
+            float creviceAO=clamp(0.68+h0*0.64,0.64,1.16);
+            diffuseColor.rgb*=mix(1.0,reliefGain*creviceAO,gtSteep*(1.0-gtNight*0.65));
+            diffuseColor.rgb*=mix(1.0,0.78,gtRain*gtSteep);
+            vec3 gtV=normalize(cameraPosition-gtWorldPos);
+            vec3 gtH=normalize(gtSunDir+gtV);
+            float rockSpec=pow(max(dot(nRock,gtH),0.0),mix(18.0,34.0,gtRain))
+              *mix(0.055,0.19,gtRain)*gtSteep*smoothstep(0.02,0.35,rockNdL)*(1.0-gtNight*0.85);
+            diffuseColor.rgb+=vec3(0.92,0.94,0.98)*rockSpec;
+          }`);
+    };
     let fadeMesh=null;
     const mountainCut=authentic&&(wooded||desert||id==='peshawar');
     if(hunza||(authentic&&root.GTAuthenticDEM?.[course]?.wide)||mountainCut){
@@ -749,11 +798,12 @@
               vec3 stone=texture2D(map,vec2(gtStrata.x+.41*gtStrata.z,gtStrata.y+.16*gtStrata.z)/vec2(66.,30.)).rgb;
               diffuseColor.rgb*=clamp(.54+stone.r*2.4,.61,1.46);`);
           }
+          if(!low) installRockRelief(shader);
           // The backdrop carries its own atmospheric shading. Avoid a
           // solid scene-fog wall masking steep mapped terrain.
           shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
         };
-        material.customProgramCacheKey=()=> 'gt-smooth-cut-'+cutBlend+'-'+pass+(authentic?.wide?'-regional':'');
+        material.customProgramCacheKey=()=> 'gt-smooth-cut-'+cutBlend+'-'+pass+(authentic?.wide?'-regional':'')+(!low?'-relief':'');
       };
       const fade=mat.clone();
       fade.transparent=true;fade.depthWrite=false;fade.side=T.FrontSide;
@@ -761,6 +811,9 @@
       fadeMesh=new T.Mesh(geo,fade);
       fadeMesh.name='Terrain · cut slope blend';
       fadeMesh.frustumCulled=false;fadeMesh.renderOrder=-10;
+    }else if(!low){
+      mat.onBeforeCompile=shader=>{ installRockRelief(shader); };
+      mat.customProgramCacheKey=()=> 'gt-foothills-relief';
     }
     const mesh=new T.Mesh(geo,mat);
     mesh.name='Terrain · cut slopes';
@@ -836,7 +889,7 @@
         pos[h+row+3]*(du+dv-1)+pos[h+row]*(1-du)+pos[h+3]*(1-dv);
       return {y:y+centre.y,k,water:!!(waterFlags&&(waterFlags[a]||waterFlags[a+1]||waterFlags[a+width]||waterFlags[a+width+1]))};
     }
-    return {mesh,crop,surface,water,fadeMesh};
+    return {mesh,crop,surface,water,fadeMesh,reliefU};
   }
   function dispose(scene) {
     const pool=pools.get(scene);
@@ -852,7 +905,7 @@
     }
     pools.delete(scene);
   }
-  function update(scene,track,path,base,behind,tier,nightFactor) {
+  function update(scene,track,path,base,behind,tier,nightFactor,rainFactor) {
     const route=track?.route, id=track?.stage?.region||track?.stage?.id, low=tier==='low';
     let pool=pools.get(scene);
     if(pool && (pool.route!==route || pool.low!==low)) {
@@ -896,6 +949,11 @@
     group.position.set(path.xs[behind]+c*dx+s*dz,
       path.ys[behind]+centre.y-route.elevation[base],path.zs[behind]-s*dx+c*dz);
     foothills.crop(base);
+    if(foothills.reliefU){
+      if(sun) foothills.reliefU.gtSunDir.value.copy(sun.position).normalize();
+      foothills.reliefU.gtRain.value=clamp(rainFactor||0);
+      foothills.reliefU.gtNight.value=clamp(nightFactor||0);
+    }
     for(const layer of [horizon,precise].filter(Boolean)){
     const u=layer.material.uniforms;
     const forestPhoto=root.GTBenchmark?.canopy?.();
