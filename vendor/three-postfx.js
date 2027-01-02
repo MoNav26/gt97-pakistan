@@ -10,6 +10,39 @@
 (function () {
   'use strict';
 
+  // Pure visual response. Neither style/tier nor the "zone" envelope changes
+  // engine power, steering, grip, AI, scores, or any other race state.
+  const clamp01 = x => Math.max(0, Math.min(1, Number(x) || 0));
+  function smooth(a,b,x) {
+    const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);
+  }
+  function advanceZone(previous,dt,opts={}) {
+    if (!opts.active || opts.reduced || opts.cinematic) return 0;
+    const speed=Math.max(0,Number(opts.speed)||0);
+    const top=Math.max(95,Number(opts.topSpeed)||180);
+    const fx=opts.action||{};
+    // Enter progressively after sustained fast, composed driving. Break the
+    // effect promptly under braking/impact/sliding; never penalise the player.
+    const target=smooth(.57,.91,speed/top)*smooth(62,145,speed)
+      *(1-.84*clamp01(fx.brake))*(1-.94*clamp01(fx.impact))*(1-.72*clamp01(fx.slip));
+    const old=clamp01(previous),step=Math.max(0,Math.min(.05,Number(dt)||0));
+    return old+(target-old)*(1-Math.exp(-step*(target>old?1.9:6.5)));
+  }
+  function motionProfile(opts={}) {
+    if(opts.reduced||opts.cinematic||opts.tier==='low')return 0;
+    const speed=Math.max(0,Number(opts.speed)||0), top=Math.max(95,Number(opts.topSpeed)||180);
+    const fx=opts.action||{};
+    const relative=smooth(.32,.94,speed/top), absolute=smooth(55,188,speed);
+    const brake=clamp01(fx.brake),impact=clamp01(fx.impact),slip=clamp01(fx.slip);
+    const amount=(.24*relative+.37*absolute+.28*clamp01(fx.flow)+.22*clamp01(fx.boost)+.32*clamp01(fx.zone))
+      *smooth(35,68,speed)*(1-.74*Math.max(brake,impact))*(1-.30*slip);
+    // The close cabin still needs clear instruments and windscreen edges;
+    // moderate/mobile tiers keep a conservative footprint.
+    const quality=opts.tier==='med'?.78:1;
+    const mobile=opts.mobile?.82:1;
+    return Math.min(1.16,Math.max(0,amount))*quality*mobile*(opts.cockpit?.65:1);
+  }
+
   function create(renderer) {
     const THREE = window.THREE;
     if (!renderer || !THREE || !THREE.WebGLRenderTarget || !THREE.ShaderMaterial) {
@@ -102,6 +135,7 @@
         uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
         uBloomStrength: { value: 0.44 },
         uMotionBlur: { value: 0.0 },
+        uCockpit: { value: 0.0 },
         uVanishingPoint: { value: new THREE.Vector2(.5,.55) },
         uChroma: { value: 0.0 },
         uNight: { value: 0.0 }
@@ -128,6 +162,7 @@
         'uniform vec2 uTexel;',
         'uniform float uBloomStrength;',
         'uniform float uMotionBlur;',
+        'uniform float uCockpit;',
         'uniform vec2 uVanishingPoint;',
         'uniform float uChroma;',
         'uniform float uNight;',
@@ -243,27 +278,35 @@
         // The road edge moves faster on screen than the skyline. Keep the
         // player's car and braking markers in the centre of the image sharp.
         '  vec2 radial = vUv - uVanishingPoint;',
-        '  float peripheral = smoothstep(.145,.47,abs(center.x)+max(0.,-center.y-.34));',
+        // The middle 38% of the frame keeps the road and player sharp.
+        // In a cabin, protect nearby geometry and the lower dashboard/upper
+        // mirror band even on WebGL1 (without the depth texture).
+        '  float peripheral = smoothstep(.19,.46,abs(center.x));',
+        '  float cabinMask=smoothstep(.25,.44,abs(center.x))*smoothstep(.18,.38,vUv.y)*(1.-smoothstep(.84,.98,vUv.y));',
+        '  peripheral *= mix(1.,cabinMask,uCockpit);',
         '#ifdef GT_DEPTH',
-        '  peripheral *= .22+.78*(1.-smoothstep(10.,68.,viewDistance(vUv)));',
+        '  float roadDistance=viewDistance(vUv);',
+        '  peripheral *= .28+.72*(1.-smoothstep(12.,78.,roadDistance));',
+        '  peripheral *= mix(1.,smoothstep(2.7,7.5,roadDistance),uCockpit);',
         '#endif',
         '  vec2 dir = radial * peripheral;',
         '',
-        '  vec3 col;',
-        '  if (uMotionBlur > 0.002) {',
-        '    vec2 stepV = dir * uMotionBlur * 0.020;',
-        '    col = sampleFXAA(tScene, vUv, uTexel) * 0.42;',
-        '    col += texture2D(tScene, vUv - stepV * 0.5).rgb * 0.24;',
-        '    col += texture2D(tScene, vUv - stepV * 1.0).rgb * 0.19;',
-        '    col += texture2D(tScene, vUv - stepV * 1.6).rgb * 0.15;',
-        '  } else {',
-        '    col = sampleFXAA(tScene, vUv, uTexel);',
+        // Preserve the exact FXAA result in the protected centre. Same three
+        // extra taps only on the active roadside periphery; no extra pass.
+        '  vec3 col=sampleFXAA(tScene,vUv,uTexel);',
+        '  if (uMotionBlur > .002 && peripheral > .025) {',
+        '    vec2 stepV=dir*uMotionBlur*.041;',
+        '    vec3 trail=texture2D(tScene,clamp(vUv-stepV*.38,uTexel*.5,1.-uTexel*.5)).rgb*.35;',
+        '    trail+=texture2D(tScene,clamp(vUv-stepV*.86,uTexel*.5,1.-uTexel*.5)).rgb*.37;',
+        '    trail+=texture2D(tScene,clamp(vUv-stepV*1.48,uTexel*.5,1.-uTexel*.5)).rgb*.28;',
+        '    col=mix(col,trail,min(.78,uMotionBlur*.73)*smoothstep(.025,.88,peripheral));',
         '  }',
         '',
-        '  if (uChroma > 0.0005) {',
+        '  if (uChroma > 0.0005 && peripheral > .025) {',
         '    vec2 ca = dir * uChroma * 0.008;',
-        '    col.r = mix(col.r, texture2D(tScene, vUv + ca).r, 0.72);',
-        '    col.b = mix(col.b, texture2D(tScene, vUv - ca).b, 0.72);',
+        '    float caMix=.72*smoothstep(.025,.88,peripheral);',
+        '    col.r = mix(col.r, texture2D(tScene, vUv + ca).r, caMix);',
+        '    col.b = mix(col.b, texture2D(tScene, vUv - ca).b, caMix);',
         '  }',
         '',
         '#ifdef GT_DEPTH',
@@ -411,8 +454,6 @@
         r.render(quadScene, quadCamera);
 
         // Pass 3: composite -> screen (speed effects scaled to car's own top speed!)
-        const topSpd = Math.max(95, Number(opts.topSpeed) || 180);
-        const spdFrac = speed / topSpd;
         compMat.uniforms.tScene.value = sceneRT.texture;
         if (depthEffects) {
           compMat.uniforms.tDepth.value=sceneRT.depthTexture;
@@ -437,12 +478,13 @@
         const view=camera.matrixWorldInverse.elements;
         const lens=camera.projectionMatrix.elements;
         const vz=Math.max(.5,-view[10]);
-        compMat.uniforms.uVanishingPoint.value.set(.5+.5*view[8]*lens[0]/vz,.5+.5*view[9]*lens[5]/vz);
+        compMat.uniforms.uVanishingPoint.value.set(
+          Math.max(.33,Math.min(.67,.5+.5*view[8]*lens[0]/vz)),
+          Math.max(.42,Math.min(.69,.5+.5*view[9]*lens[5]/vz)));
         const fx=opts.action || {};
-        const blurAmt = Math.max(0,(speed-55)/240)*.28 + (fx.flow||0)*.48 + (fx.boost||0)*.19;
-        const brake=fx.brake||0, impact=fx.impact||0;
-        compMat.uniforms.uMotionBlur.value = opts.reduced ? 0 : Math.min(.68,blurAmt)*(1-.74*Math.max(brake,impact));
-        compMat.uniforms.uChroma.value = opts.reduced ? 0 : Math.min(.15,(fx.boost||0)*.14+(fx.impact||0)*.045);
+        compMat.uniforms.uCockpit.value=opts.cockpit?1:0;
+        compMat.uniforms.uMotionBlur.value=motionProfile(opts);
+        compMat.uniforms.uChroma.value = opts.reduced||opts.cinematic ? 0 : Math.min(.15,(fx.boost||0)*.14+(fx.impact||0)*.045);
         compMat.uniforms.uNight.value = night;
         quadMesh.material = compMat;
         r.setRenderTarget(null);
@@ -465,5 +507,5 @@
     return { resize, render, dispose };
   }
 
-  window.NFSThreePostFX = { create };
+  window.NFSThreePostFX = { create, advanceZone, motionProfile };
 })();
