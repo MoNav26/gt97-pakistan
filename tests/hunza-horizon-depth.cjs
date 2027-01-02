@@ -1,5 +1,5 @@
 'use strict';
-// Hunza depth regression: test the actual generated panorama shader and
+// All-layout depth regression: test each actual generated panorama shader and
 // its perspective depth precision, independently of the visual capture.
 const assert=require('node:assert/strict');global.window=global.self=global;
 require('../vendor/gt-engine.js');
@@ -7,7 +7,7 @@ for(const s of ['route-data','street-data','route-geometry','terrain'])require('
 for(const s of ['authentic-dem','authentic-paths'])require('../assets/terrain-pipeline/'+s+'.js');
 const stages=require('./track-catalogue.cjs');
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)])),behind=10;
-for(const stage of stages.filter(s=>s.id==='hunza')){
+for(const stage of stages){
  const route=GTRouteGeometry.get(stage),scene=new THREE.Scene();
  scene.fog=new THREE.FogExp2(0x99aabb,.004);scene.add(new THREE.DirectionalLight());
  for(const tier of ['high','low']){
@@ -17,7 +17,9 @@ for(const stage of stages.filter(s=>s.id==='hunza')){
   const atlas=group.children.find(o=>o.name==='Terrain · elevation atlas');
   const core=group.children.find(o=>o.name==='Terrain · cut slopes');
   const blend=group.children.find(o=>o.name==='Terrain · cut slope blend');
-  assert.ok(core&&blend,'smooth cut transition missing');
+  const expectedBlend=stage.id==='hunza'||(stage.layout==='authentic'&&!!GTAuthenticDEM[stage.id]?.wide);
+  assert.ok(core);assert.equal(!!blend,expectedBlend,stage.id+' transition contract');
+  if(blend){
   assert.equal(blend.geometry,core.geometry,'duplicated terrain geometry allocation');
   assert.equal(core.material.depthWrite,true);
   assert.equal(core.material.transparent,false);
@@ -36,6 +38,9 @@ for(const stage of stages.filter(s=>s.id==='hunza')){
   assert.ok(solidSource.includes('if(gtCoverage<.999)discard;'));
   assert.ok(blendSource.includes('if(gtCoverage>=.999||gtCoverage<=.001)discard; diffuseColor.a*=gtCoverage;'));
   assert.notEqual(core.material.customProgramCacheKey(),blend.material.customProgramCacheKey());
+  }
+  const precise=group.children.find(o=>o.name==='Terrain · geographic horizon');
+  if(precise){assert.ok(precise.material.transparent&&!precise.material.depthWrite&&precise.material.depthTest);assert.ok(precise.renderOrder<0);assert.ok(precise.material.vertexShader.includes('gl_Position.w*.99980-.14'));}
   let destroyed=0;
   core.geometry.addEventListener('dispose',()=>destroyed++);
   const shader=atlas.material.vertexShader;
@@ -57,7 +62,7 @@ for(const stage of stages.filter(s=>s.id==='hunza')){
    assert.ok(depth(300)>foreground,'far atlas can paint over nearby foreground');
   }
   GTTerrain.dispose(scene);assert.equal(destroyed,1,'shared geometry disposed more than once');
-  console.log(stage.layout,tier,'far-ridge depth bins',bins,'foreground/mirror depth and shared smooth transition passed');
+  console.log(stage.id,stage.layout,tier,'far-ridge depth bins',bins,'foreground/mirror depth and shared smooth transition passed');
  }
  GTTerrain.dispose(scene);
 }
