@@ -2,6 +2,8 @@
 
 A browser-based street racer with ten Pakistani regions, 20 Arcade/Authentic layouts and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
 
+**v91.11:** Restored Arcade handling is the default, with an optional Simulation preset. Solo Arcade rivals race using the same handling envelope, balance challenge by difficulty, and adapt passing and corner caution based on race-local outcomes. Engine and traffic audio goes silent during pause. [Rival strategy and tests](RIVAL-ADAPTATION.md).
+
 **v91:** Adds mapped Authentic counterparts to the four v90 expansion regions, using connected public OSM road loops, actual DEM and surveyed surroundings. These are modern geographic references with period-inspired art and race-safe local road fitting, not exact 1997 infrastructure. Existing 16 layouts, physics and records are preserved. [Expansion provenance](AUTHENTIC-EXPANSION.md).
 
 **v90:** Adds original Arcade circuits in Gwadar, Salt Range, Swat and Hunza with straight grids across 16 layouts.
