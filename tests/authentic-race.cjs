@@ -62,11 +62,11 @@ save.settings.routeLayout='authentic';const r=launch('time','murree');assert.ok(
 save.settings.difficulty='rookie';drive(launch('quick','murree'));
 console.log('Completed authentic and arcade timed laps and authentic full AI race; separate records and ghosts passed.');
 
-for(const city of ['karachi','lahore','islamabad','peshawar','quetta']){
+for(const city of ['karachi','lahore','islamabad','peshawar','quetta','gwadar','saltrange','swat','hunza']){
   for(const layout of ['arcade','authentic']){
     save.settings.routeLayout=layout;
     const r=launch('time',city);drive(r);
-    const key=city+(layout==='arcade'?'-osm1':city==='lahore'?'-authentic2':'-authentic1');
+    const key=city+(layout==='arcade'?(['gwadar','saltrange','swat','hunza'].includes(city)?'-arcade1':'-osm1'):city==='lahore'?'-authentic2':'-authentic1');
     assert.equal(r.track.recordKey,key);
     assert.ok(save.best[key].lap);
     assert.equal(save.ghosts[key].pts.at(-1)[1],r.track.length);
@@ -75,4 +75,10 @@ for(const city of ['karachi','lahore','islamabad','peshawar','quetta']){
   save.settings.routeLayout='authentic';save.settings.difficulty='rookie';
   drive(launch('quick',city));
 }
-console.log('All six arcade and authentic timed laps, authentic AI races and separate saves passed.');
+console.log('All ten arcade and authentic timed laps, authentic AI races and separate saves passed.');
+
+for(const city of ['gwadar','saltrange','swat','hunza']){
+ save.settings.routeLayout='authentic'; const r=launch('time',city);assert.ok(r.ghost);assert.equal(r.track.recordKey,city+'-authentic1');
+ game.startRace('multiplayer',game.cars.findIndex(c=>c.id==='civic96'),game.stages.findIndex(s=>s.id===city),{layout:'authentic'});assert.equal(game.race.track.recordKey,city+'-arcade1');
+}
+console.log('All expansion ghost reloads and multiplayer Arcade isolation passed.');

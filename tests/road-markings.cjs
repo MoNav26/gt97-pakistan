@@ -17,7 +17,7 @@ for(const stage of require('./track-catalogue.cjs')){
     const p=M.profile(id,layout,ws,N),l=M.lines(p,false);
     assert.ok(p===M.profile(id,layout,ws,N),'profile is not reused');
     assert.ok([1,2,3,4].includes(p.lanes));if(!p.oneway)assert.ok(p.lanes%2===0);
-    if(id==='saltrange')assert.ok(p.lanes===3&&p.oneway);
+    if(id==='saltrange'&&layout==='arcade')assert.ok(p.lanes===3&&p.oneway);
     else if(layout==='arcade')assert.ok(p.lanes===2||p.lanes===4);
     if(p.lanes===3)assert.ok(p.oneway,'three lane must be a one-way carriageway');
     assert.equal(l.filter(x=>x.kind==='edge').length,2);

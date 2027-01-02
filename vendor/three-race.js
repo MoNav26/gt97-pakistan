@@ -769,7 +769,7 @@
     const bannerTop = gs.bannerBg || gs.bgTop || gs.secondaryColor || gs.bgHex || '#10141c';
     const bannerBot = gs.bgBot || gs.bannerBg || gs.secondaryColor || gs.primary || '#10141c';
     const titleText = gs.title || gs.topText || gs.textTop || 'START  ·  FINISH';
-    const mapped=!stage.region&&window.GTGeoSignage?.get(stage.id,stage.layout,0,1);
+    const mapped=(!stage.region||stage.layout==='authentic')&&window.GTGeoSignage?.get(stage.id,stage.layout,0,1);
     const subText = mapped ? mapped.primary+' · '+mapped.city : gs.subtitle || gs.bottomText || gs.textBottom || (typeof gs.subText === 'string' && !gs.subText.startsWith('#') ? gs.subText : '');
     const textCol = gs.text || gs.textColor || gs.bannerText || '#f5ecd4';
     const subCol = gs.subColor || (typeof gs.subText === 'string' && gs.subText.startsWith('#') ? gs.subText : accentCol);
@@ -2317,7 +2317,7 @@
       const distant={karachi:['teentalwar','frere','mazar'],islamabad:['faisal'],
         lahore:['minar','badshahi'],peshawar:['babkhyber'],quetta:['hanna','bolancrags','fort'],murree:['ridge']};
       for (const lp of mod.landmarkPlacements) {
-        if(stage.layout==='authentic'&&distant[stage.id]?.includes(lp.id))continue;
+        if(stage.layout==='authentic'&&(stage.region||distant[stage.id]?.includes(lp.id)))continue;
         try {
           const obj = mod.buildLandmark(THREE, lp.id, { THREE, seed: Math.round((lp.frac || 0) * 1000), placement: lp, stage });
           if (!obj) continue;

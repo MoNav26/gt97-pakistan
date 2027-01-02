@@ -9,8 +9,8 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
-<meta name="application-version" content="90.0">
-<meta itemprop="description" content="Independent browser street racing across six Pakistani cities, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
+<meta name="application-version" content="91.0">
+<meta itemprop="description" content="Independent browser street racing across ten Pakistani regions, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=4">
@@ -18,7 +18,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mo's Arcade">
 <meta property="og:title" content="Grand Trunk '97 · GT Pakistan">
-<meta property="og:description" content="Independent browser street racing across six Pakistani cities, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
+<meta property="og:description" content="Independent browser street racing across ten Pakistani regions, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta property="og:url" content="https://monav26.github.io/gt97-pakistan/">
 <meta property="og:image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
 <meta property="og:image:secure_url" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
@@ -34,7 +34,7 @@
 <meta property="og:image:alt" content="Grand Trunk '97 · GT Pakistan — Racing browser game on Mo's Arcade">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Grand Trunk '97 · GT Pakistan">
-<meta name="twitter:description" content="Independent browser street racing across six Pakistani cities, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
+<meta name="twitter:description" content="Independent browser street racing across ten Pakistani regions, with selectable arcade and geographically aligned circuits, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta name="twitter:image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=6">
 <meta name="twitter:image:alt" content="Grand Trunk '97 · GT Pakistan — Racing browser game on Mo's Arcade">
 <!-- /MOS-OG -->
@@ -14117,8 +14117,8 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
 <script src="./vendor/margalla-benchmark.js?v=84.0"></script>
-<script src="./vendor/geo-signage.js?v=90.0"></script>
-<script src="./vendor/districts.js?v=90.0"></script>
+<script src="./vendor/geo-signage.js?v=91.0"></script>
+<script src="./vendor/districts.js?v=91.0"></script>
 <script src="./vendor/people-models.js?v=86.0"></script>
 <script src="./vendor/realistic-people.js?v=86.0"></script>
 <script src="./vendor/drivers.js?v=89.0"></script>
@@ -14128,23 +14128,24 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/env-models.js?v=90.0"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
-<script src="./assets/terrain-pipeline/authentic-dem.js?v=85.0"></script>
-<script src="./assets/terrain-pipeline/authentic-paths.js?v=85.0"></script>
-<script src="./vendor/route-geometry.js?v=90.0"></script>
+<script src="./assets/terrain-pipeline/authentic-dem.js?v=91.0"></script>
+<script src="./assets/terrain-pipeline/authentic-paths.js?v=91.0"></script>
+<script src="./assets/terrain-pipeline/authentic-expansion-surroundings.js?v=91.0"></script>
+<script src="./vendor/route-geometry.js?v=91.0"></script>
 <script src="./vendor/tracks/expansion.js?v=90.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=90.0"></script>
+<script src="./vendor/terrain.js?v=91.0"></script>
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
-<script src="./vendor/city-blocks.js?v=90.0"></script>
+<script src="./vendor/city-blocks.js?v=91.0"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
 <script src="./vendor/instant-replay.js?v=77"></script>
 <script src="./vendor/road-film.js?v=83.0"></script>
-<script src="./vendor/road-lane-data.js?v=89.0"></script>
+<script src="./vendor/road-lane-data.js?v=91.0"></script>
 <script src="./vendor/road-markings.js?v=90.0"></script>
-<script src="./vendor/three-race.js?v=90.0"></script>
+<script src="./vendor/three-race.js?v=91.0"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -14720,13 +14721,17 @@ window.NFS_CAR_PHOTOS = {};
     islamabad:{name:'Margalla & City Avenues',blurb:'Mapped capital-city avenues with the Margalla landscape nearby. The morning circuit combines urban straights, bends and gentle elevation changes.',features:['City avenues and connecting roads','Real local elevation profile','Morning haze and mixed traffic']},
     peshawar:{name:'Khyber Bazaar & Fort District',blurb:'A mapped Peshawar circuit through the historic urban district. Dusty light, close buildings and mixed traffic shape the driving challenge.',features:['Urban junctions and close streets','Dust and golden-hour visibility','Mixed local traffic']},
     quetta:{name:'Zarghoon & Eastern Foothills',blurb:'Quetta’s mapped cantonment and eastern foothill roads, with dry highland terrain and afternoon dust. The circuit pairs city bends with open stretches.',features:['Zarghoon and cantonment road geometry','Dry highland terrain and local grades','Afternoon dust and mixed traffic']},
-    murree:{name:'Mall Road Ridge Circuit',blurb:'A geographically fitted ridge circuit through Murree’s hill town. Rain, fog and real mountain grades make each turn, climb and descent matter.',features:['Steeper climbs and descents','Mapped mountain bends and ridgeline terrain','Wet road grip and patchy visibility']}
+    murree:{name:'Mall Road Ridge Circuit',blurb:'A geographically fitted ridge circuit through Murree’s hill town. Rain, fog and real mountain grades make each turn, climb and descent matter.',features:['Steeper climbs and descents','Mapped mountain bends and ridgeline terrain','Wet road grip and patchy visibility']},
+    gwadar:{name:'Gwadar Coastal Peninsula',blurb:'A closed loop of mapped public roads along the rocky coastal peninsula, with surveyed relief and a real Arabian Sea shoreline. The modern road survey is adapted for the arcade race; regional scenery is period-inspired.',features:['Mapped coastal road loop','True near and far terrain','Sea-facing high-ground straights'],landmark:null,landmarks:[]},
+    saltrange:{name:'Kallar Kahar District Circuit',blurb:'Follow mapped roads around the Salt Range lake district, including Choa Saidan Shah–Kallar Kahar Road and Chakwal–Khushab Road. This is a closed district loop, not a fictional return along the divided M-2.',features:['Mapped district routes and lake','Surveyed Salt Range ridgelines','Realistic broad road grades'],landmark:null,landmarks:[]},
+    swat:{name:'Mingora Bypass Circuit',blurb:'A mapped loop linking Mingora Bypass, Mingora Road, N-95 and the valley streets. Real surrounding terrain and mapped riverbanks frame the rainy race.',features:['Mapped bypass and town streets','Real valley slopes and waterways','Screened mapped town footprint scenery'],landmark:null,landmarks:[]},
+    hunza:{name:'Aliabad–Karakoram Circuit',blurb:'A mapped loop linking Aliabad–Karimabad Road, Karakoram Highway and local roads. Surveyed high mountain relief frames the bends, orchards and exposed descents.',features:['Mapped Karakoram Highway and local roads','Real mountain relief and river','Surveyed settlement footprints'],landmark:null,landmarks:[]}
   };
   function layoutStage(stage,mode,requested){
     if(!supportsAuthentic(stage)||mode==='multiplayer'||(requested??save.settings.routeLayout)!=='authentic')return stage;
     const next={...stage,...authenticCircuitDisplay[stage.id],layout:'authentic'};const route=window.GTRouteGeometry?.get(next);if(route)next.lengthKm=route.N*route.step/1000;return next;
   }
-  function routeRecordKey(stage){return stage.id+(stage.region?'-arcade1':stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):window.GTRouteGeometry?.get(stage)?'-osm1':'');}
+  function routeRecordKey(stage){return stage.id+(stage.layout==='authentic'?(stage.id==='lahore'?'-authentic2':'-authentic1'):stage.region?'-arcade1':window.GTRouteGeometry?.get(stage)?'-osm1':'');}
   function medalKey(stage){return stage.id+(stage.layout==='authentic'?'-authentic1':'');}
   function buildTrack(stage, raceSeed) {
     const route = window.GTRouteGeometry?.get(stage);
@@ -15382,7 +15387,7 @@ window.NFS_CAR_PHOTOS = {};
     $('hudBest').textContent = best && best.lap ? fmtTime(best.lap) : '--:--.--';
     $('hudCarName').textContent = car.name;
     $('hudStageName').textContent = stage.name;
-    $('hudMapKicker').textContent=stage.id==='islamabad'&&stage.layout==='authentic'?'Sector · © OSM':'Sector';
+    $('hudMapKicker').textContent=stage.layout==='authentic'?'Sector · © OSM':'Sector';
     $('hudRadio').textContent = cityRadio(stage);
     $('raceMsg').textContent = '';
     if ($('raceMsg2')) $('raceMsg2').textContent = '';

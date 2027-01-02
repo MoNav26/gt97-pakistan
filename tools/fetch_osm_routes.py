@@ -159,7 +159,7 @@ def fetch_elevations(pts):
 
 
 def main():
-    results = {}
+    results = json.load(open(OUT_PATH, encoding="utf-8")) if os.path.exists(OUT_PATH) else {}
     for cid, spec in ROUTES.items():
         coord_str = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in spec["waypoints"])
         url = f"https://router.project-osrm.org/route/v1/driving/{coord_str}?overview=full&geometries=geojson"

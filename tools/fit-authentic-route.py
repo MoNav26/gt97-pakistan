@@ -101,7 +101,8 @@ def fit(city):
  out={'city':city,'count':N,'start':start,'east':np.round(p[:,0],3).tolist(),'north':np.round(p[:,1],3).tolist(),'elevation':np.round(alt,3).tolist()}
  return out
 if __name__=='__main__':
- for city in sys.argv[1:] or routes:
+ for city in sys.argv[1:] or list(meta):
+  if city not in meta:raise SystemExit("Use bake-expansion-survey.py for expansion routes.")
   out[city]=fit(city)
   # Keep existing valid cities and make progress durable after each fit.
   dest.write_text('// OSM centreline with local game-width constraints. See tools/fit-authentic-route.py.\nwindow.GTAuthenticPaths='+json.dumps(out,separators=(',',':'))+';\n',encoding='utf8')

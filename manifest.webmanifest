@@ -1,7 +1,7 @@
 {
   "name": "Grand Trunk '97 \u2014 GT Pakistan",
   "short_name": "GT '97",
-  "description": "A 1997-style Pakistani street-racing game across six cities and 24 cars.",
+  "description": "A 1997-style Pakistani street-racing game across ten regions and 24 cars.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

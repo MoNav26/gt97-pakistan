@@ -91,7 +91,28 @@ const fingerprints={
     "N": 3752,
     "step": 2.4,
     "sha": "7ca0f341269439dda10185903cec4e7570bf1f317e2ad466bc9132a191073449"
+  },
+  "gwadar:authentic": {
+    "N": 2736,
+    "step": 2.31649,
+    "sha": "ec231d7f49be468d1d420eebd9b37e2222455b5ace921dec8534e65e45627ca6"
+  },
+  "saltrange:authentic": {
+    "N": 3840,
+    "step": 2.293463,
+    "sha": "e20563e91de71775abf5b970e7c6d27710938c7267470c9e2acd759ef37b43ec"
+  },
+  "swat:authentic": {
+    "N": 2736,
+    "step": 2.875113,
+    "sha": "4b62ecc670888bf39efdd16ad653bef40efb42c957305a7311af5fbe992a8abb"
+  },
+  "hunza:authentic": {
+    "N": 3752,
+    "step": 2.082846,
+    "sha": "6f5a5ae97bb93d232370ebb153ccc11564e1c72321caef24dd544f6a621a7870"
   }
+
 };
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(171)]));
 const scene=new THREE.Scene(),offsets=[-7.6,-5.7,-3.8,-1.9,0,1.9,3.8,5.7,7.6];
@@ -151,5 +172,5 @@ for(const stage of catalogue){
    GTTerrain.dispose(scene);
   }
 }
-assert.equal(catalogue.length,16);
-console.log('Verified all 16 route shapes,',comparisons,'independent full-scan clearance values and',tested,'lane terrain/water samples.');
+assert.equal(catalogue.length,20);
+console.log('Verified all 20 route shapes,',comparisons,'independent full-scan clearance values and',tested,'lane terrain/water samples.');

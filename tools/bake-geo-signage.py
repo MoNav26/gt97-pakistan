@@ -12,6 +12,8 @@ import numpy as np
 root=Path(__file__).resolve().parent.parent
 routes=json.loads((root/'tools/osm_routes.json').read_text('utf8'))
 paths=json.loads((root/'assets/terrain-pipeline/authentic-paths.js').read_text('utf8').split('window.GTAuthenticPaths=',1)[1].strip().rstrip(';'))
+expansion=("gwadar","saltrange","swat","hunza")
+routes={k:v for k,v in routes.items() if k not in expansion}
 cache=root/'scratch/geosignage-overpass.json'
 def fetch(item):
  city,row=item;pts=row['points'];lat=[r[0] for r in pts];lon=[r[1] for r in pts]
@@ -123,18 +125,21 @@ if args.refresh or not cache.exists():
  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:raw=dict(ex.map(fetch,routes.items()))
  cache.write_text(json.dumps(raw,ensure_ascii=False),'utf8')
 else:raw=json.loads(cache.read_text('utf8'))
-data={};audit={}
+existing=(root/'vendor/geo-signage.js').read_text('utf8')
+m=re.search(r',data=(\{.*?\});\n',existing)
+data={k:v for k,v in json.loads(m.group(1)).items() if k in expansion} if m else {}
+audit={}
 for city in routes:data[city],audit[city]=bake(city,raw[city])
 source="© OpenStreetMap contributors, ODbL; https://www.openstreetmap.org/copyright"
 (root/'tools/geosignage-audit.json').write_text(json.dumps({'source':source,'notes':'Current mapped road/place names; place proximity is not a boundary; uncertain matches use general city labels. Sources are public OSM object type/id.','cities':audit},ensure_ascii=False,indent=2)+'\n','utf8')
 runtime=r"""
 (function(root){
   'use strict';
-  const cityLabels={karachi:'Karachi',lahore:'Lahore',islamabad:'Islamabad',peshawar:'Peshawar',quetta:'Quetta',murree:'Murree'};
+  const cityLabels={karachi:'Karachi',lahore:'Lahore',islamabad:'Islamabad',peshawar:'Peshawar',quetta:'Quetta',murree:'Murree',gwadar:'Gwadar',saltrange:'Salt Range',swat:'Swat Valley',hunza:'Hunza'};
   function get(city,layout,station,N){
     const src=data[city], label=cityLabels[city]||String(city||'Pakistan');
     const generic={road:'',near:'',primary:label+' streets',secondary:label+' circuit',city:label,displayId:city+'-0'};
-    if(!src){
+    if(!src||!src.modes[layout==='authentic'?'authentic':'arcade']){
       const track=root.NFSTracks?.[city];
       if(!track?.region)return generic;
       const f=((station%N+N)%N)/N;
@@ -154,7 +159,7 @@ runtime=r"""
     return {road,near,primary,secondary,city:label,displayId:city+'-'+mode+'-'+Math.floor(n/count*sectors)};
   }
   function zone(stage,station,N,original){
-    if(!stage||!original||stage.region)return original;
+    if(!stage||!original||(stage.region&&stage.layout!=='authentic'))return original;
     const s=get(stage.id,stage.layout,station,N);
     // Original id retained for weather/audio and authored stage mechanics.
     return {...original,name:s.primary,subtitle:s.road?(s.near&&s.near!==s.city?'Near '+s.near+' · '+s.city:s.city+' · mapped road'):s.secondary,displayId:s.displayId};

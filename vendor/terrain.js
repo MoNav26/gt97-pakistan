@@ -138,11 +138,13 @@
     return -260+front*(405+510*granite)+back*(680+740*crest+1000*granite);
   }
   function makeHorizon(T,id,low,detail,authentic=false,precise=false,route=null,centre=null,course=null) {
-    const dem=precise?root.GTAuthenticDEM[id]:atlas[id], values=atob(dem.data);
-    const stride=precise?(low?2:1):(low && dem.half>32 ? 2 : 1);
-    const half=precise?0:dem.half/stride;
-    const width=precise?Math.ceil((dem.width-1)/stride)+1:2*half+1;
-    const height=precise?Math.ceil((dem.height-1)/stride)+1:width;
+    const surveyed=course&&authentic?root.GTAuthenticDEM?.[course]:null;
+    const mappedWide=!precise&&!!surveyed?.wide, projected=precise||mappedWide;
+    const dem=precise?(surveyed||root.GTAuthenticDEM[id]):mappedWide?surveyed.wide:atlas[id], values=atob(dem.data);
+    const stride=projected?(low?2:1):(low && dem.half>32 ? 2 : 1);
+    const half=projected?0:dem.half/stride;
+    const width=projected?Math.ceil((dem.width-1)/stride)+1:2*half+1;
+    const height=projected?Math.ceil((dem.height-1)/stride)+1:width;
     const pos=new Float32Array(width*height*3);
     const rgb=new Uint8Array(pos.length);
     const Index=width*height>65535?Uint32Array:Uint16Array;
@@ -152,16 +154,16 @@
     const distance=k=>k*dem.spacing+(k/dem.half)**3*(dem.radius-dem.half*dem.spacing);
     for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
       const v=(i+j*width)*3;
-      if(precise){
+      if(projected){
         // X is west-positive. Use exactly the same datum and projection as
         // the full-resolution, road-cut DEM so silhouettes do not slide.
         const e=Math.max(0,dem.width-1-i*stride),n=Math.min(dem.height-1,j*stride);
         const q=2*(n*dem.width+e),raw=(values.charCodeAt(q)|(values.charCodeAt(q+1)<<8));
         pos[v]=-(dem.x0+e*dem.step-route.originE)-centre.x;
-        pos[v+1]=(raw>32767?raw-65536:raw)*.1-centre.y;
+        pos[v+1]=(raw>32767?raw-65536:raw)*(dem.quantization||.1)-centre.y;
         pos[v+2]=dem.z0+n*dem.step-route.originN-centre.z;
         const margin=Math.min(i,j,width-i-1,height-j-1)*dem.step*stride;
-        edgeFade[i+j*width]=smooth(30,290,margin);
+        edgeFade[i+j*width]=precise?smooth(30,290,margin):1;
       }else{
         const east=(width-i-1)*stride;
         const sample=values.charCodeAt(j*stride*(dem.half*2+1)+east);
@@ -204,7 +206,7 @@
       haze:{value:new T.Color(0x9eabb8)},
       weather:{value:0},night:{value:0},
       exaggeration:{value:authentic||course?1:settings[id][3]},
-      radius:{value:precise?Math.max(dem.width,dem.height)*dem.step:dem.radius}, detail:{value:detail},
+      radius:{value:projected?Math.max(dem.width,dem.height)*dem.step:dem.radius}, detail:{value:detail},
       // Mip-average linear red of the local aerial or rock surface.
       rockMean:{value:detail.isDataTexture ? .63 : (arid||id==='murree' ? .23 : .17)},
       relief:{value:mountains?1:0},forest:{value:id==='islamabad'||(authentic&&id==='murree')?1:0},
@@ -258,7 +260,7 @@
           if(authentic>1.5)gl_Position.z=gl_Position.w*(.999965+.000024*remote);
           // Arcade expansion horizons must sit behind the 310 m road
           // window but in front of the opaque sky dome at 560 m.
-          else gl_Position.z=gl_Position.w*(${course?'.99943+.00009*remote':'.999991+.000007*remote'});
+          else gl_Position.z=gl_Position.w*(${mappedWide?'.999991+.000007*remote':course?'.99943+.00009*remote':'.999991+.000007*remote'});
         }
       `,
       fragmentShader:`
@@ -355,7 +357,7 @@
     const u=(-x+route.originE-dem.x0)/dem.step,v=(z+route.originN-dem.z0)/dem.step;
     if(u<0||v<0||u>=dem.width-1||v>=dem.height-1)return null;
     const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-    const at=(xx,zz)=>values[clamp(zz,0,dem.height-1)*dem.width+clamp(xx,0,dem.width-1)]*.1;
+    const at=(xx,zz)=>values[clamp(zz,0,dem.height-1)*dem.width+clamp(xx,0,dem.width-1)]*(dem.quantization||.1);
     // Catmull-Rom interpolation preserves the original data points; clamp
     // cubic overshoot to the local envelope so no artificial spikes appear.
     const spline=(a,b,c,d,t)=>.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
@@ -365,7 +367,7 @@
   }
   function makeFoothills(T,track,low,centre,detail) {
     const id=track.stage.region||track.stage.id, {route}=track, {N,elevation,heading,east,north}=route;
-    const authentic=route.layout==='authentic'&&root.GTAuthenticDEM?.[id];
+    const course=track.stage.id, authentic=route.layout==='authentic'&&root.GTAuthenticDEM?.[course];
     const cell=authentic?(low?16:11):(low?17:11), span=authentic?(low?500:680):(low?220:300);
     const range=Math.ceil(span/cell), radius=range+3;
     const minX=-Math.max(...east)-radius*cell, minZ=Math.min(...north)-radius*cell;
@@ -412,17 +414,29 @@
     // protect the whole road shelf and never infer an inland lake from height.
     const seaFlags=authentic&&id==='karachi'?new Uint8Array(count):null;
     const seaLevel=seaFlags ? .3-authentic.altitude : 0;
-    const markWater=(a,dem,y,d)=>{if(seaFlags&&dem!==null&&dem<=seaLevel-.08&&y<seaLevel&&d>85)seaFlags[a]=1;};
+    const mappedWater=authentic?.water?atob(authentic.water):null;
+    const waterFlags=mappedWater||seaFlags?new Uint8Array(count):null;
+    const waterHeight=waterFlags?new Float32Array(count):null;
+    const markWater=(a,dem,y,d,x,z)=>{
+      if(!waterFlags||dem===null)return;
+      if(seaFlags&&dem<=seaLevel-.08&&y<seaLevel&&d>85){waterFlags[a]=1;waterHeight[a]=seaLevel;return;}
+      if(!mappedWater||d<36)return;
+      const u=Math.round((-x+route.originE-authentic.x0)/authentic.step),v=Math.round((z+route.originN-authentic.z0)/authentic.step);
+      if(u>=0&&v>=0&&u<authentic.width&&v<authentic.height&&mappedWater.charCodeAt(v*authentic.width+u)){
+        waterFlags[a]=1;waterHeight[a]=dem+.16;
+        pos[a*3+1]=Math.min(y,dem-.34)-centre.y;
+      }
+    };
     const color=groundColor(T,id), amplitude=settings[id][2];
     for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
       const a=i+j*width, k=nearest[a], x=minX+i*cell, z=minZ+j*cell, v=a*3;
       pos[v]=x-centre.x;
       pos[v+2]=z-centre.z;
       if(k<0) {
-        const dem=authentic?sampleAuthentic(route,id,x,z):null;
+        const dem=authentic?sampleAuthentic(route,course,x,z):null;
         pos[v+1]=dem===null?-300:dem-centre.y;
         if(dem!==null)color(rgb,v,.45+.2*noise(x/125,z/125),.95);
-        markWater(a,dem,dem,Infinity);
+        markWater(a,dem,dem,Infinity,x,z);
         continue;
       }
       const d=Math.sqrt(distance[a]);
@@ -457,13 +471,13 @@
       const lift=smooth(start,start+(hunza?26:wet?86:86-natural[k]*19),d);
       let y=elevation[k]-2.2+lift*h;
       if(authentic){
-        const dem=sampleAuthentic(route,id,x,z);
+        const dem=sampleAuthentic(route,course,x,z);
         if(dem!==null){
           const blend=smooth(19,122,d);
           const relief=(grit-.5)*2.1+(ridge-.5)*2.5+(broad-.5)*1.6;
           y=mixTerrain(elevation[k]-2.15,dem+relief,blend);
           if(seaFlags&&dem<=seaLevel-.08&&d>85)y=Math.min(y,seaLevel-.35);
-          markWater(a,dem,y,d);
+
         }
       }
       if(authentic){
@@ -477,6 +491,7 @@
       // patch beneath the far field where distant map relief takes over.
       if(!authentic)y-=smooth(span*(hunza?.71:.62),span*.86,d)*(Math.max(0,h)+22);
       pos[v+1]=y-centre.y;
+      if(authentic&&waterFlags)markWater(a,sampleAuthentic(route,course,x,z),y,d,x,z);
       const shade=channels*natural[k];
       color(rgb,v,clamp(.09+grit*.34+.43*ridge+.18*broad-shade*.37),
         (authentic?(.88+.20*noise(x/40,z/40)):(.78+.40*hash(i,j)))*(1-shade*.33));
@@ -520,14 +535,14 @@
     mesh.name='Terrain · cut slopes';
     mesh.frustumCulled=false;
     let water=null;
-    if(seaFlags){
+    if(waterFlags){
       const positions=[];
       // Use only fully confirmed cells; shore fringe remains dry and no
       // rectangular water surface can cut across a bridge or shore road.
-      const pt=a=>positions.push(pos[3*a],seaLevel-centre.y,pos[3*a+2]);
+      const pt=a=>positions.push(pos[3*a],waterHeight[a]-centre.y,pos[3*a+2]);
       for(let j=0;j<height-1;j++)for(let i=0;i<width-1;i++){
         const a=j*width+i,b=a+width;
-        if(!(seaFlags[a]&&seaFlags[a+1]&&seaFlags[b]&&seaFlags[b+1]))continue;
+        if(!(waterFlags[a]&&waterFlags[a+1]&&waterFlags[b]&&waterFlags[b+1]))continue;
         pt(a);pt(b);pt(a+1);pt(a+1);pt(b);pt(b+1);
       }
       if(positions.length){
@@ -535,7 +550,7 @@
         g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
         g.computeVertexNormals();
         water=new T.Mesh(g,new T.MeshPhongMaterial({color:0x26556a,emissive:0x132b37,emissiveIntensity:.34,shininess:66,side:T.DoubleSide}));
-        water.name='Terrain · mapped sea';
+        water.name='Terrain · mapped water';
       }
     }
     let lastX=-1000,lastZ=-1000;
@@ -588,7 +603,7 @@
       const h=a*3+1,row=width*3;
       const y=du+dv<=1 ? pos[h]*(1-du-dv)+pos[h+3]*du+pos[h+row]*dv :
         pos[h+row+3]*(du+dv-1)+pos[h+row]*(1-du)+pos[h+3]*(1-dv);
-      return {y:y+centre.y,k,water:!!(seaFlags&&(seaFlags[a]||seaFlags[a+1]||seaFlags[a+width]||seaFlags[a+width+1]))};
+      return {y:y+centre.y,k,water:!!(waterFlags&&(waterFlags[a]||waterFlags[a+1]||waterFlags[a+width]||waterFlags[a+width+1]))};
     }
     return {mesh,crop,surface,water};
   }
@@ -620,10 +635,11 @@
       const detail=photo?.clone() || terrainGrain(T,id);
       if(photo) detail.repeat.set(2.8,2.8);
       const foothills=makeFoothills(T,track,low,centre,detail);
-      const horizon=makeHorizon(T,id,low,detail,authentic,false,null,null,track.stage.region && track.stage.id);
+      const course=track.stage.region&&track.stage.id;
+      const horizon=makeHorizon(T,id,low,detail,authentic,false,route,centre,course);
       // A separate geographically aligned mid/far terrain fills the gap
       // between the moving cut mesh and the very broad distance atlas.
-      const precise=authentic?makeHorizon(T,id,low,detail,true,true,route,centre):null;
+      const precise=authentic?makeHorizon(T,id,low,detail,true,true,route,centre,course):null;
       const group=new T.Group();
       group.name='Terrain · '+id;
       group.add(foothills.mesh,horizon);

@@ -10,8 +10,10 @@ root=Path(__file__).resolve().parents[1]
 source=Path(sys.argv[1])
 routes=json.loads((root/'tools/osm_routes.json').read_text(encoding='utf8'))
 fits=json.loads((root/'assets/terrain-pipeline/authentic-paths.js').read_text(encoding='utf8').split('window.GTAuthenticPaths=',1)[1].rstrip().rstrip(';'))
-result={}
+out=root/"vendor/road-lane-data.js"
+result=json.loads(out.read_text("utf8").split("window.GTRoadLaneData=",1)[1].strip().rstrip(";")) if out.exists() else {}
 for city,fit in fits.items():
+    if city in ("gwadar","saltrange","swat","hunza"):continue # expansion source tags are packed separately
     lat,lon,_=routes[city]['points'][0]; scale=111320*math.cos(math.radians(lat))
     xy=np.c_[fit['east'],fit['north']]; N=len(xy)
     a,b,tag=[],[],[]

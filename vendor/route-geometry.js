@@ -181,7 +181,7 @@
     // Project real crossing ways to the nearest straight, keeping a usable
     // distance from the grid and from neighbouring junctions. 1 left, 2 right.
     const junction = new Uint8Array(N), gap = new Uint8Array(N);
-    const streets = root.GTStreetData?.[id];
+    const streets = authentic&&stage.id&&root.GTAuthenticSurroundings?.[id]||root.GTStreetData?.[id];
     const buildings = streets?.N === N ? streets.buildings : [];
     // A mapped side street can face a bank that the stage depicts as
     // open water. Keep the landward arm and its pavement gap independent.
@@ -205,7 +205,9 @@
         break;
       }
     }
-    const route = {N,shift,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN};
+    const survey=authentic&&root.GTAuthenticSurroundings?.[id];
+    const surveySettled=survey?.N===N&&survey?.settled?Uint8Array.from(atob(survey.settled),c=>c.charCodeAt(0)):null;
+    const route = {N,shift,step:routeStep,start,buildings,heading,turn,elevation,pitch,east,north,left,right,map,junction,gap,layout:authentic?'authentic':'arcade',originE,originN,surveySettled};
     routeBins.set(route,bins);
     cache.set(key,route);
     return route;

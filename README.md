@@ -1,6 +1,10 @@
 # Grand Trunk ’97 · GT Pakistan
 
-A browser-based street racer with six Pakistani routes and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
+A browser-based street racer with ten Pakistani regions, 20 Arcade/Authentic layouts and 24 cars. The local 3D models are shared between the garage and race. No build step is required.
+
+**v91:** Adds mapped Authentic counterparts to the four v90 expansion regions, using connected public OSM road loops, actual DEM and surveyed surroundings. These are modern geographic references with period-inspired art and race-safe local road fitting, not exact 1997 infrastructure. Existing 16 layouts, physics and records are preserved. [Expansion provenance](AUTHENTIC-EXPANSION.md).
+
+**v90:** Adds original Arcade circuits in Gwadar, Salt Range, Swat and Hunza with straight grids across 16 layouts.
 
 **v89:** Full-circuit roadside and terrain clearance across all 12 Arcade/Authentic courses; route-specific road markings with contemporary OpenStreetMap tags where available, conservative period-inspired approximations elsewhere. Terrain-supported mapped foundations prevent floating and buried buildings on steep terrain; existing detailed foreground styles remain intact. A small native contact-shading atlas and regional daylight ground-bounce improve scene grounding without new textures, extra draw passes, or external assets. The 24-car roster, route geometry, driving physics and save formats remain unchanged. [Road audit](ROAD-CLEARANCE.md) · [Markings](ROAD-MARKINGS.md).
 

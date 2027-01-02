@@ -41,7 +41,9 @@ def bake(city):
  return dict(x0=x0,z0=z0,step=step,width=len(xs),height=len(zs),altitude=alt,data=base64.b64encode(deci.tobytes()).decode())
 if __name__=='__main__':
  import sys
- cities=sys.argv[1:] or list(routes); dest=root/'assets/terrain-pipeline/authentic-dem.js'
+ cities=sys.argv[1:] or [city for city in routes if city not in ("gwadar","saltrange","swat","hunza")]; dest=root/'assets/terrain-pipeline/authentic-dem.js'
  out=json.loads(dest.read_text('utf8').split('window.GTAuthenticDEM=',1)[1].strip().rstrip(';')) if dest.exists() else {}
- for city in cities:out[city]=bake(city)
+ for city in cities:
+  if city in ("gwadar","saltrange","swat","hunza"):raise SystemExit("Use bake-expansion-survey.py for expansion near+far DEMs.")
+  out[city]=bake(city)
  dest.write_text('// Real elevation data from https://registry.opendata.aws/terrain-tiles/ (SRTM/GMTED2010/ETOPO1).\nwindow.GTAuthenticDEM='+json.dumps(out,separators=(',',':'))+';\n',encoding='utf8')

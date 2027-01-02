@@ -473,7 +473,7 @@
       const zone=mod.zones.find(a=>n/N>=a.startFrac&&n/N<a.endFrac)?.id;
       if(!zone)continue;
       const c=Math.cos(heading[n]),s=Math.sin(heading[n]);
-      const wild=(mod.id==='gwadar' && zone!=='harbour')||parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
+      const wild=route.surveySettled?!route.surveySettled[n]:(mod.id==='gwadar' && zone!=='harbour')||parks.has(zone)||pine&&zone!=='mall-road'||dry&&zone!=='jinnah-road';
       const orchard=zone==='urak-valley';
       const margalla=id==='islamabad'&&(zone==='margalla'||zone==='shakarparian');
       for(const side of [-1,1]){
@@ -492,7 +492,7 @@
           const ground=surface(x,z);
           if(ground?.water)continue;
           if(!ground||Math.abs((ground.k-n+N*1.5)%N-N*.5)>15)continue;
-          const plot=!wild&&!sparse&&!(route.gap[n]&lane)&&Math.abs(route.turn[n])<.019;
+          const plot=!route.surveySettled&&!wild&&!sparse&&!(route.gap[n]&lane)&&Math.abs(route.turn[n])<.019;
           if(plot&&random()<(id==='islamabad'?.42:.73)){
             const a=4+random()*3,b=4.7+random()*3.9;
             const w=Math.abs(c)*a+Math.abs(s)*b,d=Math.abs(s)*a+Math.abs(c)*b;

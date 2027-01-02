@@ -2449,7 +2449,7 @@
     for(let n=12;n<N-10;n+=6) {
       const zone=mod.zones.find(a=>n/N>=a.startFrac && n/N<a.endFrac)?.id;
       if(!zone || ((zone==='bolan-pass'||zone==='kashmir-point') && n%160<26))continue;
-      const rural=(key==='gwadar' && zone!=='harbour') || (id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
+      const rural=track.route?.surveySettled?!track.route.surveySettled[n]:(key==='gwadar' && zone!=='harbour') || (id==='murree' && zone!=='mall-road') || (id==='quetta' && zone!=='jinnah-road');
       for(const side of [-1,1]){
         const idx=n*2+(side>0?1:0), bit=side>0?1:2;
         if(track.route?.layout!=='authentic' && side>0 && ['hanna-lake','clifton','dodarya'].includes(zone))continue;
@@ -2811,8 +2811,8 @@
       const rockShelf=(x,y,z,w,h,d,col,yaw=0,roll=0,pitch=0)=>{
         if(window.GTRouteGeometry?.footprintClear(route,n,x,z,w+h*.08,d+h*Math.abs(Math.sin(pitch)),yaw)!==false)put('shelf',x,y,z,w,h,d,col,yaw,roll,pitch);
       };
-      const rural = (race.stage.id==='gwadar' && zone!=='harbour') || (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
-        zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park';
+      const rural = route?.surveySettled?!route.surveySettled[n]:((race.stage.id==='gwadar' && zone!=='harbour') || (hill && zone !== 'mall-road') || (dry && zone !== 'jinnah-road') ||
+        zone === 'margalla' || zone === 'shakarparian' || zone === 'iqbal_park');
       const sea = race.track.route?.layout!=='authentic' && ['clifton','dodarya','hanna-lake'].includes(zone);
       const vista = mod.landmarkPlacements?.find(l => Math.abs(l.frac * N - n) < 15);
       const far = k > (low ? 32 : tier==='med' ? 41 : 50);
