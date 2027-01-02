@@ -40,7 +40,7 @@ with sync_playwright() as pw:
      # Load the low texture variant too; not merely a smaller screenshot of a high-tier frame.
      p.evaluate("""async a=>{NFSPlatform.set('quality','low');g.save.settings.quality='low';await GTBenchmark.load(THREE,g.race.stage.id);const r=g.race;r.track.route={...r.track.route};r.player.z=a.k*200;NFSThreeRace.endShot()}""",s)
      p.set_viewport_size({'width':960,'height':540})
-    p.wait_for_function("q=>NFSThreeRace.getPerf().tier===q&&window.__groveCounts?.low===(q==='low')&&window.__groveCounts?.route===g.race.track.route",q,timeout=30000)
+    p.wait_for_function("q=>NFSThreeRace.getPerf().tier===q&&window.__groveCounts?.low===(q==='low')&&window.__groveCounts?.route===g.race.track.route",arg=q,timeout=30000)
     p.wait_for_timeout(250);p.screenshot(path=out/f'{pref}-zone.jpg',quality=87)
     metrics=p.evaluate("()=>({perf:NFSThreeRace.getPerf(),batches:window.__treeCounts,groves:window.__groveCounts?.visible,last_error:NFSThreeRace.getError()})")
     if city in ['gwadar','hunza']:
@@ -64,3 +64,4 @@ for layout in ['arcade','authentic']:
   for j,city in enumerate(ids):
    f=out/f'{city}-{layout}-{tier}-zone.jpg';a=Image.open(f).convert('RGB');a.thumbnail((cw,ch));x=14+(j%2)*(cw+gap);y=58+(j//2)*(ch+42);dr.text((x,y),city.upper(),font=font,fill='white');im.paste(a,(x+(cw-a.width)//2,y+32))
   im.save(out/f'GT97-TREES-{layout.upper()}-{tier.upper()}.jpg',quality=90)
+
