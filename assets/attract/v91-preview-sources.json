@@ -1,0 +1,38 @@
+{
+  "gwadar": {
+    "sourceCommit": "6206507d880a37ee56067505b007f25558038472",
+    "diagnosticStationLabel": "water",
+    "layout": "authentic",
+    "sourceCapture": "gwadar-desktop-water.png",
+    "sha256": "2e6f9dd3c87247c2e63a192b4307f48a3c7cd48c569f8bda7ec7e20998bba605",
+    "bytes": 149340,
+    "oldBytes": 58632
+  },
+  "saltrange": {
+    "sourceCommit": "6206507d880a37ee56067505b007f25558038472",
+    "diagnosticStationLabel": "water",
+    "layout": "authentic",
+    "sourceCapture": "saltrange-desktop-water.png",
+    "sha256": "b85937664ecdf757f7997eef20efdbe26d19e33ed9d1299911b5bc11278ed7ee",
+    "bytes": 136890,
+    "oldBytes": 49056
+  },
+  "swat": {
+    "sourceCommit": "6206507d880a37ee56067505b007f25558038472",
+    "diagnosticStationLabel": "sharp",
+    "layout": "authentic",
+    "sourceCapture": "swat-desktop-sharp.png",
+    "sha256": "48f5cebf54563012515af135a42486febab852c58011ab60ab6431ffaf22c1ee",
+    "bytes": 116950,
+    "oldBytes": 47880
+  },
+  "hunza": {
+    "sourceCommit": "6206507d880a37ee56067505b007f25558038472",
+    "diagnosticStationLabel": "sharp",
+    "layout": "authentic",
+    "sourceCapture": "hunza-desktop-sharp.png",
+    "sha256": "d1b8d40c5b780c8f42871afeb96a35b9e7c55e37ce5fd2ffe347b572559f87c2",
+    "bytes": 189974,
+    "oldBytes": 46376
+  }
+}
