@@ -2978,7 +2978,11 @@
             // foot of the planted strip; no new collision geometry.
             strip('earth',side*8.52,-.015,.84,.09,0xbcb1a0);
             strip('stone',side*8.09,.085,.25,.17,seed%3===0?0xaaa397:0xc1b8aa);
-          }else strip('box', side * 8.12, .09, .28, .20, n % 2 ? 0x393732 : 0xe6c987);
+          }else {
+            const muted=ruralRoadEdge(race.stage.id,route,n);
+            const curb=muted?(seed%3===0?0x9a9385:0xa9a193):(n%2?0x393732:0xe6c987);
+            strip('box',side*8.12,.09,.28,.20,curb);
+          }
         }
         // Keep the beach and verge off the next carriageway at switchbacks.
         // A strip that crosses the inside radius would fold back on itself.
@@ -3367,5 +3371,14 @@
     }
   }
 
-  window.Districts = { update, layout, loadSurfaces, surfaceMap, groundProps, palmBladeMap };
+  // Visual-only trial: contemporary survey settlement classification distinguishes
+  // open Salt Range highway from built-up streets. It is not a 1997 kerb survey.
+  // Missing survey evidence, other cities and Arcade retain their original art.
+  function ruralRoadEdge(stageId,route,station) {
+    const mask=route?.surveySettled;
+    if(stageId!=='saltrange'||route?.layout!=='authentic'||!mask||mask.length!==route.N||!Number.isFinite(station))return false;
+    const n=((Math.floor(station)%route.N)+route.N)%route.N;
+    return mask[n]===0;
+  }
+  window.Districts = { update, layout, loadSurfaces, surfaceMap, groundProps, palmBladeMap, ruralRoadEdge };
 })();

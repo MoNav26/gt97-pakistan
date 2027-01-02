@@ -314,7 +314,7 @@
     return tex;
   }
 
-  function makeRumbleTexture(colA, colB) {
+  function makeRumbleTexture(colA, colB, ruralAtlas=false) {
     const cv = document.createElement('canvas');
     cv.width = 128; cv.height = 256;
     const c = cv.getContext('2d');
@@ -340,10 +340,35 @@
       c.fillRect(14, sy, 68, 7);
       c.fillRect(28, sy + 11, 52, 4);
     }
-    const tex = new window.THREE.CanvasTexture(cv);
+    // One atlas / one map sample: the original urban paint stays on the
+    // left unchanged; the right is weathered unpainted concrete/road-edge
+    // aggregate. No extra mesh, material slot, or sampler.
+    let source=cv;
+    if(ruralAtlas) {
+      source=document.createElement('canvas');source.width=256;source.height=256;
+      const g=source.getContext('2d');
+      g.drawImage(cv,0,0);
+      g.save();g.translate(128,0);
+      g.fillStyle='#9f998c';g.fillRect(0,0,128,256);
+      for(let i=0;i<900;i++){
+        const x=(i*53.7)%128,y=(i*31.3)%256;
+        g.fillStyle=i%3?'rgba(52,47,42,.12)':'rgba(236,227,206,.18)';
+        g.fillRect(x,y,1.3+i%3,1.6+i%2);
+      }
+      const edge=g.createLinearGradient(0,0,128,0);
+      edge.addColorStop(0,'rgba(50,45,37,.19)');edge.addColorStop(.24,'rgba(50,45,37,0)');
+      edge.addColorStop(.76,'rgba(50,45,37,0)');edge.addColorStop(1,'rgba(50,45,37,.19)');
+      g.fillStyle=edge;g.fillRect(0,0,128,256);
+      // Faint material joints and dirty patches, rather than alternating paint.
+      g.fillStyle='rgba(58,51,43,.20)';g.fillRect(0,0,128,2);g.fillRect(0,254,128,2);
+      g.fillStyle='rgba(84,74,58,.12)';
+      for(const y of [32,104,190])g.fillRect(12,y,27,7);
+      g.restore();
+    }
+    const tex = new window.THREE.CanvasTexture(source);
     if ('colorSpace' in tex) tex.colorSpace = window.THREE.SRGBColorSpace;
     else tex.encoding = window.THREE.sRGBEncoding;
-    tex.wrapS = window.THREE.RepeatWrapping;
+    tex.wrapS = ruralAtlas?window.THREE.ClampToEdgeWrapping:window.THREE.RepeatWrapping;
     tex.wrapT = window.THREE.RepeatWrapping;
     tex.anisotropy = PERF.tier === 'low' ? 1 : PERF.tier === 'med' ? 2 : 8;
     tex._nfsOwned = true;
@@ -1662,6 +1687,9 @@
 
       const leftRumbleGeo = makeRibbonGeo(TOTAL_SEGS);
       const rightRumbleGeo = makeRibbonGeo(TOTAL_SEGS);
+      for(const geo of [leftRumbleGeo,rightRumbleGeo]){
+        geo.setAttribute('gtEdgeStyle',new THREE.BufferAttribute(new Float32Array((TOTAL_SEGS+1)*2),1).setUsage(THREE.DynamicDrawUsage));
+      }
       const rumbleMat = new THREE.MeshLambertMaterial({ map: makeRumbleTexture('#f0e6ce', '#b82a30'), side: THREE.DoubleSide });
       const leftRumble = new THREE.Mesh(leftRumbleGeo, rumbleMat);
       const rightRumble = new THREE.Mesh(rightRumbleGeo, rumbleMat);
@@ -2270,7 +2298,10 @@
     S.baseRoadMetalness = S.roadMat.metalness;
     S.lastRainAmt = isRain ? 0.85 : 0;
     S.roadMat.needsUpdate = true;
-    S.rumbleMat.map = makeRumbleTexture(p.rumbleA || '#f0e6ce', p.rumbleB || '#b82a30');
+    S.ruralEdgeAtlas=key==='saltrange'&&layout==='authentic';
+    S.ruralEdgeRoute=null;S.ruralEdgeBase=null;
+    S.rumbleMat.map = makeRumbleTexture(p.rumbleA || '#f0e6ce', p.rumbleB || '#b82a30',S.ruralEdgeAtlas);
+    installRumbleEdge(S.rumbleMat,S.ruralEdgeAtlas);
     S.rumbleMat.needsUpdate = true;
     S.rainLines.visible = isRain;
     if (S.rainFarLines) S.rainFarLines.visible = isRain;
@@ -2628,6 +2659,16 @@
     const rbUv = S.rightBermGeo ? S.rightBermGeo.attributes.uv.array : null;
     const route=track?.route, real=route?.layout==='authentic';
     const land=real?window.GTTerrain?.surface(S.scene,route):null;
+    // The station mask changes only when crossing a segment, not each frame.
+    // The same surveyed predicate supplies the adjacent district curb color.
+    if(S.ruralEdgeAtlas&&(S.ruralEdgeRoute!==route||S.ruralEdgeBase!==baseIdx)){
+      const a=S.leftRumbleGeo.attributes.gtEdgeStyle,b=S.rightRumbleGeo.attributes.gtEdgeStyle;
+      for(let i=0;i<=TOTAL_SEGS;i++){
+        const rural=window.Districts?.ruralRoadEdge(S.stageKey,route,baseIdx+i-LOOK_BEHIND)?1:0;
+        a.array[i*2]=a.array[i*2+1]=b.array[i*2]=b.array[i*2+1]=rural;
+      }
+      a.needsUpdate=b.needsUpdate=true;S.ruralEdgeRoute=route;S.ruralEdgeBase=baseIdx;
+    }
     const strips = lbPos && rbPos ? [rPos,lPos,rMPos,lbPos,rbPos] : [rPos,lPos,rMPos];
 
     for (let i = 0; i <= TOTAL_SEGS; i++) {
@@ -3032,6 +3073,26 @@
         `);
     };
     material.customProgramCacheKey=()=> 'gt-dipped-lamps-1';
+  }
+
+  function installRumbleEdge(material,active) {
+    installDippedBeam(material);
+    if(!active)return;
+    const lamp=material.onBeforeCompile;
+    material.onBeforeCompile=shader=>{
+      lamp(shader);
+      shader.vertexShader='attribute float gtEdgeStyle; varying float gtEdgeArt;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n gtEdgeArt=gtEdgeStyle;');
+      // Keep local ribbon UVs and the engine's native map/color-space logic.
+      // Select atlas half per fragment; unlike linearly crossing atlas space,
+      // this cannot stretch the two unrelated texture tiles through a seam.
+      const chunk=window.THREE.ShaderChunk.map_fragment;
+      const uv=chunk.includes('vMapUv')?'vMapUv':'vUv';
+      const coord='vec2((1.5+125.0*clamp('+uv+'.x,0.,1.)+128.0*step(.5,gtEdgeArt))/256.0,'+uv+'.y)';
+      shader.fragmentShader='varying float gtEdgeArt;\n'+shader.fragmentShader.replace(
+        '#include <map_fragment>',chunk.replace('texture2D( map, '+uv+' )','texture2D( map, '+coord+' )'));
+    };
+    material.customProgramCacheKey=()=> 'gt-dipped-lamps-rural-edge-1';
   }
 
   function updateHeadlamps(p,lamps,x,grade) {
