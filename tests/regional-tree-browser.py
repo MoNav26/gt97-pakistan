@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  p.evaluate("""()=>{window.g=NFS_GAME;Object.assign(g.save.settings,{music:false,sfx:false,camera:'chase',reducedMotion:true});
  const original=Districts.update;Districts.update=function(T,scene,...rest){const ret=original.call(this,T,scene,...rest);window.__treeCounts={};for(const m of scene.children){if(m.isInstancedMesh&&/District \\/ (spray|pine|leaf|trunk|stem|palmStem|regionTree_)/.test(m.name))window.__treeCounts[m.name]=[m.count,m.instanceMatrix.count]};return ret};
  const oldBlocks=GTCityBlocks.update;GTCityBlocks.update=function(scene,track,path,base,behind,low){const ret=oldBlocks.call(this,scene,track,path,base,behind,low);window.__groveCounts={low,route:track.route,visible:scene.children.filter(m=>m.name==='Hillside canopy'&&m.visible).length};return ret};}""")
- for city in (['gwadar','hunza'] if legacy else ids):
+ for city in (['hunza','gwadar'] if legacy else ['hunza','murree','swat','gwadar','saltrange','islamabad','quetta','peshawar','karachi','lahore']):
   i=ids.index(city)
   for layout in ('arcade','authentic'):
    start=time.monotonic();print(city,layout,'real race entry',flush=True);errors.clear();http.clear()

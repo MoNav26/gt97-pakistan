@@ -3,11 +3,11 @@
 // the complete lap, most notably every Quetta station 933..945.
 'use strict';
 const assert=require('node:assert/strict');
-global.window=global.self=global;require('../vendor/gt-engine.js');
+global.window=global.self=global;if(process.env.GT_WEBGL1)global.THREE=require('../vendor/three.min.js');else require('../vendor/gt-engine.js');
 require('../assets/terrain-pipeline/authentic-dem.js');require('../assets/terrain-pipeline/authentic-paths.js');
 const grad=()=>({addColorStop(){}}),ctx=new Proxy({createLinearGradient:grad,createRadialGradient:grad},{get:(o,k)=>o[k]??(()=>{})});
 global.document={createElement:()=>({getContext:()=>ctx})};
-for(const s of ['route-data','street-data','route-geometry','three-shaders','districts'])require('../vendor/'+s+'.js');
+for(const s of ['route-data','street-data','route-geometry','three-shaders','regional-trees','districts'])require('../vendor/'+s+'.js');
 for(const id in GTRoutesData){require('../vendor/tracks/'+id+'.js');require('../vendor/infill/'+id+'.js');}
 const path=Object.fromEntries(['xs','ys','zs','yaws','pitches'].map(k=>[k,new Float32Array(156)])),behind=10,project=()=>({x:0,y:0,z:0,yaw:0,pitch:0});
 const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),proxy=new THREE.Mesh(undefined,mat),ray=new THREE.Raycaster(),matrix=new THREE.Matrix4(),box=new THREE.Box3(),cen=new THREE.Vector3(),sz=new THREE.Vector3();

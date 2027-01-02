@@ -2528,14 +2528,25 @@
       const t=j/Math.max(1,layers-1),a=seed+j*2.399, jitter=.92+.17*Math.sin(a*3.27);
       if(conifer){
         const chir=form==='chir';
-        const w=height*width*(chir?(.13+.12*Math.sin(Math.PI*t)):(.32-.25*t))*jitter;
-        put('pine',x,y+height*(chir?.63+.34*t:.31+.67*t),z,w,w*(chir?.79:1.16),w,r.tint,a,sway*(.3+t*.6),.12*Math.sin(a));
+        let w=height*width*(chir?(.13+.12*Math.sin(Math.PI*t)):(.32-.25*t))*jitter;
+        let cy=height*(chir?.63+.34*t:.31+.67*t);
+        // Preserve the actual vehicle envelope. Close to the road, low
+        // spreading conifer boughs are naturally pruned or lifted; do not
+        // make a large needle card cross the 2.8m-high drivable volume.
+        if(Math.abs(x)<14){
+          const clearance=3.25, safeWidth=Math.max(.24,(Math.abs(x)-8.35)*.76);
+          cy=Math.max(cy,Math.min(height*.82,clearance+.78*w));
+          if(cy-.78*w<clearance)w=Math.min(w,safeWidth);
+        }
+        put('pine',x,y+cy,z,w,w*(chir?.79:1.16),w,r.tint,a,sway*(.3+t*.6),.12*Math.sin(a));
       }else{
         const spread=column?.07:thorn?.27:orchard?.19:juniper?.14:.18;
         const radius=height*width*spread*(.65+.35*Math.sin(Math.PI*t));
-        const w=height*width*(column?.49:thorn?.61:juniper?.68:.73)*jitter;
+        let w=height*width*(column?.49:thorn?.61:juniper?.68:.73)*jitter;
         const cy=y+height*(column?.30+.62*t:thorn?.63+.15*t:orchard?.67+.25*t:juniper?.42+.46*t:.69+.25*t);
-        put('spray',x+Math.sin(a)*radius,cy,z+Math.cos(a)*radius,w,w*(column?1.60:thorn?.62:juniper?1.0:.86),1,r.tint,a,sway+.11*Math.sin(a),column?.08:.32*Math.cos(a));
+        const px=x+Math.sin(a)*radius;
+        if(Math.abs(x)<14&&cy-y-w*.87<3.15)w=Math.min(w,Math.max(.28,(Math.abs(px)-7.8)*1.55));
+        put('spray',px,cy,z+Math.cos(a)*radius,w,w*(column?1.60:thorn?.62:juniper?1.0:.86),1,r.tint,a,sway+.11*Math.sin(a),column?.08:.32*Math.cos(a));
       }
     }
   }
