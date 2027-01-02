@@ -268,7 +268,12 @@
         vec3 age=texture2D(gtWash,gtWall.xy).rgb;
         float height=gtWall.z*gtWall.y;
         float top=gtWall.z-height;
-        float damp=1.-smoothstep(.05,1.38+gtWall.w*.7,height);
+        // Rain streaks gather beneath the projecting parapet and
+        // capillary staining breaks up the foot of individual walls.
+        float runoff=texture2D(gtWash,vec2(gtWall.x*3.6+gtWall.w,gtWall.y*.32)).r;
+        float stain=1.-smoothstep(.45,.93,runoff);
+        float damp=1.-smoothstep(.05,.87+gtWall.w*.63+stain*.99,height);
+        age*=1.-(.24+.21*gtRain)*stain*(1.-smoothstep(.04,2.35,top));
         float cornice=1.-smoothstep(.0,.72,top);
         float courseHeight=mod(top,3.2);
         float overhang=(1.-smoothstep(.03,.51,courseHeight))*smoothstep(3.9,5.,gtWall.z);
@@ -998,6 +1003,12 @@
         // runoff patches. The light/dark grain stays fixed when climbing.
         float gtPatch=smoothstep(.016,.19,dot(broad,vec3(.34,.52,.14)));
         vec3 gtAlbedo=mix(fine,broad,.26);
+        // Mineral and vegetation patches spanning several roadside lots.
+        // Use projected metres so each strip joins across the same strata.
+        vec3 macroRock=texture2D(map,gtUV*.065+vec2(.07,.18)).rgb;
+        float soil=dot(macroRock,vec3(.33,.56,.11));
+        float contrast=clamp((soil-dot(broad,vec3(.33,.56,.11)))*2.3,-.35,.29);
+        gtAlbedo*=1.+contrast*vec3(1.11,.93,.76);
         vec3 gtTint=mix(vec3(.62,.85,.77),vec3(1.17,1.09,.92),gtPatch);
         diffuseColor.rgb*=gtAlbedo*mix(vec3(1.),gtTint,${scale===.22?'gtDatum.y':'.18'});
         `);
@@ -1022,7 +1033,7 @@
         for(let j=0;j<pos.count;j++){
           const h=(pos.getY(j)-bounds.min.y)/Math.max(.001,bounds.max.y-bounds.min.y);
           const patch=.5+.5*Math.sin(pos.getX(j)*8.7+pos.getZ(j)*12.4+3*h);
-          const light=.58+.38*h+.09*patch;
+          const light=.52+.52*h+.14*patch;
           tint.setXYZ(j,tint.getX(j)*light*(.95+.14*patch),
             tint.getY(j)*light,tint.getZ(j)*light*(1-.16*patch));
         }
@@ -2527,6 +2538,11 @@
     }
     for(let j=0;j<layers;j++){
       const t=j/Math.max(1,layers-1),a=seed+j*2.399, jitter=.92+.17*Math.sin(a*3.27);
+      // A lateral canopy lights unevenly. Vary the existing clusters
+      // within the same regional crown, keeping silhouettes and clearance.
+      const value=.78+.31*t+.13*Math.cos(a);
+      const channel=shift=>Math.min(255,Math.round(((r.tint>>shift)&255)*value));
+      const foliageTint=channel(16)<<16|channel(8)<<8|channel(0);
       if(conifer){
         const chir=form==='chir';
         let w=height*width*(chir?(.13+.12*Math.sin(Math.PI*t)):(.32-.25*t))*jitter;
@@ -2539,7 +2555,7 @@
           cy=Math.max(cy,Math.min(height*.82,clearance+.78*w));
           if(cy-.78*w<clearance)w=Math.min(w,safeWidth);
         }
-        put('pine',x,y+cy,z,w,w*(chir?.79:1.16),w,r.tint,a,sway*(.3+t*.6),.12*Math.sin(a));
+        put('pine',x,y+cy,z,w,w*(chir?.79:1.16),w,foliageTint,a,sway*(.3+t*.6),.12*Math.sin(a));
       }else{
         const spread=column?.07:hunzaCompact?(juniper?.10:.12):thorn?.27:orchard?.19:juniper?.14:.18;
         const radius=height*width*spread*(.65+.35*Math.sin(Math.PI*t));
@@ -2547,7 +2563,7 @@
         const cy=y+height*(column?.30+.62*t:thorn?.63+.15*t:orchard?.67+.25*t:juniper?.42+.46*t:.69+.25*t);
         const px=x+Math.sin(a)*radius;
         if(Math.abs(x)<14&&cy-y-w*.87<3.15)w=Math.min(w,Math.max(.28,(Math.abs(px)-7.8)*1.55));
-        put('spray',px,cy,z+Math.cos(a)*radius,w,w*(column?1.60:thorn?.62:juniper?1.0:.86),1,r.tint,a,sway+.11*Math.sin(a),column?.08:.32*Math.cos(a));
+        put('spray',px,cy,z+Math.cos(a)*radius,w,w*(column?1.60:thorn?.62:juniper?1.0:.86),1,foliageTint,a,sway+.11*Math.sin(a),column?.08:.32*Math.cos(a));
       }
     }
   }

@@ -161,7 +161,24 @@
     const shoeMat = lambert(THREE);
     const birdMat = lambert(THREE);
 
+    // One soft receiver per actor, including the near skinned rigs. Draw
+    // on the projected sidewalk plane so feet and carts stay grounded on
+    // low quality and beyond the directional shadow camera.
+    const contactMat=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+      vertexShader:`varying vec2 disc;
+        void main(){
+          disc=uv*2.-1.;
+          gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`varying vec2 disc;
+        void main(){
+          float edge=1.-smoothstep(.02,1.,dot(disc,disc));
+          gl_FragColor=vec4(.024,.017,.012,.44*edge*edge);
+        }`
+    });
     const M = {
+      contact:instanced(THREE,new THREE.PlaneGeometry().rotateX(-Math.PI/2),contactMat,PEOPLE_CAP+CART_CAP+DHABA_CAP+BIKE_CAP),
       // --- Articulated human silhouette (local +Z fwd, +Y up, feet at y=0) ---
       // Kurta/kameez lower flare + upper chest/waistcoat give a real tapered torso.
       tunic: instanced(THREE, new THREE.CylinderGeometry(0.155, 0.205, 1, 10), clothMat, PEOPLE_CAP),
@@ -211,7 +228,7 @@
     for (let i = 0; i < keys.length; i++) group.add(M[keys[i]]);
 
     return {
-      THREE, scene, group, M, keys,
+      THREE, scene, group, M, keys, contacts:0,
       people: [], carts: [], dhabas: [], bikes: [], birds: [],
       stage: '', length: 0, rainy: false, visible: [],
       matrix: new THREE.Matrix4(),
@@ -244,6 +261,10 @@
     m.setMatrixAt(i, s.matrix);
   }
 
+  function contact(s,p,w,d){
+    if(p.z>50||s.contacts>=s.M.contact.instanceMatrix.count)return;
+    pose(s,s.M.contact,s.contacts++,p.x,p.y+.016,p.z,p.yaw||0,w,1,d,p.pitch||0);
+  }
   function colour(s, m, i, value) {
     s.color.set(value);
     m.setColorAt(i, s.color);
@@ -251,6 +272,7 @@
 
   function setCounts(s, ps, cs, ds, bs, brs, shs, umbrellas=0) {
     const M = s.M;
+    M.contact.count = s.contacts;
     M.tunic.count = M.chest.count = M.shawl.count = M.neck.count = ps;
     M.head.count = M.hair.count = M.headwear.count = ps;
     M.umbrella.count = M.umbrellaPole.count = umbrellas;
@@ -611,6 +633,7 @@
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
     const rightX = cosY, rightZ = -sinY;
 
+    contact(s,p,.83,1.02+.23*walkAmp);
     const ground = p.y;
     const gaitPhase = e.walkPhase;
     const stride = Math.sin(gaitPhase) * walkAmp;
@@ -767,6 +790,7 @@
     const p = project(c.z, c.x);
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return false;
 
+    contact(s,p,1.65,2.65);
     const yaw = Number(p.yaw) || 0;
     const x = p.x, y = p.y, z = p.z;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -818,6 +842,7 @@
     const M = s.M;
     const p = project(d.z, d.x);
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return false;
+    contact(s,p,1.9,2.7);
     const yaw = Number(p.yaw) || 0;
     const x = p.x, y = p.y, z = p.z;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -856,6 +881,7 @@
     const p = project(b.z, b.x);
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return false;
 
+    contact(s,p,0.87,2.23);
     const yaw = (Number(p.yaw) || 0) + b.angle;
     const x = p.x, y = p.y, z = p.z;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -954,6 +980,7 @@
     let ps = 0, drawn = 0, cs = 0, ds = 0, bs = 0, brs = 0;
     S.playerZ=playerZ;
     S.hornAge=(S.hornAge??2)+dt;
+    S.contacts=0;
     S.umbrellas=0;
     S.shinSlot = 0;
 
@@ -1007,6 +1034,7 @@
 
   function reset() {
     if (!S) return;
+    S.contacts=0;
     S.stage = '';
     S.hornAge=2;
     S.people.length = S.carts.length = S.dhabas.length = S.bikes.length = S.birds.length = 0;

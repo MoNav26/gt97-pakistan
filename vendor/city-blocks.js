@@ -887,11 +887,15 @@
           if (len<.3) continue;
           const u=Math.max(.25,Math.round(len/3.2)*.25);
           const brick=id==='lahore'||id==='peshawar';
-          const tint=((seed+i)&1) ? 1 : brick ? .81 : .87;
+          // Stable per-frontage limewash age and shaded plinths on
+          // mapped buildings. Both triangles share the same exposure.
+          const weather=.87+.13*((seed*31+i*17)%23)/22;
+          const tint=(((seed+i)&1) ? 1 : brick ? .81 : .87)*weather;
+          const foot=foundation?.69*weather:.38;
           const base=foundation?-h:-h-6, v0=base*floors/(h*8);
           const edgePhase=(i*3%4)*.25;
-          vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,foundation?.88:.38);
-          vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,foundation?.88:.38); vertex(v,base,edgePhase,v0,foundation?.88:.38);
+          vertex(v,0,edgePhase,0,tint); vertex(w,0,u+edgePhase,0,tint); vertex(v,base,edgePhase,v0,foot);
+          vertex(w,0,u+edgePhase,0,tint); vertex(w,base,u+edgePhase,v0,foot); vertex(v,base,edgePhase,v0,foot);
           if(foundation && foundation.edges[i]<foundation.base-.065){
             // A weathered masonry retaining skirt uses the existing roof
             // material, never a vertically stretched window atlas. Extend

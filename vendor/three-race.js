@@ -3415,19 +3415,25 @@
     const seen=new Set();
     function coat(m) {
       const tag=m?.userData?.gtFinish;
-      if (!tag || seen.has(m) || !m.isMeshStandardMaterial ||
-          m.onBeforeCompile!==T.Material.prototype.onBeforeCompile) return;
+      if (!tag || seen.has(m) || !m.isMeshStandardMaterial) return;
+      // The Cultus body and its glazing share a single masked material.
+      // Retain that specific cabin mask and leave unknown custom shaders alone.
+      const cabin=m.customProgramCacheKey()==='cultus-cabin';
+      const previous=m.onBeforeCompile;
+      if (!cabin && previous!==T.Material.prototype.onBeforeCompile) return;
       seen.add(m);
       const pane=tag==='glass';
       const matte=m.userData.gtPaintFinish==='matte',satin=m.userData.gtPaintFinish==='satin';
-      m.customProgramCacheKey=()=>'gt-finish-1-'+tag+(matte?'-matte':satin?'-satin':'');
-      m.onBeforeCompile=shader=>{
+      m.customProgramCacheKey=()=>'gt-finish-2-'+tag+(cabin?'-cabin':'')+(matte?'-matte':satin?'-satin':'');
+      m.onBeforeCompile=(shader,renderer)=>{
+        if(cabin)previous.call(m,shader,renderer);
         const token=shader.fragmentShader.includes('#include <opaque_fragment>')?
           '#include <opaque_fragment>':'#include <output_fragment>';
         if (!shader.fragmentShader.includes(token))return;
         Object.assign(shader.uniforms,u);
         shader.fragmentShader='uniform vec4 gtFixture,gtLight; uniform mat4 gtBody;\n'+
           shader.fragmentShader.replace(token,`
+          ${cabin?'vec3 gtCabinBase=outgoingLight;':''}
           vec3 shellP=(gtBody*vec4(-vViewPosition,1.)).xyz;
           vec3 shellV=normalize(vViewPosition);
           vec3 fixtureL=gtFixture.xyz+vViewPosition;
@@ -3436,6 +3442,16 @@
           float lobe=clamp(dot(normal,normalize(shellV+fixtureL)),0.,1.);
           float nDotL=max(dot(normal,fixtureL),0.);
           float rim=1.-max(0.,dot(normal,shellV));
+          // Glancing clearcoat and glass reflect the live sky/ground
+          // boundary. Diffuse/matte finishes keep a broad muted shoulder.
+          vec3 gtRay=reflect(-shellV,normal)*mat3(viewMatrix);
+          float gtEdge=1.-smoothstep(.005,.19,abs(gtRay.y-.075));
+          #if NUM_DIR_LIGHTS > 0
+            vec3 gtKey=directionalLights[0].color;
+            float gtFacing=max(dot(normal,directionalLights[0].direction),0.);
+            float gtFresnel=.034+.72*pow(clamp(rim,0.,1.),4.);
+            outgoingLight+=gtKey*vec3(.58,.74,.95)*gtEdge*gtFresnel*(.3+.7*gtFacing)*${pane?'.81':matte?'.045':satin?'.16':'.43'};
+          #endif
           vec3 pool=gtLight.rgb*(gtFixture.w*61./(lampD2+12.));
           outgoingLight+=pool*nDotL*(diffuseColor.rgb*.89+(.27+rim*.5)*pow(lobe,24.)*${matte?'0.10':satin?'0.38':'1.'}+2.7*pow(lobe,175.)*${matte?'0.0':satin?'0.18':'1.'});
           ${pane?`
@@ -3446,8 +3462,7 @@
           float lines=1.-smoothstep(.012,.012+span*.55,abs(fract(coil)-.5));
           float grid=lines*(1.-smoothstep(.48,1.,span))*smoothstep(.52,.85,-shellP.z);
           outgoingLight=mix(outgoingLight,vec3(.105,.052,.023),.19*grid);
-          vec3 reflected=reflect(-shellV,normal)*mat3(viewMatrix);
-          float sky=smoothstep(-.03,.62,reflected.y);
+          float sky=smoothstep(-.03,.62,gtRay.y);
           outgoingLight+=vec3(.038,.063,.093)*sky*(.35+rim*1.6);
           if(gtLight.w>.03) {
             vec2 paneUV=vec2(shellP.x+shellP.z,shellP.y)*vec2(38.,30.);
@@ -3462,8 +3477,12 @@
           }`:`
           // Dried road film along the sill, washed down by rain.
           float grit=(1.-smoothstep(.08,.46,shellP.y))*(1.-gtLight.w*.74);
-          outgoingLight=mix(outgoingLight,vec3(.066,.054,.044)+outgoingLight*.48,grit*.25);
+          float arch=smoothstep(.58,1.25,abs(shellP.z));
+          float fleck=sin(shellP.z*21.+shellP.y*37.)*sin(shellP.z*8.-shellP.x*14.);
+          grit*=.83+.28*arch+.14*fleck;
+          outgoingLight=mix(outgoingLight,vec3(.066,.054,.044)+outgoingLight*.48,grit*.37);
           `}
+          ${cabin?'outgoingLight=mix(outgoingLight,gtCabinBase,smoothstep(-.004,.004,glass));':''}
           ${token}`);
       };
     }

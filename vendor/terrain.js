@@ -140,7 +140,10 @@
   // Reuse the full survey for both quality tiers. The mobile panorama skips
   // every second vertex, but the same ridgelines must cast the same shadows.
   // No additional download. Keep power-of-two storage for the r149 path.
-  function karakoramRelief(T,dem,values,route,centre,local=false){
+  // Elevation encoding in metres (offset, range). Tighter bounds keep
+  // shallow coastal relief from quantising into 25 metre bands.
+  const ranges={hunza:[640,6400],swat:[160,1820],saltrange:[380,720],gwadar:[40,330]};
+  function surveyRelief(T,dem,values,route,centre,range,local=false){
     const {width:w,height:h,step}=dem;
     const size=2**Math.ceil(Math.log2(Math.max(w,h)));
     const packed=new Uint8Array(size*size*4);
@@ -171,7 +174,7 @@
       packed[v]=Math.round(127+dx*k);
       packed[v+1]=Math.round(127+dz*k);
       packed[v+2]=Math.round(255*clamp(.5+.46*form(1)+.23*form(4)));
-      if(!local)packed[v+3]=Math.round(255*clamp((alt+640)/6400));
+      if(!local)packed[v+3]=Math.round(255*clamp((alt+range[0])/range[1]));
       else if(i>=w||j>=h||bank?.charCodeAt(j*w+i))packed[v+3]=0;
       else packed[v+3]*=(1-smooth(.045,.24,dx*dx+dz*dz))*(1-smooth(140,310,alt));
     }
@@ -188,18 +191,19 @@
 
   // Look towards the moving sun in map space. Broad penumbras cover
   // the elevation quantisation and keep distant ridge shadows stable.
-  const alpineFragment=`
+  const surveyFragment=`
     varying vec4 gtLocal;
     varying vec3 gtLight;
     uniform vec3 gtSurvey;
     uniform sampler2D gtRelief,gtValley;
     uniform vec3 gtInset;
-    uniform vec2 gtBounds;
+    uniform vec2 gtBounds,gtRange;
+    uniform float gtCoastalDatum;
     float gtBlock(vec2 uv,vec3 ray,float h,float reach){
-      float rise=texture2D(gtRelief,uv+ray.xy*reach).a*6400.-h;
-      return smoothstep(-42.,56.+reach*.045,rise-ray.z*reach);
+      float rise=texture2D(gtRelief,uv+ray.xy*reach).a*gtRange.y-h;
+      return smoothstep(-.00656*gtRange.y,.00875*gtRange.y+reach*.045,rise-ray.z*reach);
     }
-    vec3 gtAlpine(){
+    vec3 gtLandscape(){
       vec3 p=gtLocal.xyz/gtLocal.w;
       vec2 uv=(vec2(-p.x,p.z)+gtSurvey.xy)*gtSurvey.z;
       vec4 land=texture2D(gtRelief,uv);
@@ -210,10 +214,10 @@
       float region=smoothstep(.004,.055,min(edge.x,edge.y));
       vec3 l=normalize(gtLight);
       vec3 ray=vec3(vec2(-l.x,l.z)*gtSurvey.z,l.y)/max(.12,length(l.xz));
-      float h=land.a*6400.;
+      float h=land.a*gtRange.y;
       float blocked=max(gtBlock(uv,ray,h,475.),gtBlock(uv,ray,h,1360.));
       blocked=max(blocked,gtBlock(uv,ray,h,3300.));
-      #ifndef GT_ALPINE_LOW
+      #ifndef GT_SURVEY_LOW
         blocked=max(blocked,gtBlock(uv,ray,h,6200.));
       #endif
       // Small-scale rock folds are inferred, not extra DEM samples.
@@ -233,12 +237,35 @@
       float grain=clamp((rock-rockMean)*5.,-.29,.35);
       float seams=(fold.b-.5)*.65+(chip.b-.5)*.45+grain;
       float crest=land.b-.5;
-      float ice=smoothstep(1650.,2020.,p.y+400.*seams+960.*(n.y-.72)-320.*crest);
+      float patchiness=seams+.59*(fold.a-.35)+.31*(chip.g-.5);
+      float ice=0.;
+      #ifdef GT_HUNZA
+      ice=smoothstep(1650.,2020.,p.y+400.*seams+960.*(n.y-.72)-320.*crest);
       float talus=smoothstep(.65,.97,levelness-.22*crest+.16*seams);
       vec3 mineral=mix(vec3(.156,.139,.132),vec3(.321,.249,.181),talus);
-      float patchiness=seams+.59*(fold.a-.35)+.31*(chip.g-.5);
       float orchard=region*valley.a*smoothstep(-.11,.24,patchiness);
       mineral=mix(mineral,vec3(.077,.113,.039)*(.76+chip.g*.54),orchard);
+      #elif defined(GT_SWAT)
+      // Patchy woodland, broken by rock and brighter cultivated plots.
+      float crowns=texture2D(detail,p.xz/74.).g;
+      float grove=smoothstep(-.35,.22,patchiness-.46*crest+.19+crowns*.35);
+      vec3 mineral=mix(vec3(.176,.144,.098),vec3(.031,.071,.036),grove);
+      mineral=mix(mineral,vec3(.126,.179,.061),region*valley.a*.74);
+      mineral*=.78+clamp(crowns*2.4,0.,.63);
+      #elif defined(GT_SALTRANGE)
+      // Pale exposed beds, russet cuts and broken olive scrub in gullies.
+      float bed=.5+.5*sin(p.y*.39+axis.y*.018+fold.g*5.);
+      vec3 mineral=mix(vec3(.237,.123,.069),vec3(.404,.315,.218),bed*.58+.26);
+      float cover=smoothstep(-.21,.26,patchiness-.55*crest+.06);
+      mineral=mix(mineral,vec3(.083,.103,.042),cover*.80);
+      #else
+      // Makran sandstone and windblown sand. Use the survey datum to
+      // carry the distant sea behind the original near-water geometry.
+      float bluff=smoothstep(.025,.32,length(slope)+.19*crest);
+      vec3 mineral=mix(vec3(.397,.313,.20),vec3(.232,.143,.081),bluff);
+      float shore=1.-smoothstep(.35,2.7,h-gtRange.x+gtCoastalDatum);
+      mineral=mix(mineral,vec3(.035,.149,.183)*(.91+.2*chip.g),shore);
+      #endif
       vec3 albedo=mix(mineral,vec3(.85,.90,.97),ice);
       vec3 sky=vec3(.245,.31,.42)*(.68+.32*levelness);
       vec3 direct=vec3(1.48,1.32,1.13)*sunlit;
@@ -302,8 +329,8 @@
       color(rgb,v,clamp((arid ? .24 : .04)+.46*spur+.3*patch+.2*altitude),
         (.54+.74*spur)*(.86+.28*hash(i,j)));
     }
-    const alpine=course==='hunza'&&mappedWide;
-    if(course==='hunza'&&!alpine)for(let v=0;v<pos.length;v+=3){
+    const regional=mappedWide&&!!ranges[course];
+    if(course==='hunza'&&!regional)for(let v=0;v<pos.length;v+=3){
       const snow=smooth(1050,1420,pos[v+1]+230*(noise(pos[v]/194,pos[v+2]/173)-.5));
       rgb[v]*=.68;rgb[v+1]*=.93;rgb[v+2]=Math.min(255,rgb[v+2]*1.38);
       for(let c=0;c<3;c++)rgb[v+c]+=Math.round((210+c*15-rgb[v+c])*snow);
@@ -323,18 +350,19 @@
       relief:{value:mountains?1:0},forest:{value:id==='islamabad'||(authentic&&id==='murree')?1:0},
       benchForest:{value:0},forestDetail:{value:root.GTBenchmark?.canopy?.()||detail}
     };
-    if(alpine){
-      const inset=karakoramRelief(T,surveyed,atob(surveyed.data),route,centre,true);
-      Object.assign(uniforms,karakoramRelief(T,dem,values,route,centre),{
+    if(regional){
+      const range=ranges[course],inset=surveyRelief(T,surveyed,atob(surveyed.data),route,centre,range,true);
+      Object.assign(uniforms,surveyRelief(T,dem,values,route,centre,range),{
+        gtRange:{value:new T.Vector2(...range)},gtCoastalDatum:{value:dem.altitude},
         gtValley:inset.gtRelief,gtInset:inset.gtSurvey,gtBounds:inset.gtBounds
       });
     }
     const mat=new T.ShaderMaterial({
-      defines:alpine?(low?{GT_ALPINE:1,GT_ALPINE_LOW:1}:{GT_ALPINE:1}):{},
+      defines:regional?{GT_SURVEY:1,['GT_'+course.toUpperCase()]:1,...(low?{GT_SURVEY_LOW:1}:{})}:{},
       uniforms, vertexColors:true, side:T.DoubleSide,transparent:precise,depthWrite:!precise,
       vertexShader:`
         uniform vec3 sun;
-        #ifdef GT_ALPINE
+        #ifdef GT_SURVEY
           varying vec4 gtLocal;
           varying vec3 gtLight;
         #endif
@@ -358,7 +386,7 @@
           if(authentic<1.5)p.y-=smoothstep(.85,1.,remote)*140.;
           boundary=edgeFade;
           float compressed=320.+145.*(1.-exp(-d*.00035));
-          #ifdef GT_ALPINE
+          #ifdef GT_SURVEY
             // Undo the panorama's radial compression when interpolating
             // geographically registered fragment coordinates.
             gtLocal=vec4(position,1.)*min(1.,compressed/d);
@@ -375,7 +403,7 @@
           forestMask=forest*(authentic>.5?.60+.40*smoothstep(-120.,180.,position.y):smoothstep(35.,280.,position.y))*(.68+.32*clamp(n.y,0.,1.));
           float sky=.52+.48*max(n.y,0.);
           tint=color*(sky*vec3(.32,.355,.41)+diffuse*vec3(1.45,1.34,1.21));
-          #ifdef GT_ALPINE
+          #ifdef GT_SURVEY
           // Keep the driver's horizontal distance before panorama compression.
           air=length((modelMatrix*vec4(position,1.)).xz-cameraPosition.xz)*gtLocal.w;
           #else
@@ -416,11 +444,11 @@
         uniform float rockMean;
         uniform float relief;
         varying float forestMask;
-        ${alpine?alpineFragment:''}
+        ${regional?surveyFragment:''}
         void main() {
           vec3 aerial=mix(haze,vec3(.44,.55,.65)*(1.-night*.85),.18);
-          #ifdef GT_ALPINE
-          vec3 ground=gtAlpine();
+          #ifdef GT_SURVEY
+          vec3 ground=gtLandscape();
           float fog=mix(.095+smoothstep(350.,15000.,air/gtLocal.w)*.46,.75,weather);
           #else
           float scree=texture2D(detail,rockUV.xy).r;
@@ -649,6 +677,18 @@
       if(distance[a]<42*42||distance[a]>span*span*.67) continue;
       const relief=exposure(pos,v,width,1);
       const light=.63+.65*smooth(-.56,.55,relief);
+      if(authentic&&course==='saltrange'){
+        const scrub=clamp(1.6*noise(pos[v]/44,pos[v+2]/36)-.29-relief*.75);
+        rgb[v]*=.75-.45*scrub;
+        rgb[v+1]*=.90-.18*scrub;
+        rgb[v+2]*=.88-.29*scrub;
+      }
+      if(authentic&&course==='swat'){
+        const canopy=noise(pos[v]/37,pos[v+2]/43);
+        rgb[v]*=.72+.31*canopy;
+        rgb[v+1]*=.81+.33*canopy;
+        rgb[v+2]*=.89+.26*canopy;
+      }
       if(hunza&&authentic){
         const vY=v+1, x=pos[v],z=pos[v+2];
         const grade=Math.hypot(pos[vY+3]-pos[vY-3],pos[vY+width*3]-pos[vY-width*3])/(2*cell);
@@ -682,6 +722,7 @@
     // the city palette. Otherwise the limestone makes Murree ochre and the
     // aerial grass turns shaded parts of the Margallas almost black.
     if(detail.isDataTexture) mat.color.multiplyScalar(1.55);
+    else if(authentic&&course==='gwadar') mat.color.setRGB(2.65,3.2,4.1);
     else if(authentic&&wooded) mat.color.setRGB(2.4,4.2,2.6);
     else if(wooded) mat.color.setRGB(3.6,6.65,id==='murree'?8.4:10.8);
     else if(hunza) mat.color.setRGB(2.35,4.25,8.1);
@@ -701,7 +742,7 @@
           shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 gtCutOffset;').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
             float gtCoverage=1.0-smoothstep(${cutBlend},length(gtCutOffset));
             ${coverage}`);
-          if(hunza&&authentic){
+          if(authentic?.wide){
             shader.vertexShader='varying vec3 gtStrata;\n'+shader.vertexShader.replace('#include <begin_vertex>',
               '#include <begin_vertex>\ngtStrata=position;');
             shader.fragmentShader='varying vec3 gtStrata;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -712,7 +753,7 @@
           // solid scene-fog wall masking steep mapped terrain.
           shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace(/,\s*fogFactor\s*\)/,', min(fogFactor, 0.45))'));
         };
-        material.customProgramCacheKey=()=> 'gt-smooth-cut-'+cutBlend+'-'+pass+(hunza&&authentic?'-alpine':'');
+        material.customProgramCacheKey=()=> 'gt-smooth-cut-'+cutBlend+'-'+pass+(authentic?.wide?'-regional':'');
       };
       const fade=mat.clone();
       fade.transparent=true;fade.depthWrite=false;fade.side=T.FrontSide;
