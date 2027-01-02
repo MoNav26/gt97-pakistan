@@ -9,7 +9,7 @@
 <!-- MOS-OG -->
 <link rel="canonical" href="https://monav26.github.io/gt97-pakistan/">
 <meta itemprop="name" content="Grand Trunk '97 · GT Pakistan">
-<meta name="application-version" content="91.4.2">
+<meta name="application-version" content="91.4.3">
 <meta itemprop="description" content="Independent browser street racing across ten Pakistani regions, with 20 selectable Arcade and Authentic layouts, 24 period cars, dynamic weather and P2P multiplayer.">
 <meta itemprop="image" content="https://monav26.github.io/gt97-pakistan/og-preview.jpg?v=91">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=4">
@@ -14128,9 +14128,9 @@ window.NFS_CAR_PHOTOS = {};
   })();
 </script>
 <script src="./vendor/light-transport.js?v=83.0"></script>
-<script src="./vendor/three-shaders.js?v=91.4.2"></script>
-<script src="./vendor/three-postfx.js?v=91.4.2"></script>
-<script src="./vendor/car-models.js?v=91.4.2"></script>
+<script src="./vendor/three-shaders.js?v=91.4.3"></script>
+<script src="./vendor/three-postfx.js?v=91.4.3"></script>
+<script src="./vendor/car-models.js?v=91.4.3"></script>
 <script src="./vendor/three-showroom.js?v=86.7"></script>
 <script src="./vendor/tracks/karachi.js?v=91.0"></script>
 <script src="./vendor/tracks/lahore.js?v=76"></script>
@@ -14141,32 +14141,32 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/nfs-platform.js?v=86.1"></script>
 <script src="./vendor/nfs-audio-ext.js?v=77"></script>
 <script src="./vendor/peerjs.min.js?v=76"></script>
-<script src="./vendor/multiplayer.js?v=91.4.2"></script>
+<script src="./vendor/multiplayer.js?v=91.4.3"></script>
 <script src="./vendor/photomaterials.js?v=83.0"></script>
 <script src="./assets/benchmark/regional-tree-meta.js?v=84.0"></script>
-<script src="./vendor/regional-trees.js?v=91.4.2"></script>
-<script src="./vendor/margalla-benchmark.js?v=91.4.2"></script>
+<script src="./vendor/regional-trees.js?v=91.4.3"></script>
+<script src="./vendor/margalla-benchmark.js?v=91.4.3"></script>
 <script src="./vendor/geo-signage.js?v=91.0"></script>
-<script src="./vendor/districts.js?v=91.4.2"></script>
+<script src="./vendor/districts.js?v=91.4.3"></script>
 <script src="./vendor/people-models.js?v=86.0"></script>
 <script src="./vendor/realistic-people.js?v=86.0"></script>
-<script src="./vendor/drivers.js?v=91.4.2"></script>
-<script src="./vendor/driver-cockpit.js?v=91.4.2"></script>
+<script src="./vendor/drivers.js?v=91.4.3"></script>
+<script src="./vendor/driver-cockpit.js?v=91.4.3"></script>
 <script src="./vendor/driver-creator.js?v=86.0"></script>
 <script src="./vendor/street-life.js?v=86.0"></script>
-<script src="./vendor/env-models.js?v=91.4.2"></script>
+<script src="./vendor/env-models.js?v=91.4.3"></script>
 <script src="./vendor/route-data.js?v=76"></script>
 <script src="./vendor/street-data.js?v=76"></script>
 <script src="./assets/terrain-pipeline/authentic-dem.js?v=91.0"></script>
 <script src="./assets/terrain-pipeline/authentic-paths.js?v=91.0"></script>
 <script src="./assets/terrain-pipeline/authentic-expansion-surroundings.js?v=91.0"></script>
-<script src="./vendor/route-geometry.js?v=91.0"></script>
+<script src="./vendor/route-geometry.js?v=91.4.3"></script>
 <script src="./vendor/tracks/expansion.js?v=90.0"></script>
 <script src="./assets/terrain-pipeline/blocks.js?v=76"></script>
-<script src="./vendor/terrain.js?v=91.4.2"></script>
+<script src="./vendor/terrain.js?v=91.4.3"></script>
 <script src="./vendor/infill/islamabad-rc1.js?v=87.0"></script>
 <script src="./vendor/infill/islamabad-rc2-city.js?v=87.0"></script>
-<script src="./vendor/city-blocks.js?v=91.4.2"></script>
+<script src="./vendor/city-blocks.js?v=91.4.3"></script>
 <script src="./vendor/intersections.js?v=76"></script>
 <script src="./vendor/race-markers.js?v=76"></script>
 <script src="./vendor/rear-view.js?v=85.0"></script>
@@ -14174,7 +14174,7 @@ window.NFS_CAR_PHOTOS = {};
 <script src="./vendor/road-film.js?v=83.0"></script>
 <script src="./vendor/road-lane-data.js?v=91.0"></script>
 <script src="./vendor/road-markings.js?v=90.0"></script>
-<script src="./vendor/three-race.js?v=91.4.2"></script>
+<script src="./vendor/three-race.js?v=91.4.3"></script>
 <script src="./vendor/race-loading.js?v=84.0"></script>
   <script>
 
@@ -15973,7 +15973,9 @@ window.NFS_CAR_PHOTOS = {};
     updateTraffic(dt);
     updateGhostAndModes(dt);
     if (race.state === 'finished') return;
+    const beforeImpact=railPoseOf(race.player);
     checkCollisions(dt);
+    applyPlayerRail(race.player,beforeImpact,railPoseOf(race.player));
     updateRivalBonuses(dt);
     updateStreetCred(dt);
     updateDrivingAssist(dt);
@@ -16120,6 +16122,52 @@ window.NFS_CAR_PHOTOS = {};
     return advance;
   }
 
+  const railPoseOf=(v,z=v.z,scale=.45)=>({z,x:v.x,heading:(v.bodyYaw||0)*scale});
+  function applyPlayerRail(p,from,to) {
+    if(Math.abs(from.x-to.x)+Math.abs(from.z-to.z)+Math.abs(from.heading-to.heading)<1e-8)return null;
+    const hit=window.GTRouteGeometry?.sweepRail?.(race.track,from,to,p.car.dims);
+    if(!hit)return null;
+    if(p.wreckTimer>0){p.x=hit.pose.x;return hit;}
+    const side=-hit.spec.side;
+    const out=Math.max(0,side*Math.sin(to.heading));
+    const normalSpeed=p.speed*out;
+    // Remove the outward normal component, retain the tangential impulse.
+    // A glancing scrape is recoverable; a head-on strike costs much more.
+    const retained=Math.max(.18,Math.sqrt(Math.max(.02,1-.93*out*out))*(.94-.21*out));
+    p.speed*=retained;
+    p.x=hit.pose.x;
+    p.headingErr=clamp(-side*Math.min(.40,.045+out*.31),-1.24,1.24);
+    p.yawRate=-side*Math.min(.22,Math.abs(p.yawRate||0)*.20);
+    p.drift*=.30;p.bodyYaw=(p.headingErr+p.drift*.14)/.45;
+    // Rotating the chassis on impact can swing its bumper toward the beam.
+    // Depenetrate only the actual envelope contact, at most 45cm.
+    const contactX=p.x,contactYaw=p.bodyYaw*.45;
+    for(let i=0;i<9&&window.GTRouteGeometry.railOverlap(race.track,hit.pose.z,p.x,contactYaw,p.car.dims);i++)p.x-=side*.05/6.84;
+    if(window.GTRouteGeometry.railOverlap(race.track,hit.pose.z,p.x,contactYaw,p.car.dims)){
+      p.x=contactX;p.headingErr=hit.pose.heading;p.bodyYaw=p.headingErr/.45;
+    }
+    p.offroad=Math.abs(p.x)>1.02;p.cleanLap=false;
+    p.skid=Math.max(p.skid,Math.min(.88,.25+out*.55));
+    // Collision geometry always runs, even during audio/damage cooldown.
+    // Do not apply repeated damage for resting against the same rail.
+    if((p.railCd||0)<=0&&!(p.respawnGhost>0)){
+      p.railCd=.58;p.collisionCd=Math.max(p.collisionCd||0,.38);
+      const sev=clamp(normalSpeed/85,.09,1);
+      p.railHits=(p.railHits||0)+1;
+      p.damage=clamp((p.damage||0)+.16+sev*1.24,0,5);p.hitCount=Math.ceil(p.damage);
+      if(p.suspension)p.suspension.rollRate-=side*(.26+sev*.95);
+      const shakeMul=save.settings.reducedMotion?.2:1;
+      race.shake=Math.max(race.shake||0,(.12+sev*.55)*shakeMul);
+      if(!save.settings.reducedMotion&&sev>.65)race.hitStop=Math.max(race.hitStop||0,.04);
+      try{spawnSparks(W*(.5+side*.16),H*.67,Math.round(3+sev*12));}catch(e){}
+      try{window.NFSAudioExt?.event?.(sev>.48?'crash':'curb',.25+sev*.6);}catch(e){}
+      try{window.NFSPlatform?.haptic?.('bump',.15+sev*.6);}catch(e){}
+      resetStreetCred();bump(.20+sev*.52,sev>.48?'crash':'curb');
+      if(p.damage>=5){p.damage=0;p.hitCount=0;p.wreckTimer=1.5;p.speed*=.24;showMsg('GUARDRAIL · WRECKED',1.2,2);}
+      else showMsg(sev>.45?'GUARDRAIL IMPACT!':'GUARDRAIL SCRAPE',.85,1);
+    }
+    return hit;
+  }
   function updatePlayer(dt, padAxes) {
     const p = race.player, car = p.car, eff = p.eff || car;
     const sens = clamp(save.settings.sensitivity || 1.0, 0.5, 1.5);
@@ -16153,6 +16201,7 @@ window.NFS_CAR_PHOTOS = {};
     const onCurb = !onRoad && Math.abs(p.x) <= 1.16;
     p.offroad = !onRoad;
     p.collisionCd = Math.max(0, p.collisionCd - dt);
+    p.railCd = Math.max(0,(p.railCd||0)-dt);
     p.respawnGhost = Math.max(0, (p.respawnGhost || 0) - dt);
     if ((p.wreckTimer || 0) > 0) {
       stepNitro(p,eff,false,dt);
@@ -16328,11 +16377,15 @@ window.NFS_CAR_PHOTOS = {};
     }
     if (p.speed > topCap) p.speed = damp(p.speed, topCap, 2.4, dt);
 
-    const advance=steerMotion(p,race.track,surfaceGrip,axles,brake,hand,prevSpeed,dt);
+    const beforeRail=railPoseOf(p);
+    let advance=steerMotion(p,race.track,surfaceGrip,axles,brake,hand,prevSpeed,dt);
     if(Math.abs(p.x)>1.14) p.cleanLap=false;
     if (race.fx.gust) p.x += race.fx.gust * 0.36 * clamp(p.speed / 80, 0, 1.2) * dt;
     if (wet > 0.55 && p.speed > 110) p.x += Math.sin(race.time * 9 + p.z * 0.01) * 0.05 * wet * dt;
     if (p.offroad && p.speed > 4) p.x += Math.sin(race.time * 18 + p.z * 0.02) * dt * 0.05;
+
+    const railHit=applyPlayerRail(p,beforeRail,railPoseOf(p,p.z+advance));
+    if(railHit)advance=Math.max(0,railHit.pose.z-beforeRail.z);
 
     // Building / outer wall collision — reset back to road center (preserve damage so it's never a free heal!)
     if (Math.abs(p.x) > 2.20) {
@@ -16789,7 +16842,8 @@ window.NFS_CAR_PHOTOS = {};
       if(nosEvent==='blow')r.backfire=Math.max(r.backfire||0,.22);
       if(wasBoosting!==r.nitroActive||nosEvent==='blow')r.planIn=0;
       const target = r.pace*Math.min(1,nosSpeed(r)/Math.max(.01,r.nosPlanSpeed||nosSpeed(r)));
-      const prevRx = r.x;
+      const prevRx = r.x, beforeRail={z:r.z,x:r.x,heading:(r.bodyYaw||0)*.35};
+      r.railCd=Math.max(0,(r.railCd||0)-dt);
       const laneRate = clamp(r.speed/38,0,1)*(r.personality==='smooth'?1.04:1.25);
       const wiggle = r.personality==='chaotic' ? .054*Math.sin(race.time*2.7+r.wobble) : 0;
       const desired = damp(r.x,clamp(r.targetX+wiggle,-.81,.81),4.35,dt);
@@ -16808,7 +16862,13 @@ window.NFS_CAR_PHOTOS = {};
       r.bodyYaw = damp(r.bodyYaw || 0, clamp(latVel * (.18+axles.yaw), -0.35, 0.35), 7, dt);
       r.speed += clamp(target - r.speed, -rAccel * dt, rAccel * dt);
       ride(r,prevSpeed,(latVel*.71 + look.curve*.095)*clamp(r.speed/55,0,1),dt);
-      r.z += r.speed / 3.6 * SEG_LEN / race.track.metresPerSegment * dt;
+      const rAdvance=r.speed/3.6*SEG_LEN/race.track.metresPerSegment*dt;
+      const rHit=window.GTRouteGeometry?.sweepRail?.(track,beforeRail,{z:r.z+rAdvance,x:r.x,heading:(r.bodyYaw||0)*.35},r.car.dims);
+      if(rHit){
+        r.x=rHit.pose.x;r.z=rHit.pose.z;r.speed*=.74;r.braking=true;r.planIn=0;
+        r.targetX=clamp(r.x+rHit.spec.side*.20,-.81,.81);
+        if(r.railCd<=0){r.railCd=.58;registerRivalHit(r);}
+      }else r.z+=rAdvance;
       if (r.z >= track.length) {
         r.z -= track.length; r.lap++;
         if (r.lap >= race.laps) {

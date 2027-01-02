@@ -3011,11 +3011,12 @@
         if (site && edge>23 && radius>26 && k<(low?32:70))
           streetPlot(put,site,side,y,seed,grade,low,far,.022*Math.sin(time*1.4+seed),lights,id,race.stage.id,treeZone);
 
-        // Coastal promenade railing or rural guardrail
-        if (water || rural) {
+        // One shared geometric rail map drives rendering and collisions.
+        const rail=route?window.GTRouteGeometry.railSpec(race.track,n,side):null;
+        if (route ? rail : (water || rural)) {
           // At Hanna Lake and Clifton, let the path open onto the deck
           // between two of the existing railing posts.
-          const deck=water && n%36===3 && !vista && edge>25 && radius>50 &&
+          const deck=route?rail.deck:water && n%36===3 && !vista && edge>25 && radius>50 &&
             Math.abs(grade)<.052 && !segments[(n+1)%N].junctionGap && !segments[(n+N-1)%N].junctionGap;
           if(!deck) strip('box', side * 11.8, .94, .16, .18, water ? 0xe3e2cc : 0xb7b7a8);
           box(at(11.8), y + 0.55, z, 0.17, 1.02, 0.17, 0x3e4445);

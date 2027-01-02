@@ -253,5 +253,94 @@
         }
     if(cache.size<20000)cache.set(key,clear);return clear;
   }
-  root.GTRouteGeometry={get,sample,footprintClear,gridOffset};
+  // The district renderer and collision system consume this single rail
+  // contract. Render +X is road-left; player +x is road-right. All dimensions
+  // below are physical metres (the player renderer uses 7.6*.90 = 6.84m).
+  const RAIL_OFFSET=11.8, RAIL_HALF=.08, POST_HALF=.085, PLAYER_HALF=6.84;
+  const railCache=new WeakMap();
+  function railSpec(track,n,side){
+    const r=track.route,mod=root.NFSTracks?.[track.stage?.id];
+    if(!r||!mod?.zones)return null;
+    n=(n%r.N+r.N)%r.N;
+    let cache=railCache.get(track);if(!cache){cache=new Map();railCache.set(track,cache);}
+    const key=n*2+(side>0?1:0);if(cache.has(key))return cache.get(key);
+    const seg=track.segments[n],next=(n+1)%r.N,prev=(n+r.N-1)%r.N;
+    const clearance=(side>0?seg.clearanceLeft:seg.clearanceRight)??Infinity;
+    const zone=mod.zones.find(q=>n/r.N>=q.startFrac&&n/r.N<q.endFrac)?.id;
+    const id=track.stage.region||track.stage.id;
+    const rural=r.surveySettled?!r.surveySettled[n]:((track.stage.id==='gwadar'&&zone!=='harbour')||(id==='murree'&&zone!=='mall-road')||(id==='quetta'&&zone!=='jinnah-road')||zone==='margalla'||zone==='shakarparian'||zone==='iqbal_park');
+    const water=r.layout!=='authentic'&&side===1&&['clifton','dodarya','hanna-lake'].includes(zone);
+    let spec=null;
+    if(!(seg.junctionGap&(side>0?1:2))&&clearance>=12.6&&(water||rural)){
+      const h=r.heading[n],de=r.east[next]-r.east[n],dn=r.north[next]-r.north[n];
+      const stepZ=de*Math.sin(h)+dn*Math.cos(h),sinTurn=-Math.sin(r.turn[n]);
+      const radius=side*sinTurn>0?stepZ/(side*sinTurn):Infinity;
+      const edge=Math.min(clearance,radius*.94,water?(id==='karachi'?105:track.stage.id==='hunza'?65:90):49);
+      const grade=Math.atan2(r.elevation[next]-r.elevation[n],Math.hypot(de,dn));
+      const vista=mod.landmarkPlacements?.some(l=>Math.abs(l.frac*r.N-n)<15);
+      const deck=water&&n%36===3&&!vista&&edge>25&&radius>50&&Math.abs(grade)<.052&&!track.segments[next].junctionGap&&!track.segments[prev].junctionGap;
+      const a=[r.east[n]-Math.cos(h)*side*RAIL_OFFSET,r.north[n]+Math.sin(h)*side*RAIL_OFFSET];
+      const b=[r.east[next]-Math.cos(r.heading[next])*side*RAIL_OFFSET,r.north[next]+Math.sin(r.heading[next])*side*RAIL_OFFSET];
+      spec={station:n,side,beam:!deck,deck,water,a,b};
+    }
+    cache.set(key,spec);return spec;
+  }
+  function railPose(track,z,x,heading){
+    const r=track.route,at=z/200,i=Math.floor(at),n=(i%r.N+r.N)%r.N,t=at-i,next=(n+1)%r.N;
+    const h=r.heading[n]+r.turn[n]*t;
+    const e=r.east[n]+(r.east[next]-r.east[n])*t+x*PLAYER_HALF*Math.cos(h);
+    const north=r.north[n]+(r.north[next]-r.north[n])*t-x*PLAYER_HALF*Math.sin(h);
+    return {n,e,north,h:h+heading};
+  }
+  // Segment-vs-expanded car OBB, with the rail beam's 8cm half-width
+  // accounted for. Expansion is conservative by at most the rail corner
+  // (~3cm), not an invisible lane boundary. Posts use their actual 17cm size.
+  function slab(ax,az,bx,bz,w,l){
+    let lo=0,hi=1;
+    for(const [a,b,r] of [[ax,bx,w],[az,bz,l]]){
+      const d=b-a;if(Math.abs(d)<1e-10){if(Math.abs(a)>r)return false;continue;}
+      const u=(-r-a)/d,v=(r-a)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)return false;
+    }
+    return true;
+  }
+  function railOverlap(track,z,x,heading,dims){
+    const r=track.route;if(!r)return null;
+    const l=(dims?.[0]||4.2)*.5,w=(dims?.[1]||1.7)*.5;
+    // A centre-line car plus its entire diagonal cannot reach either rail.
+    if(Math.abs(x)*PLAYER_HALF+Math.hypot(w,l)+.8<RAIL_OFFSET)return null;
+    const p=railPose(track,z,x,heading),c=Math.cos(p.h),s=Math.sin(p.h),span=Math.ceil((l+w+2)/r.step)+2;
+    const local=q=>{const e=q[0]-p.e,n=q[1]-p.north;return [e*c-n*s,e*s+n*c];};
+    for(let j=-span;j<=span;j++)for(const side of [-1,1]){
+      const spec=railSpec(track,p.n+j,side);if(!spec)continue;
+      const a=local(spec.a),b=local(spec.b);
+      if(spec.beam&&slab(a[0],a[1],b[0],b[1],w+RAIL_HALF,l+RAIL_HALF)||Math.abs(a[0])<=w+POST_HALF*Math.SQRT2&&Math.abs(a[1])<=l+POST_HALF*Math.SQRT2)return spec;
+    }
+    return null;
+  }
+  function sweepRail(track,from,to,dims){
+    if(!track.route)return null;
+    const diag=Math.hypot((dims?.[0]||4.2)*.5,(dims?.[1]||1.7)*.5);
+    if(Math.max(Math.abs(from.x),Math.abs(to.x))*PLAYER_HALF+diag+.8<RAIL_OFFSET)return null;
+    const yaw=angle(to.heading-from.heading),dz=to.z-from.z,dx=to.x-from.x;
+    const pose=t=>({z:from.z+dz*t,x:from.x+dx*t,heading:from.heading+yaw*t});
+    const overlap=t=>{const p=pose(t);return railOverlap(track,p.z,p.x,p.heading,dims);};
+    // Already touching after another impact: allow inward departure rather
+    // than trapping the vehicle, but never reward an outward push.
+    const initial=overlap(0);
+    if(initial){
+      if(dx*initial.side>0&&!overlap(1))return null;
+      if(dx*initial.side>0)return null;
+      return {fraction:0,pose:from,spec:initial};
+    }
+    // Bound each sample's translation and swept corner displacement to .25m.
+    const travel=Math.abs(dz)*track.route.step/200+Math.abs(dx)*PLAYER_HALF+Math.abs(yaw)*diag;
+    const count=Math.max(1,Math.ceil(travel/.25));
+    for(let i=1;i<=count;i++){
+      let hi=i/count,lo=(i-1)/count;const hit=overlap(hi);if(!hit)continue;
+      for(let j=0;j<8;j++){const m=(lo+hi)*.5;if(overlap(m))hi=m;else lo=m;}
+      return {fraction:lo,pose:pose(lo),spec:hit};
+    }
+    return null;
+  }
+  root.GTRouteGeometry={get,sample,footprintClear,gridOffset,railSpec,railPose,railOverlap,sweepRail,railOffset:RAIL_OFFSET};
 })(window);
