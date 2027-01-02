@@ -16058,19 +16058,17 @@ window.NFS_CAR_PHOTOS = {};
     const catchLock=counter?Math.abs(input):0;
     let target=0,rate=counter?5.5:2.55;
     if(p.offroad||p.speed<40||brake>.65)rate=5.0;
-    else if(hand&&Math.abs(steer)>.12){
-      if(counter&&Math.abs(old)>.12){target=0;rate=5.5;}
-      else{
-        target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
-        rate=3.8;
-      }
-    }else if(Math.abs(old)>.12&&!hand&&throttle>.35&&p.speed>55){
-      // A loaded RWD rear axle can keep rotating after the handbrake.
-      // Modest counter-lock balances the slide; full lock or lifted
-      // throttle catches it. Front-/four-wheel drive recover sooner.
+    else if(hand&&Math.abs(steer)>.12&&!counter&&Math.abs(input)>.12&&steer*input>0){
+      // Initial rear-axle lock and deliberate turn build the signed slip.
+      target=clamp(steer*classSlip*factor*height*speedFactor/Math.max(.65,surfaceGrip),-1.18,1.18);
+      rate=3.8;
+    }else if(Math.abs(old)>.12&&throttle>.35&&p.speed>55){
+      // A loaded rear axle can stay sideways with the handbrake held
+      // or released. Modest opposite lock balances it; full lock or
+      // lifted throttle catches it. FWD and 4WD recover sooner.
       const sustain=layout==='RWD'?1:layout==='AWD'?.54:layout==='FWD'?.23:.36;
       const balance=1-clamp((catchLock-.24)/.58,0,1);
-      target=old*sustain*balance*clamp((throttle-.35)/.5,0,1)*.93;
+      target=old*sustain*balance*clamp((throttle-.35)/.5,0,1)*(hand?.90:.93);
       rate=counter?lerp(1.65,5.5,1-balance):1.65;
     }
     p.drift=damp(old,target,rate,dt);
