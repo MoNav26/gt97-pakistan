@@ -8425,7 +8425,7 @@ body.touch-device #hud #ostKey{position:absolute;inset:calc(52px + var(--race-ed
       <div class="pause-panel panel">
         <span class="eyebrow">Race suspended</span>
         <h2 class="pause-title">Paused</h2>
-        <p class="pause-note">Engine idling. The city waits.</p>
+        <p class="pause-note">Engine silent. The city waits.</p>
         <button type="button" class="btn" id="pauseReplay">Instant replay</button>
         <div class="pause-actions">
           <button id="pauseResume" class="btn btn-primary" type="button">Resume</button>
@@ -19144,7 +19144,7 @@ window.NFS_CAR_PHOTOS = {};
     window.GTReplay?.record(race,keys.down || race.player.braking,true);
     paused = true;
     touchSteer = 0;
-    document.querySelector('#pause .pause-note').textContent = 'Engine idling. The city waits.';
+    document.querySelector('#pause .pause-note').textContent = 'Engine silent. The city waits.';
     keys.left = keys.right = keys.up = keys.down = keys.handbrake = keys.nitro = false;
     setTouchNitro(false);
     showScreen('pause');

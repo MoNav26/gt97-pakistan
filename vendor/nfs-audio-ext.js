@@ -41,7 +41,7 @@
  *   setBus(bus,v) / setVolume(bus,v)        bus: master|sfx|music|ambient ; v 0..1 or 0..100
  *   setVolumes({master,sfx,music,ambient}) / getVolumes() / setSettings({volume,music,sfx,ambient})
  *   setQuality('low'|'med'|'high') / setLowTier(bool) / isLowTier() / setRain(0..1)
- *   suspend() / resume()                    (auto on document visibilitychange)
+ *   suspend() / resume()                    explicit game pause gate; visibility handles context separately
  *   dispose()  getStats() -> {voices,maxVoices,state,city,zone,lowTier,quality}
  */
 (function (global) {
@@ -51,7 +51,7 @@
   var CITIES = ['karachi', 'lahore', 'islamabad', 'peshawar', 'quetta', 'murree'];
 
   var ctx = null, ready = false, disposed = false, lowTier = false, quality = 'high', maxVoices = 24;
-  var master, comp, limiter, buses = {}, vols = { master: 0.9, sfx: 1, music: 0.7, ambient: 0.8 };
+  var master, comp, limiter, pauseGate, racePaused = false, buses = {}, vols = { master: 0.9, sfx: 1, music: 0.7, ambient: 0.8 };
   var enabled = { music: true, sfx: true };
   var voices = 0, noiseBuf = null, pinkBuf = null;
   var city = null, currentZone = null, layers = {}, ambTimer = null, zoneTimer = null, ambOn = false;
@@ -67,7 +67,7 @@
     };
   }
   function now() { return ctx ? ctx.currentTime : 0; }
-  function running() { return ready && ctx && ctx.state !== 'closed' && ctx.state !== 'suspended'; }
+  function running() { return !racePaused && ready && ctx && ctx.state !== 'closed' && ctx.state !== 'suspended'; }
   function disc(n) { try { n && n.disconnect && n.disconnect(); } catch (e) { /* ignore */ } }
   function setT(param, v, tc) {
     if (!param) return;
@@ -192,14 +192,16 @@
       limiter.threshold.value = -2; limiter.knee.value = 0; limiter.ratio.value = 20;
       limiter.attack.value = 0.001; limiter.release.value = 0.08;
     } catch (e) { /* */ }
-    master.connect(comp); comp.connect(limiter); limiter.connect(ctx.destination);
+    // Independent gameplay gate: volume sliders and browser unlocks cannot unmute a paused race.
+    pauseGate = mkGain(racePaused ? 0 : 1);
+    master.connect(comp); comp.connect(limiter); limiter.connect(pauseGate); pauseGate.connect(ctx.destination);
     ['sfx', 'music', 'ambient'].forEach(function (k) {
       buses[k] = mkGain(vols[k]); buses[k].connect(master);
     });
     buildBuffers();
     ready = true;
     bindHooks();
-    resume();
+    resumeContext();
     return true;
   }
 
@@ -207,20 +209,34 @@
     if (hooksBound || !global.document) return;
     hooksBound = true;
     document.addEventListener('visibilitychange', function () {
-      try { if (document.hidden) suspend(); else resume(); } catch (e) { /* */ }
+      try { if (document.hidden) suspendContext(); else resumeContext(); } catch (e) { /* */ }
     });
     var kick = function () { try { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); } catch (e) { /* */ } };
     ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { global.addEventListener(ev, kick, { passive: true }); });
-    global.addEventListener('pagehide', function () { suspend(); });
+    global.addEventListener('pagehide', suspendContext);
   }
-  function suspend() {
+  function suspendContext() {
     if (!ready) return;
     try { var p = ctx.suspend(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* */ }
   }
-  function resume() {
-    if (!ready) return;
+  function resumeContext() {
+    if (!ready || (global.document && document.hidden)) return;
     try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* */ }
   }
+
+  // Keep the audio clock running during a game pause so existing one-shots expire.
+  // A 25ms ramp avoids clicks; the latch is cleared only by an explicit race resume/start.
+  function setRacePaused(value) {
+    if (racePaused === value) return;
+    racePaused = value;
+    if (!ready || !pauseGate) return;
+    var p = pauseGate.gain, t = now();
+    if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(t);
+    else { var current = p.value; p.cancelScheduledValues(t); p.setValueAtTime(current, t); }
+    p.linearRampToValueAtTime(value ? 0 : 1, t + 0.025);
+  }
+  function suspend() { setRacePaused(true); }
+  function resume() { resumeContext(); setRacePaused(false); }
 
   /* ------------------------------------------------------------ volume buses */
   function normVol(v, d) { v = num(v, d); if (v > 1) v /= 100; return clamp(v, 0, 1); }
@@ -377,6 +393,7 @@
     if (!zoneTimer) zoneTimer = setInterval(safe(zoneTick), 500);
   }
   function zoneTick() {
+    if (!running() || !ambOn) return;
     var R = global.NFSThreeRace;
     if (!R || !R.getCurrentZone) return;
     var z = R.getCurrentZone();
@@ -783,11 +800,12 @@
   function start(stageId, description) {
     if (!ready) init();
     if (!ready) return false;
+    // Tear down the old paused rig before opening the output on restart.
+    if (eng || road) stopEngine(true);
     resume();
     var c = norm(stageId) || city || 'karachi';
     setCity(c);
     startAmbience();
-    if (eng) stopEngine(true);
     startEngine(description);
     // Play chiptune city theme unless base NFSAudio radio is already active
     var baseActive = false;
@@ -796,9 +814,17 @@
     return true;
   }
   function stop() {
-    stopEngine(false);
+    stopEngine(racePaused);
     stopAmbience();
-    stopTheme(false);
+    stopTheme(racePaused);
+    // Stop is also used by Quit while paused. Keep the gate shut until next start,
+    // and remove the old ambient rig so it cannot bleed into the next race.
+    if (racePaused) {
+      for (var k in layers) { layers[k].rig.stop(); disc(layers[k].out); }
+      layers = {};
+      traffic = {};
+      clearInterval(ambTimer); clearInterval(zoneTimer); ambTimer = zoneTimer = null;
+    }
   }
   function setZone(zoneId) {
     currentZone = zoneId || null;
@@ -860,7 +886,7 @@
     layers = {};
     clearInterval(ambTimer); clearInterval(zoneTimer); ambTimer = zoneTimer = null;
     ['sfx', 'music', 'ambient'].forEach(function (b) { disc(buses[b]); });
-    disc(master); disc(comp); disc(limiter);
+    disc(master); disc(comp); disc(limiter); disc(pauseGate);
     var c = ctx; ready = false;
     try { var p = c && c.close && c.close(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* */ }
   }
@@ -881,7 +907,7 @@
     setSettings: safe(setSettings),
     setQuality: safe(setQuality), setLowTier: safe(setLowTier), isLowTier: function () { return lowTier; }, setRain: safe(setRain),
     suspend: safe(suspend), resume: safe(resume), dispose: safe(dispose),
-    getStats: function () { return { voices: voices, maxVoices: maxVoices, state: ctx ? ctx.state : 'none', city: city, zone: currentZone, lowTier: lowTier, quality: quality }; },
+    getStats: function () { return { voices: voices, maxVoices: maxVoices, state: ctx ? ctx.state : 'none', racePaused: racePaused, city: city, zone: currentZone, lowTier: lowTier, quality: quality }; },
     CITIES: CITIES.slice()
   };
 })(typeof window !== 'undefined' ? window : this);
